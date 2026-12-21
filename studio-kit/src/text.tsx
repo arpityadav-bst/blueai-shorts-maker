@@ -19,7 +19,7 @@ export const Caps: React.FC<{ list: C[] }> = ({ list }) => {
   return <AbsoluteFill style={{ top: 235, height: 240, textAlign: "center", padding: "0 90px", fontFamily: "BalooL", fontWeight: 800, fontSize: 96, lineHeight: 1.02, WebkitTextStroke: "17px #141414", paintOrder: "stroke fill", transform: `scale(${s})`, transformOrigin: "50% 60px", display: "block" }}>
     {c.w.map((w, i) => { const on = f >= (w[1] as number) && (i === c.w.length - 1 || f < (c.w[i + 1][1] as number)); return <span key={i} style={{ color: on ? "#FFD83F" : "#fff" }}>{w[0]} </span>; })}</AbsoluteFill>;
 };
-/** the optional product ending: about 2 s of REAL product footage after the story, with the name or logo on it; "[Name], a [kind]" only when the footage does not show what it is (brand-integration knowledge/WHAT-IT-IS.md) and Appy has said yes to that line for the brand (SKILL.md, house rules). Clip in public/, from = the frame it starts, at = which part of a wide clip stays in view. No footage: leave this out. */
+/** a product ending with real footage, from the earlier versions. V3 films end on the story: production.py refuses this piece. */
 export const ProductEnding: React.FC<{ file: string; from: number; text: string; startAt?: number; at?: string }> = ({ file, from, text, startAt = 0, at = "50% 50%" }) => (
   <Sequence from={from}>
     <AbsoluteFill style={{ background: "#000" }}><OffthreadVideo muted src={staticFile(file)} trimBefore={startAt} style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: at }} /></AbsoluteFill>

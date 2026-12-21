@@ -8,7 +8,6 @@ from core import *
 from production import package
 
 RUNTIME = RENDERER
-LOCK_WAIT = 5
 
 
 class Busy(ValueError):
@@ -18,15 +17,17 @@ class Busy(ValueError):
 @contextmanager
 def shared_lock(who):
     """This computer's own heavy-job lock, when settings.json names one. Every session on it uses the same tool."""
-    check(HEAVY_LOCK.is_file(),"settings.json names a heavy_lock tool that is not there")
+    if not HEAVY_LOCK.is_file():
+        raise Busy("settings.json names a heavy_lock tool that is not there. Nothing started")
     tool=[sys.executable,"-B",str(HEAVY_LOCK)]
-    got=subprocess.run([*tool,"take",who,"--wait",str(LOCK_WAIT)],capture_output=True,text=True)
+    # One try. A waiting child could outlive this command and hold the lock for nobody.
+    got=subprocess.run([*tool,"take",who,"--wait","0"],capture_output=True,encoding="utf-8",errors="replace")
     if got.returncode:
-        raise Busy("Renderer busy, nothing started. Run the same command later. "+(got.stdout+got.stderr).strip()[-300:])
+        raise Busy("Renderer busy, nothing started. Run the same command later. "+((got.stdout or "")+(got.stderr or "")).strip()[-300:])
     try:
         yield
     finally:
-        subprocess.run([*tool,"free",who],capture_output=True,text=True)
+        subprocess.run([*tool,"free",who],capture_output=True)
 
 
 @contextmanager

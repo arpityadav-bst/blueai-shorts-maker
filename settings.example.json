@@ -1,5 +1,4 @@
 {
   "brand_integration": "../brand-integration",
-  "renderer": "renderer",
-  "heavy_lock": "../tools/heavy_lock.py"
+  "renderer": "renderer"
 }

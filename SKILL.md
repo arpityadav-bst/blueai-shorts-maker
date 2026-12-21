@@ -5,7 +5,7 @@ description: "Blue AI Shorts Maker V3 for private local short-video research, pl
 
 # Blue AI Shorts Maker V3
 
-On first use or after moving machines run `python -B ready.py` here. Add `--production` for rendering. Only use `--codex` when explicitly checking the separate Codex CLI. A native review needs no second CLI. Skip this inventory on ordinary resumes. The scripts expect Brand Integration beside this folder as `brand-integration`. Another location for it, the renderer or this computer's shared render lock goes in a local `settings.json` (see `settings.example.json`).
+On first use or after moving machines run `python -B ready.py` here. Add `--production` for rendering. Only use `--codex` when explicitly checking the separate Codex CLI. A native review needs no second CLI. Skip this inventory on ordinary resumes. The scripts expect [Brand Integration V3](https://github.com/arpityadav-bst/brand-integration) beside this folder as `brand-integration`. Another location for it, the renderer or this computer's shared render lock goes in a local `settings.json` (see `settings.example.json`). A shared lock is a script that answers `take WHO --wait 0` and `free WHO` with exit code 0 when it worked.
 
 For new reviewed work, use the active app’s [independent reviewers](../brand-integration/SKILL.md#independent-reviews) by default. The host handles the [review settings](references/execution.md#first-use-decision). Honor explicit overrides, offline-only requests and existing run bindings. Never ask users to choose providers or job counts when their authorized setup works. Drafts and scouting need no reviewer setup.
 

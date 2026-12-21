@@ -45,7 +45,8 @@ class Setup(unittest.TestCase):
                 with studio.heavy("one, render"):
                     self.fail("Worked without the lock")
             self.assertEqual(run.call_count,1)
-        with patch.object(studio,"HEAVY_LOCK",self.root/"gone.py"),self.assertRaisesRegex(ValueError,"not there"):
+            self.assertEqual(run.call_args.args[0][-2:],["--wait","0"])
+        with patch.object(studio,"HEAVY_LOCK",self.root/"gone.py"),self.assertRaisesRegex(studio.Busy,"not there"):
             with studio.heavy("one, render"):
                 self.fail("Worked without the lock")
 
