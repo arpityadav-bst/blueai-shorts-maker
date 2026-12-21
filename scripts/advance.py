@@ -188,7 +188,7 @@ def ideas(w,key):
         if binding["game_check"] and not run.legacy:
             detail+=" "+binding["game_check"]
         if not run.legacy:
-            detail+=" Compare reasonable expectations with evidence. Allow staged reactions. Verify implied features and results. "+brand.CAUSE
+            detail+=" Compare reasonable expectations with evidence. Allow staged reactions. Verify implied features and results. "+brand.CAUSE+brand.CURIOUS+" If nothing in the product draws you, hold that idea and say what is missing."
         if run.combined():
             packet=dict(task=instructions+detail+" Return one object keyed smart, clever, crazy. Each value follows the same format. Reserve shared for a common defect. Never average the verdicts.",
                         platform=slot["platform"],recipe=slot["recipe"],constraints=run.b.get("no_go",[]),
@@ -205,7 +205,7 @@ def ideas(w,key):
                 task=instructions if run.legacy else instructions+detail,
                 exercise=draft if run.legacy else review_material(draft),
                 platform=slot["platform"],recipe=slot["recipe"],constraints=run.b.get("no_go",[]),
-                facts={i:run.b["facts"][i]["statement"] for i in sorted(refs)})
+                facts={i:describe(run.b["facts"][i]) for i in sorted(refs)})
             if run.combined():
                 replies[k]=receipt
                 continue
@@ -335,7 +335,7 @@ def votes(w,key,versions,left,right,criterion):
         pair=[beats(versions[a]),beats(versions[b])]
         role=right+str(i+1)
         task="Choose pick 1, 2 or NONE. Give a concise reason, margin clear or close, and boolean objection for serious defects. Check hook, progression, payoff and implied promises. For each script give risks keyed 1 and 2 as lists of specificity, interruption, claim, pacing or clarity. Empty lists mean no concerns."
-        task+=" Put preferences in reason. Flag implied features with their cues. Missing access to facts alone is no objection. Object to concrete deception, safety, meaning or comprehension failures."+criterion
+        task+=" Put preferences in reason. Flag implied features with their cues. Missing access to facts alone is no objection. Object to concrete deception, safety, meaning or comprehension failures."+brand.CURIOUS+criterion
         row=w.job(key,role,digest(pair),dict(task=task,scripts=pair),native=True)
         if row is not None:
             out=row["output"]
@@ -360,7 +360,8 @@ def rank_scripts(w,key,versions,criterion):
           "1,2,3. Give a specific reason for each and lists of specificity, interruption, claim, pacing "
           "or clarity. Judge hook, progression, payoff, credible product use and reason to explore. "
           "Put each concern under the affected script, even on favorites. Flag lost meaning, promotional interruptions and unsupported implications. "
-          "Use an empty ranking to abstain. "+ranking.GUIDANCE)+criterion
+          "Use an empty ranking to abstain. "+ranking.GUIDANCE)+brand.CURIOUS+(
+          " Return curiosity keyed 1,2,3 as PASS or HOLD for each script.")+criterion
     if not w.run.replay or w.run.replay.get("kind")=="review-routing" or w.run.uid in w.state.get("fallbacks",{}):
         task+=" For a script-only objection identify one numbered position in blocker.script and tag the corresponding risk."
     replies=[]
@@ -398,8 +399,9 @@ def script(w,key):
     for label,v in versions.items():
         require(v,"hook progression payoff",label)
         if run.b["category"]=="game" and not run.legacy:
-            from story import gameplay
+            from story import gameplay, no_intro
             gameplay(v["beats"],run.b["facts"],p["representation"]=="illustration")
+            no_intro(v["beats"],run.b["brand"])
         check(v["direction"]==c and v["beats"][0]["start_s"]==0 and v["beats"][-1]["end_s"]==c["seconds"],
               f"{label} changed the selected contract")
     check(set(versions) in ({"A","B"},{"A","B","C"}),"Supply A and B, then C")

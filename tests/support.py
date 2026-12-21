@@ -51,6 +51,17 @@ def fixture(category="travel"):
     return b
 
 
+def move(i=0):
+    return dict(before=f"Team {i} stands whole",action=f"Split team {i}",result=f"Team {i} is in two groups",limit="No bonus shown")
+
+
+def game_brief(b):
+    b.update(category="game",product_kind="game")
+    for i in range(8):
+        b["facts"][str(i)]["move"]=move(i)
+    return b
+
+
 def finish_plan(p):
     p.update(level=1,level_reason="Visible setting",pattern="Discovery",message="A dry seat in the rain",
              title="The last dry seat",representation="illustration",hook_end_s=2,comment_bait="Where is that bench?")
@@ -125,7 +136,8 @@ def output(role):
     if role in ledger.RANKED:
         return dict(ranking={"rank1":[2,1,3],"rank2":[1,3,2],"rank3":[1,2,3]}[role],
                     reasons={"1":"clear turn","2":"strong stakes","3":"gentle ending"},
-                    margin="close",objection=False,risks={"1":[],"2":[],"3":[]})
+                    margin="close",objection=False,risks={"1":[],"2":[],"3":[]},
+                    curiosity={"1":"PASS","2":"PASS","3":"PASS"})
     if role.endswith(("-critique","-recheck")):
         return dict(verdict="PASS",reason="original interpretation",scope="items",
                     items=[dict(verdict="PASS",reason="distinct") for _ in range(3)])
@@ -276,7 +288,7 @@ class Base(unittest.TestCase):
             self.answer([k+"-critique" for k in brand.MINDS])
 
     def game_prompts(self,mode,method):
-        self.b.update(category="game",product_kind="game")
+        game_brief(self.b)
         self.b["facts"]["0"]["statement"]="A player checks the score" if mode=="story" else "A player can split one team into two"
         self.req.update(method="local-with-critiques",script_review=method)
         put(self.d/"brief.json",self.b)
@@ -301,8 +313,9 @@ class Base(unittest.TestCase):
         plan["idea"]["stands_on"]=self.b["facts"]["0"]["statement"]
         for row,stage in zip(beats,stages):
             row["story"]=stage
+        beats[0]["story"]+=". A sign reads Rain Court. A calm player waits"
         beats[1]["play"]=dict(fact="0",visible_before=stages[0],action=stages[1],visible_result=stages[2],
-                              question=plan["discovery"]["next_curiosity"],fiction="Handmade paper props")
+                              question=plan["discovery"]["next_curiosity"],fiction="Handmade paper props",instead="A calm player waits")
         put(self.f/"plan.json",plan)
         versions={}
         for label in ("ABC" if method=="ranked" else "AB"):

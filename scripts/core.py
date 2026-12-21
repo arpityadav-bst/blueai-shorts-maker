@@ -14,7 +14,7 @@ from paths import BI, HEAVY_LOCK, HOME, RENDERER
 KIT = HOME
 sys.path.insert(0, str(BI / "scripts"))
 import brand
-from policy import check, digest, file_id, read, require, text, unique, norm, local, PROFILES
+from policy import check, describe, digest, file_id, read, require, text, unique, norm, local, PROFILES
 
 PLATFORMS = {"youtube": "yt", "instagram": "ig", "tiktok": "tt"}
 MODES = {"fresh", "saved", "campaign", "campaign+saved", "campaign+fresh"}

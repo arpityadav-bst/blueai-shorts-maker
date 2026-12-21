@@ -180,7 +180,7 @@ class Drafts(Base):
         rule=self.game_prompts("story","ranked")
         self.assertEqual(rule,brand.game_check({}))
         self.assertIn("personal consequence",rule)
-        self.assertIn("gameplay effect",rule)
+        self.assertIn("what that move changes in the game",rule)
 
     def test_demo_criterion_reaches_sequential_judges(self):
         self.assertIn("in-game result",self.game_prompts("demonstration","sequential"))
@@ -206,18 +206,18 @@ class Drafts(Base):
         from creative import exercise
         draft=output("smart")
         with self.assertRaisesRegex(ValueError,"player_action"):
-            exercise(draft,"smart",{"0":{}},True)
+            exercise(draft,"smart",{"0":dict(move=move())},True)
         for x,goal in zip(draft["expanded"],("save a route","escape","block a rival")):
             x.update(story=f"One region. Teams divide territory to {goal} and two regions remain",visible_before="One region",player_action="divide territory",visible_result="two regions remain",player_question="Where should I cut?")
-        exercise(draft,"smart",{"0":{}},True)
+        exercise(draft,"smart",{"0":dict(move=move())},True)
         draft["expanded"][1]["player_action"]="earn bonus points"
         with self.assertRaisesRegex(ValueError,"visible player action"):
-            exercise(draft,"smart",{"0":{}},True)
+            exercise(draft,"smart",{"0":dict(move=move())},True)
 
     def test_reveal_only_and_unverified_precision(self):
         from creative import exercise
         d=output("smart")
-        facts={"0":{"unsupported_phrases":["equal areas"]}}
+        facts={"0":{"unsupported_phrases":["equal areas"],"move":move()}}
         for x in d["expanded"]:
             x.update(visible_before="One region",player_action="divide territory",visible_result="two regions remain",player_question="How can I get equal areas?",story="One region. I divide territory and two regions remain")
         with self.assertRaisesRegex(ValueError,"unsupported control"):
@@ -229,24 +229,71 @@ class Drafts(Base):
     def test_play_evidence_missing_or_invented(self):
         from story import gameplay
         action=dict(story="Two inventory stacks change",caption="I share supplies",facts=["share"],story_moves=True)
-        facts={"share":{"verified":True}}
+        facts={"share":{"verified":True,"move":move()}}
         beats=[action,dict(story="Final beat")]
         def verify():
             gameplay(beats,facts,True,dict(next_curiosity="Who needs supplies?",audience_question="Where are the ducks?"))
         with self.assertRaisesRegex(ValueError,"verified player"):
             verify()
-        action["play"]=dict(visible_before="One stack",action="share supplies",visible_result="Two inventory stacks change",question="Who needs supplies?",fact="share",fiction="Ducks walking")
+        action["play"]=dict(visible_before="One stack",action="share supplies",visible_result="Two inventory stacks change",question="Who needs supplies?",fact="share",fiction="Ducks walking",instead="keep them")
         with self.assertRaisesRegex(ValueError,"visually"):
             verify()
-        action["story"]="One stack. I share supplies. Two inventory stacks change."
+        action["story"]="One stack. I could keep them. I share supplies. Two inventory stacks change."
         verify()
-        for field,value in (("fiction",""),("action","get coins"),("question","Where are the ducks?"),("fact","coins"),("visible_result","share supplies"),("visible_result","Ducks walking"),("fiction","Two inventory stacks change")):
+        for field,value in (("fiction",""),("action","get coins"),("question","Where are the ducks?"),("fact","coins"),("visible_result","share supplies"),("visible_result","Ducks walking"),("fiction","Two inventory stacks change"),("instead",""),("instead","sell them"),("instead","share supplies")):
             with patch.dict(action["play"],{field:value}),self.assertRaises(ValueError):
                 verify()
-        facts["share"]["verified"]=False
+        facts["share"].pop("move")
+        with self.assertRaisesRegex(ValueError,"feature name"):
+            verify()
+        facts["share"].update(move=move(),verified=False)
         with self.assertRaises(ValueError):
             verify()
         facts["share"]["verified"]=True
         beats.reverse()
         with self.assertRaises(ValueError):
             verify()
+
+    def test_game_brief_needs_moves(self):
+        b=fixture("game")
+        with self.assertRaisesRegex(ValueError,"Need 8 moves"):
+            brief(b)
+        game_brief(b)
+        brief(b)
+        self.assertIn("What visibly changes: Team 0 is in two groups",brand.describe(b["facts"]["0"]))
+        self.assertEqual(brand.describe(b["facts"]["14"]),b["facts"]["14"]["statement"])
+        for change in (dict(limit=""),dict(result="Split team 0"),dict(action="Split team 1")):
+            with self.subTest(change=change),patch.dict(b["facts"]["0"]["move"],change),self.assertRaises(ValueError):
+                brief(b)
+        brief(fixture("travel"))
+
+    def test_idea_on_a_feature_name(self):
+        from creative import exercise
+        with self.assertRaisesRegex(ValueError,"feature name"):
+            exercise(output("smart"),"smart",{"0":{}},True)
+
+    def test_name_never_gets_its_own_caption(self):
+        from story import no_intro
+        move_beat=dict(story="Split the camp",caption="In Rain Court I split it",play={})
+        no_intro([dict(story="A flag waves",caption="Why now?"),move_beat],"Rain Court")
+        no_intro([dict(story="A sign reads Rain Court",caption="Why now?")],"Rain Court")
+        with self.assertRaisesRegex(ValueError,"introduces the game"):
+            no_intro([dict(story="A flag waves",caption="We play Rain Court"),move_beat],"Rain Court")
+        with self.assertRaisesRegex(ValueError,"inside the story"):
+            no_intro([dict(story="A flag waves",caption="Why now?")],"Rain Court")
+
+    def test_curiosity_stops_a_loved_story(self):
+        import ranking
+        judges=lambda: [ranking.ballot(order,dict(session=role,output=output(role))) for order,role in zip(ranking.ORDERS,ranking.ROLES)]
+        votes=judges()
+        votes[0]["curiosity"]["B"]="HOLD"
+        self.assertEqual(ranking.decide(votes)["winner"],"B")
+        votes[1]["curiosity"]["B"]="HOLD"
+        with self.assertRaisesRegex(ValueError,"curious about the story"):
+            ranking.decide(votes)
+        loser=judges()
+        for v in loser:
+            v["curiosity"]["A"]="HOLD"
+        self.assertEqual(ranking.decide(loser)["winner"],"B")
+        with self.assertRaisesRegex(ValueError,"curiosity"):
+            ranking.ballot("ABC",dict(session="s",output=dict(output("rank1"),curiosity={"1":"PASS"})))
