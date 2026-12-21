@@ -1,0 +1,25 @@
+{
+  "frames": 417,
+  "pieces": [
+    "Bob",
+    "Tree",
+    "Pine",
+    "LogWall",
+    "TopText",
+    "Rig"
+  ],
+  "mechanics": [
+    "rewind-base",
+    "sprout"
+  ],
+  "settings": {
+    "hook": 33,
+    "button": "[A-Z]{2,5}",
+    "color": "#[0-9a-fA-F]{6}",
+    "logs": [
+      7,
+      9
+    ]
+  },
+  "symbol": "UndoReel"
+}

@@ -1,0 +1,264 @@
+"""Studio routing, layouts, final media records and brand reviews."""
+import support
+from support import *
+
+
+class Production(Base):
+    def test_studio_routing(self):
+        self.b["brand"]=self.req["brand"]="Neuphoria"
+        put(self.d/"request.json",self.req)
+        put(self.d/"brief.json",self.b)
+        spec=read(KIT/"templates/neuphoria/nested-ads/spec.json")
+        spec["settings"]={}
+        put(self.f/"scene.json",spec)
+        put(self.f/"plan.json",dict(beats=[dict(caption="How did it grow?")]))
+        self.assertEqual(self.call_route(),"standard")
+        put(self.f/"plan.json",dict(beats=[dict(caption="No one: Mobile game ads: ONE TAP ONE MORE LAST ONE?")]))
+        self.assertEqual(self.call_route(),"fast")
+        put(self.f/"scene.json",dict(spec,frames=750))
+        self.assertEqual(self.call_route(),"standard")
+        put(self.f/"scene.json",dict(spec,mechanics=["brand-new-mechanic"]))
+        self.assertEqual(self.call_route(),"experimental")
+
+    def test_platform_ui(self):
+        j=self.layout()
+        p=finish_plan(brand.template("plan"))
+        p.update(duration_s=10,platform="instagram")
+        run=core.Run("sim")
+        frames,_=production.geometry(run,"ig-01",j,p)
+        self.assertIn(102,frames)
+        j["bounds"][0][-2]=.9
+        with self.assertRaisesRegex(ValueError,"intersects"):
+            production.geometry(run,"ig-01",j,p)
+
+    def test_preflight_only(self):
+        self.through_script()
+        scene=self.layout()
+        scene.update(direction=self.call("direction"),pieces=["Rig"],mechanics=["Rig"])
+        put(self.f/"scene.json",scene)
+        put(self.f/"cues.json",dict(cues=[]))
+        (self.f/"scene.tsx").write_text("export default function Placeholder(){return null}",encoding="utf8")
+        with patch.object(media_flow,"produce",side_effect=AssertionError("media forbidden")):
+            status=self.go()
+            self.assertIn("sampling permission",str(status["needs"]))
+            self.assertIn("no local media permission",str(self.call(media=True)["needs"]))
+        self.assertFalse((self.f/".operations").exists())
+
+    def test_budget_repair_limit(self):
+        self.through_script()
+        self.call("repair",kind="creative",reason="synthetic issue")
+        with self.assertRaisesRegex(ValueError,"already used"):
+            self.call("repair",kind="creative",reason="same issue")
+        with self.assertRaisesRegex(ValueError,"No mechanical"):
+            self.call("repair",kind="mechanical",reason="no scene")
+
+    def test_forged_acceptance(self):
+        self.start()
+        put(self.d/"acceptance.json",dict(accepted=True,bundle="guessed",user_words="yes"))
+        self.assertTrue(self.call()["ready"])
+        with patch.object(media_flow,"bundle",return_value=dict(bundle="guessed")):
+            run=core.Run("sim")
+            ledger.workspace(run)
+            with self.assertRaisesRegex(ValueError,"acceptance"):
+                media_flow.accept(work.Work(run),NS(action="resume"))
+            with self.assertRaisesRegex(ValueError,"unambiguous"):
+                media_flow.accept(work.Work(run),NS(action="accept",bundle="guessed",words="yes, but hold it"))
+
+    def test_known_failures(self):
+        for slot in ("yt","ig"):
+            folder=OLD/("first-export-"+slot+"-01")
+            if not folder.exists():
+                self.skipTest("Saved first-cut feedback unavailable")
+            with self.subTest(slot=slot):
+                with self.assertRaisesRegex(ValueError,"Viewer objection"):
+                    story.viewer(read(folder/"review_viewer.json"),dict(self.b,brand="Neuphoria"),[])
+                with self.assertRaisesRegex(ValueError,"Marketing objection at 97"):
+                    story.marketing(read(folder/"review_marketing.json"),self.b)
+
+    def test_saved_formats(self):
+        if not SAVED.exists():
+            self.skipTest("Historical Neuphoria scout unavailable")
+        data=read(SAVED)
+        for platform,formats in data["formats"].items():
+            for code,row in formats.items():
+                with self.subTest(platform=platform,code=code):
+                    result=scout.trend(None,platform,"saved",code,row,None)
+                    self.assertEqual([e["seconds"] for e in result["examples"]],[e["seconds"] for e in row["examples"]])
+                    self.assertNotIn("adapt",result)
+                    self.assertNotIn("action_id",result)
+
+    def test_travel_quiet_pass(self):
+        notes=[]
+        story.viewer(viewer(),self.b,notes)
+        story.marketing(market(),self.b)
+        self.assertIn("not right now",notes[0])
+
+    def test_stale_software_claim(self):
+        b=fixture("software")
+        b["facts"]["0"]["expires"]="2020-06-01"
+        with self.assertRaisesRegex(ValueError,"expired"):
+            brief(b)
+        b["edition"]="premium"
+        with self.assertRaisesRegex(ValueError,"version"):
+            brief(b)
+
+    def test_unsupported_amenity(self):
+        p=finish_plan(brand.template("plan"))
+        p.update(duration_s=10,brand=self.b["brand"],platform="instagram",timing_basis="quiet",
+                 claims=["Private pool included"])
+        p["discovery"].update(audience_question="What happens?",visible_outcome="Bench")
+        with self.assertRaisesRegex(ValueError,"Unsupported claim"):
+            story.story(self.b,p,self.d,brief(self.b),[],False)
+
+    def test_unapproved_property_visual(self):
+        with self.assertRaisesRegex(ValueError,"property"):
+            story.assets(self.b,dict(representation="property",assets_used=[]),brief(self.b),self.d)
+
+    def test_asset_bytes_and_rights(self):
+        asset=self.d/"evidence.txt"
+        asset.write_text("fixture",encoding="utf8")
+        self.b["assets"]={"room":dict(self.b["facts"]["0"],type="property",file=asset.name,sha256=file_id(asset),
+                                  platforms=["instagram"],cleared=True)}
+        p=dict(representation="property",assets_used=["room"],platform="instagram",real_screens=[])
+        story.assets(self.b,p,brief(self.b),self.d)
+        asset.write_text("different",encoding="utf8")
+        with self.assertRaisesRegex(ValueError,"clearance"):
+            story.assets(self.b,p,brief(self.b),self.d)
+        p["platform"]="youtube"
+        with self.assertRaisesRegex(ValueError,"permission"):
+            story.assets(self.b,p,brief(self.b),self.d)
+
+    def test_uncertain_awareness(self):
+        doc=viewer()
+        doc["answers"]["73b"]="Maybe a resort, I'm not sure."
+        with self.assertRaises(ValueError):
+            story.viewer(doc,self.b,[])
+
+    def test_contradictory_approval(self):
+        for q,answer in (("60","No, but it stopped to show me the name."),("72","I cannot remember if it was Rain Court.")):
+            with self.subTest(q=q):
+                doc=viewer()
+                doc["answers"][q]=answer
+                with self.assertRaises(ValueError):
+                    story.viewer(doc,self.b,[])
+        for q,answer in (("97","Yes, but I would not repost it."),("98","The face is covered by the buttons.")):
+            with self.subTest(q=q):
+                doc=market()
+                doc["answers"][q]=answer
+                with self.assertRaises(ValueError):
+                    story.marketing(doc,self.b)
+
+    def test_offline_final_handoff(self):
+        """Replace only media outputs with a short, non-playable text marker."""
+        self.req.update(ui_layouts={"instagram":["lab"]})
+        put(self.d/"request.json",self.req)
+        self.through_script()
+        scene=self.layout()
+        scene.update(direction=self.call("direction"),pieces=["Rig"],mechanics=["Rig"])
+        put(self.f/"scene.json",scene)
+        put(self.f/"cues.json",dict(cues=[]))
+        (self.f/"scene.tsx").write_text("export default function Placeholder(){return null}",encoding="utf8")
+        info=self.call("preflight")
+        run_id=read(self.d/".work/identity.json")["id"]
+        build=info["build"]
+        marker=self.f/"opaque.txt"
+        sample=dict(info,revision=0,review_id="simulated-stills")
+        put(self.f/"sample.json",sample)
+        put(self.f/".operations"/f"sample-{build}.json",dict(uid=run_id,proof=sample["review_id"]))
+        def route(folder,name):
+            return marker if name=="video.mp4" else core.local(folder,name)
+        with patch.object(media_flow,"export_path",return_value=marker),patch.object(production,"local",side_effect=route),\
+             patch.object(media_flow,"stills_id",return_value=sample["review_id"]),\
+             patch.object(media_flow,"produce",side_effect=AssertionError("render forbidden")):
+            self.go()
+            self.answer(["rough"])
+            rows=ledger.load_ledger()["jobs"]
+            token=next(k for k,v in rows.items() if v["role"]=="rough")
+            raw=read(self.d/".work/receipts"/(token+".json"))
+            rough=dict(raw["output"],session=raw["session"],isolated=True,review_id=sample["review_id"])
+            put(self.f/"rough.json",rough)
+            marker.write_text("synthetic hash input, no video",encoding="utf8")
+            receipt=dict(build=build,media=file_id(marker),rough=digest(rough))
+            put(self.f/"render.json",receipt)
+            put(self.f/".operations"/f"render-{build}.json",dict(uid=run_id,proof=receipt["media"]))
+            self.go()
+            self.answer(["viewer"])
+            self.answer(["marketing"])
+            required=read(self.f/".inspection-needed.json")
+            fields="script_match identity rights disclosures safe_area continuity motion audio sync pronunciation legibility ending claims viewer_context marketing_context"
+            put(self.f/"inspection.json",dict(required,playback_evidence="simulation only",warnings_resolved="synthetic",
+                **{k:"PASS" for k in fields.split()}))
+            status=self.go()
+            self.assertIn("explicit acceptance",str(status["needs"]))
+            bundle=read(self.d/".work/examples.json")["bundle"]
+            with self.assertRaises(ValueError):
+                self.call("accept",bundle="wrong",words="approved")
+            self.assertEqual(self.call("accept",bundle=bundle,words="approved")["state"],"DONE")
+            self.assertEqual(self.call("resume")["state"],"DONE")
+            original_jobs=set(ledger.load_ledger()["jobs"])
+            self.layout(rail=900)
+            changed=self.go()
+            self.assertIn("Check actual playback",str(changed["needs"]))
+            new=read(self.f/".inspection-needed.json")
+            self.assertEqual(new["build"],build)
+            self.assertNotEqual(new["ui"],required["ui"])
+            self.assertEqual(set(ledger.load_ledger()["jobs"]),original_jobs)
+            with self.assertRaisesRegex(ValueError,"current UI"):
+                production.completed(core.Run("sim"),"ig-01")
+            self.assertFalse(self.queue())
+            self.layout()
+            marker.write_text("changed hash",encoding="utf8")
+            self.assertIn("Stale rough review or changed media",str(self.call()["needs"]))
+            marker.write_text("synthetic hash input, no video",encoding="utf8")
+            self.call("repair",kind="creative",reason="Revise posting copy")
+            p=read(self.f/"plan.json")
+            put(self.f/"plan.json",dict(p,title="New story title"))
+            self.assertEqual(set(self.go()["ready"]),{"marketing"})
+
+    def test_unseen_ui_and_recall_false_positives(self):
+        doc=market()
+        doc["answers"]["98"]="No faces are covered and no control overlaps the logo."
+        story.marketing(doc,self.b)
+        doc=viewer()
+        doc["answers"]["60"]="No, it never stopped to show the name."
+        story.viewer(doc,self.b,[])
+
+    def test_new_source_coverage(self):
+        raw=read(self.d/"saved.json")
+        put(self.d/"fresh.json",raw)
+        put(self.d/"request.json",dict(self.req,platforms=dict(instagram=["fresh"]),research_started="2020-01-01T00:00:00+00:00"))
+        with self.assertRaises((KeyError,ValueError)):
+            self.call("scout")
+        src=raw["formats"]["instagram"]["test"]
+        row=src["examples"][0]
+        src.update(observed="2025-01-01",examples=[dict(row,posted="2024-12-01",seconds=10,
+            observed_at="2025-01-01T09:00:00+00:00",access="public player",metric_type="views",samples=[1,5,9])])
+        src["transfer"].update(area="adjacent",query="travel")
+        raw["coverage"]=dict(instagram={a:dict(access="public player",finding="recorded",limits="synthetic",
+            queries=["travel" if a=="adjacent" else a],status="observed" if a=="adjacent" else "no matches") for a in scout.AREAS})
+        put(self.d/"fresh.json",raw)
+        self.assertIn("fresh",self.call("scout")["formats"]["instagram"])
+        raw["coverage"]["instagram"]["direct"]["queries"]=["travel"]
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"distinct"):
+            self.call("scout")
+
+    def test_blended_sources(self):
+        row=dict(source="saved cohort report",cohort="same age",result="strong completion",
+                 limit="few releases",hook="tease",progression="new clues",payoff="reveal",voice="voiceover",
+                 settled=True,seconds=[27])
+        put(self.d/"campaign.json",dict(brand="Rain Court",campaign="simulation",platforms=dict(instagram={"C":row})))
+        self.start()
+        put(self.d/"request.json",dict(self.req,platforms=dict(instagram=["campaign+saved"])))
+        run=core.Run("sim")
+        c=run.load("choices.json")["slots"]["ig-01"]
+        c.update(campaign="C")
+        c["contributions"]["campaign"]="ending"
+        data=scout.collect(run)
+        with self.assertRaisesRegex(ValueError,"tradeoff"):
+            scout.direction(run,"ig-01",data)
+        c.update(tradeoff="adapt the ending",priority="saved")
+        result=scout.direction(run,"ig-01",data)
+        self.assertEqual(result["campaign_source"],row["source"])
+        self.assertIn(27,result["observed_seconds"])
+        self.assertNotIn(row["source"],result["evidence"])

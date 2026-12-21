@@ -1,0 +1,169 @@
+"""Blue AI Shorts Maker V3. Local-only Phase 4 commands."""
+import sys
+sys.dont_write_bytecode = True
+import argparse
+import subprocess
+from core import *
+from scout import report, recommend
+from selection import bind, bound, creative, finalists, slate, selection
+from production import adaptation, group, route, catalog, seed, contract_for
+from studio import produce
+from advance import advance
+from ledger import exclusive, estimate, workspace, settle, summary, load_ledger
+from work import record_repair
+
+
+def receive(run,token,item):
+    path=run.work/"inbox"/(token+".json")
+    if (item["role"] in brand.MINDS and item["provider"]=="local"
+            and run.req["method"]=="local-with-critiques" and not run.legacy):
+        draft=read(path)
+        if draft.get("state")=="returned":
+            from creative import exercise, selected_facts
+            facts=selected_facts(run.b,bound(run,item["slot"]))
+            try:
+                exercise(draft["output"],item["role"],facts,run.b["category"]=="game")
+            except (KeyError,TypeError,ValueError) as exc:
+                raise ValueError(f"Edit the pending {item['slot']} {item['role']} draft in {path.name}. {exc}") from exc
+    if item["role"]=="viewer" and read(path).get("state")=="returned":
+        viewer=read(path)
+        before=read(run.work/"recaps"/(token+".json"))
+        check(viewer["session"]==before["session"] and viewer["output"]["recap"]==before["recap"],
+              "Preserve the original recap from this viewer")
+    settle(run,token,path)
+
+
+def run_command(a,run):
+    if a.action=="status":
+        checkpoint=run.root/".work/checkpoint.json"
+        if not checkpoint.exists():
+            return dict(state="Not started")
+        run.work=run.root/".work"
+        run.uid=read(run.work/"identity.json")["id"]
+        result=dict(read(checkpoint),snapshot=True,endpoint=run.endpoint,local_media_authorized=run.allow_media,budget=summary(run))
+        if getattr(run,"archived",False):
+            result.update(archived=True,ready={},local_media_authorized=False)
+        return result
+    check(not getattr(run,"archived",False),"Read-only checkpoint. Reconcile policy changes before resuming.")
+    if a.action=="forecast":
+        return estimate(run,run.pilots)
+    with exclusive(run.root/".work/run.lock"):
+        workspace(run)
+        if a.action=="extend":
+            from ledger import extend
+            return extend(run,a.to,a.words,a.allow_local_media)
+        if a.action=="take":
+            a.tickets=[identifier(t) for t in (a.ticket or "").split(",")]
+        if a.action in ("submit","recap","followup"):
+            identifier(a.ticket)
+        if a.action=="repair":
+            if a.kind=="creative" and getattr(a,"lens",None):
+                from work import repair_idea
+                return repair_idea(run,a.slot,a.lens,a.reason)
+            return record_repair(run,a.slot,a.kind,a.reason)
+        if a.action=="reconcile":
+            from media_flow import reconcile
+            return reconcile(run,a.slot,a.operation,a.reason)
+        if a.action in ("recap","followup","submit"):
+            token=a.ticket
+            item=load_ledger()["jobs"][token]
+            check(item["uid"]==run.uid,"Wrong local execution")
+            folder=run.work/"inbox"
+            if item["role"]=="viewer" and a.action in ("recap","followup"):
+                check(item["state"]=="pending","Viewer job is closed")
+                source=read(folder/(token+".recap.json"))
+                require(source,"recap session","Unprompted viewer")
+                stable(run.work/"recaps"/(token+".json"),source)
+                return read(run.work/"packets"/(token+".json"))["material"]["follow_up"]
+            check(a.action=="submit","Only the blind viewer has a second turn")
+            receive(run,token,item)
+            return dict(settled=token,budget=summary(run))
+        if a.action in ("advance","resume","take","accept"):
+            check(not a.media or a.action in ("advance","resume"),"Media only on an explicit advance or resume")
+            if a.action in ("advance","resume"):
+                for token,item in load_ledger()["jobs"].items():
+                    if (item["uid"]==run.uid and item["state"]=="pending" and
+                        (run.work/"inbox"/(token+".json")).is_file()):
+                        receive(run,token,item)
+            return advance(run,a)
+        return inspect_step(a,run)
+
+
+def inspect_step(a,run):
+    op=a.action
+    key=a.slot
+    if op=="scout":
+        return report(run)
+    if op=="recommend":
+        return recommend(run)
+    if op=="bind":
+        return bind(run)
+    if op=="catalog":
+        _,parts,templates=catalog(run.b["brand"])
+        return dict(pieces=parts,templates={k:v[1] for k,v in templates.items()})
+    run.stage("ideas")
+    if op=="finalists":
+        return finalists(run)
+    if op=="slate":
+        return slate(run)
+    if op=="selected":
+        return selection(run)
+    if op in ("packet","critiques","minds","kill","jury"):
+        return creative(run,op,key,a.lens)
+    run.stage("production")
+    if op=="bundle":
+        from production import bundle
+        return dict(bundle(run),files=[str(run.folder(k)/"video.mp4") for k in run.pilots])
+    group(run,key)
+    if op=="seed":
+        return seed(run,key)
+    if op=="direction":
+        return contract_for(bound(run,key),selection(run)[key])
+    if op=="story":
+        adaptation(run,key)
+        return run.bi("story",key)
+    if op in ("plan","script","media","viewer","marketing"):
+        adaptation(run,key,True)
+        if op in ("plan","script"):
+            return run.bi(op,key)
+        path=local(run.folder(key),"video.mp4")
+        check(run.load(key+"/render.json")["media"]==file_id(path),"Wrong export")
+        return run.bi(op,key,video=path)
+    if op=="route":
+        adaptation(run,key)
+        return route(run,key)
+    check(op=="preflight","Use advance for gated work")
+    return produce(run,key,"preflight")
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action",choices=("scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
+        "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair status reconcile extend").split())
+    parser.add_argument("run")
+    parser.add_argument("slot",nargs="?")
+    parser.add_argument("--lens",choices=brand.MINDS)
+    parser.add_argument("--bundle")
+    parser.add_argument("--words")
+    parser.add_argument("--media",action="store_true")
+    parser.add_argument("--to",choices=("ideas","production"))
+    parser.add_argument("--allow-local-media",action="store_true")
+    parser.add_argument("--ticket")
+    parser.add_argument("--kind",choices=("mechanical","creative"))
+    parser.add_argument("--reason")
+    parser.add_argument("--operation",choices=("sample","render"))
+    a=parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8",errors="replace")
+    try:
+        if a.action=="packet":
+            check(a.lens,"Select one creative lens")
+        result=brand.concept(read(Path(a.run))) if a.action=="concept" else run_command(a,Run(a.run,snapshot=a.action=="status"))
+        print(json.dumps(result,ensure_ascii=False,allow_nan=False))
+    except (ValueError,KeyError,IndexError,TypeError,AttributeError,ArithmeticError,OSError,ImportError,subprocess.SubprocessError) as e:
+        print(json.dumps(dict(status="HOLD",action=a.action,slot=a.slot,reason=f"{type(e).__name__} {e}")))
+        return 1
+    return 0
+
+
+if __name__=="__main__":
+    sys.exit(main())

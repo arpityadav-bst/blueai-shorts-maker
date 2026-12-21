@@ -1,0 +1,63 @@
+"""First-use inventory. Read local files only, without a run, reservation or provider."""
+import argparse
+import importlib.util
+import json
+from pathlib import Path
+import shutil
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent
+
+
+class Preview:
+    req = {"platforms": ["youtube", "instagram"]}
+
+
+def inventory(production=False, codex=False):
+    gaps = []
+    result = {"missing": gaps, "dispatch": False, "reviewer": "fresh isolated session in the active host",
+              "reviewer_verified": False, "production_checked": production}
+    if codex:
+        result["reviewer"] = "Codex CLI, only with permission for this run"
+        if not shutil.which("codex"):
+            gaps.append("Codex CLI for the requested review option")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import paths
+        if not (paths.BI / "scripts/brand.py").is_file():
+            gaps.append(f"Brand Integration at {paths.BI}. Clone it there or set brand_integration in settings.json")
+            return result
+        import core
+        core.brand.source_id()
+        if production:
+            import studio
+            if paths.HEAVY_LOCK and not paths.HEAVY_LOCK.is_file():
+                gaps.append("heavy_lock tool named in settings.json")
+            gaps.extend(studio.missing_inputs(Preview()))
+            for path in ("src/core.tsx", "src/index.tsx", "src/text.tsx", "public/baloo-latin-800.woff2",
+                         "render.mjs", "stills.mjs", "sound.py"):
+                if not (core.KIT / "studio-kit" / path).is_file():
+                    gaps.append("studio-kit/" + path)
+            for package in ("react", "react-dom", "@react-three/fiber", "@remotion/three"):
+                if not (studio.RUNTIME / "node_modules" / package / "package.json").is_file():
+                    gaps.append(package)
+            if not (studio.RUNTIME / "node_modules").is_dir():
+                gaps.append("Renderer not set up. See renderer/README.md")
+            if importlib.util.find_spec("numpy") is None:
+                gaps.append("NumPy for local sound")
+            if sys.platform != "win32":
+                gaps.append("This preview's local renderer is configured for Windows")
+    except (ImportError, OSError, ValueError, KeyError, TypeError) as error:
+        gaps.append(str(error))
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--production", action="store_true", help="Also inspect the local Shorts and Reels renderer")
+    parser.add_argument("--codex", action="store_true", help="Check for the optional Codex CLI without starting it")
+    args = parser.parse_args()
+    info = inventory(args.production, args.codex)
+    print(json.dumps(info))
+    sys.exit(int(bool(info["missing"])))

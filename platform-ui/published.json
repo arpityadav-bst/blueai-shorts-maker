@@ -1,0 +1,66 @@
+{
+  "checked_utc": "2026-12-20",
+  "viewport": [
+    1080,
+    1920
+  ],
+  "youtube": {
+    "organic": {
+      "edges": [
+        70,
+        200,
+        1010,
+        1500
+      ],
+      "rail": [
+        920,
+        960
+      ],
+      "basis": "Published mobile player measurements with creator-recommended margins and a 70 px upper side inset.",
+      "source": "https://schedulenchill.com/blog/youtube-shorts-dimensions",
+      "context": "https://support.google.com/youtube/answer/16215842?hl=en"
+    },
+    "ad": {
+      "edges": [
+        48,
+        288,
+        888,
+        1248
+      ],
+      "basis": "Clear region of the Google Ads vertical overlay.",
+      "source": "https://services.google.com/fh/files/misc/youtubesafezoneoverlay_vertical_final.png",
+      "context": "https://support.google.com/google-ads/answer/13547298?hl=en"
+    }
+  },
+  "instagram": {
+    "organic": {
+      "edges": [
+        60,
+        180,
+        1020,
+        1600
+      ],
+      "rail": [
+        890,
+        800
+      ],
+      "basis": "Published Android Reels measurements. Use recommended text padding and headline start for essential content.",
+      "source": "https://pulkitediting.com/blog/instagram-reels-safe-zone/"
+    },
+    "ad": {
+      "edges": [
+        65,
+        269,
+        1015,
+        1248
+      ],
+      "rail": [
+        890,
+        800
+      ],
+      "basis": "Meta Reels video ad margins rounded inward, with the organic action rail retained as a precaution.",
+      "source": "https://business-auth.facebook.com/business/ads-guide/update/video/instagram-reels/outcome-engagement",
+      "context": "https://pulkitediting.com/blog/instagram-reels-safe-zone/"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Client work and evidence never enter this public repository
+/runs/
+/state/
+/work/
+/settings.json
+/platform-ui/*/
+.work/
+brief.json
+*.env
+.env*
+
+# Renderer install and local builds
+node_modules/
+/renderer/v3-local/
+
+# Media
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+
+__pycache__/
+*.pyc

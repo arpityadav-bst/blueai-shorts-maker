@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Measure player controls</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1040px;padding:24px;background:#f4f5ef;color:#152e31;font:16px/1.45 system-ui}
+h1{letter-spacing:-.04em;margin:0;font-size:32px}main{display:grid;grid-template-columns:minmax(300px,1fr) 1fr;gap:30px}
+section{display:grid;gap:12px;align-content:start}figure{margin:0;position:sticky;top:12px;align-self:start;text-align:center;background:#183138;border-radius:16px;padding:12px;color:white}
+canvas{display:block;margin:auto;max-width:100%;max-height:79vh;touch-action:none;cursor:crosshair}
+input,button,select{font:inherit;padding:8px;border:1px solid #99aaa9;border-radius:7px;background:white;max-width:100%}
+button{background:#126b61;color:white;font-weight:600;cursor:pointer}button:disabled{opacity:.5}label{display:grid;gap:3px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}p{margin:0 0 14px}small,output{font-size:14px}output{font-weight:600}
+@media(max-width:730px){main{display:flex;flex-direction:column}figure{position:static;width:100%}}
+</style>
+<h1>Measure player controls</h1><p>Use a current screenshot of a full-screen 9:16 post with the controls visible. Everything stays on this device.</p>
+<main><section>
+<label>Screenshot <input id="file" type="file" accept="image/png,image/jpeg"></label>
+<div class="grid">
+<label>Platform<select id="platform"><option value="youtube">YouTube Shorts</option><option value="instagram">Instagram Reels</option><option value="tiktok">TikTok</option></select></label>
+<label>Layout name<input id="layout" value="mobile"></label>
+<label>Device and interface<input id="device" placeholder="Phone model and app"></label>
+<label>Interface revision<input id="revision" placeholder="App version or layout ID"></label>
+<label>Screenshot date in UTC<input type="date" id="captured"></label>
+<label>Recheck after days<input type="number" id="days" value="30" min="1" max="90"></label>
+</div>
+<label>Full video position<select id="fit"><option value="contain">Fit inside screen</option><option value="cover">Fill screen and crop</option><option value="manual">Set pixel coordinates</option></select></label>
+<div class="grid"><label>Left<input id="x" type="number"></label><label>Top<input id="y" type="number"></label><label>Full width<input id="w" type="number"></label><label>Full height<input id="h" type="number"></label></div>
+<small>The blue outline must match the actual picture. A cropped picture can start outside the screen. Switch to manual to correct the fit.</small>
+<label>Drag a rectangle on the screenshot<select id="mark"><option value="top">1. Top controls</option><option value="rail">2. Action buttons</option><option value="bottom">3. Account, caption and audio</option><option value="text">4. Clear text area inside the video</option><option value="extra">Add another obstruction</option></select></label>
+<small>Include a small margin around each control. Reserve the largest expected caption. Redraw any box by selecting its label again.</small>
+<div class="grid"><button id="reset">Reset boxes</button><button id="save" disabled>Save measurement</button></div>
+<label style="display:block"><input type="checkbox" id="ok"> I checked the crop, app, device, text area and every visible control.</label>
+<output id="status" aria-live="polite">Choose a screenshot to start.</output>
+</section>
+<figure><canvas id="view" width="300" height="450"></canvas><figcaption>Red covers controls. Green marks safe text.</figcaption></figure></main>
+<script>
+const el=id=>document.getElementById(id),c=el("view"),ctx=c.getContext("2d"),out=el("status")
+let photo,hash,boxes={},start,serial=0
+const fields=["x","y","w","h"]
+const video=()=>fields.map(k=>Number(el(k).value))
+function render(temp){
+ if(!photo)return
+ ctx.drawImage(photo,0,0)
+ ctx.lineWidth=Math.max(2,c.width/250)
+ ctx.strokeStyle="#4bbfff"
+ ctx.strokeRect(...video())
+ for(const [k,[x,y,r,b]] of Object.entries({...boxes,...temp})){
+  ctx.strokeStyle=k==="text"?"#00ffa6":"#ff4949"
+  ctx.fillStyle=ctx.strokeStyle+"58"
+  ctx.strokeRect(x,y,r-x,b-y)
+  ctx.fillRect(x,y,r-x,b-y)
+ }
+ el("save").disabled=!(hash&&el("ok").checked&&["top","rail","bottom","text"].every(k=>boxes[k]))
+}
+function clear(){boxes={};start=null;el("ok").checked=false;el("mark").selectedIndex=0;render()}
+function fit(){
+ const mode=el("fit").value
+ fields.forEach(k=>el(k).disabled=mode!=="manual")
+ if(mode!=="manual"){
+  const h=(mode==="cover"?Math.max:Math.min)(c.height,c.width*16/9),w=h*9/16
+  fields.forEach((k,i)=>el(k).value=[(c.width-w)/2,(c.height-h)/2,w,h][i].toFixed(3))
+ }
+ clear()
+}
+el("file").onchange=async e=>{
+ const file=e.target.files[0],id=++serial
+ photo=null;hash=null;el("save").disabled=true
+ if(!file)return
+ try{
+  const pic=new Image(),url=URL.createObjectURL(file)
+  pic.src=url
+  await pic.decode()
+  URL.revokeObjectURL(url)
+  const sum=await crypto.subtle.digest("SHA-256",await file.arrayBuffer())
+  if(id!==serial)return
+  hash=Array.from(new Uint8Array(sum),x=>x.toString(16).padStart(2,"0")).join("")
+  photo=pic;c.width=pic.naturalWidth;c.height=pic.naturalHeight
+  fit();out.textContent="Check the blue outline and mark the four regions."
+ }catch{out.textContent="Open locally in a modern browser and use a PNG or JPEG."}
+}
+el("fit").onchange=fit
+el("reset").onclick=clear
+el("ok").onchange=()=>render()
+for(const k of fields)el(k).oninput=clear
+for(const k of ["device","revision","captured","days","layout","platform"])el(k).oninput=()=>{el("ok").checked=false;render()}
+function point(e){
+ const r=c.getBoundingClientRect()
+ return [[e.clientX-r.left,r.width,c.width],[e.clientY-r.top,r.height,c.height]].map(([a,b,m])=>Math.max(0,Math.min(m,Math.round(a*m/b))))
+}
+function rect(e){const [x,y]=start,[a,b]=point(e);return [Math.min(x,a),Math.min(y,b),Math.max(x,a),Math.max(y,b)]}
+c.onpointerdown=e=>{if(photo){start=point(e);c.setPointerCapture(e.pointerId);el("ok").checked=false;render()}}
+c.onpointermove=e=>{if(start)render({[el("mark").value]:rect(e)})}
+c.onpointercancel=()=>{start=null;render()}
+c.onpointerup=e=>{
+ if(!start)return
+ const r=rect(e),sel=el("mark")
+ start=null
+ if(r[0]===r[2]||r[1]===r[3])return render()
+ boxes[sel.value==="extra"?"extra"+Object.keys(boxes).length:sel.value]=r
+ if(sel.selectedIndex<3)sel.selectedIndex++
+ out.textContent="Marked "+Object.keys(boxes).join(", ")
+ render()
+}
+el("save").onclick=()=>{
+ const meta=Object.fromEntries(["platform","device","revision","layout","captured"].map(k=>[k,el(k).value.trim()]))
+ if(Object.values(meta).some(v=>!v)||!/^[a-z0-9_-]{1,64}$/.test(meta.layout))return out.textContent="Fill in all details. Use lowercase letters, numbers, underscore or hyphen for the layout."
+ const {text,...controls}=boxes
+ const raw={...meta,confirmed:el("ok").checked,valid_days:Number(el("days").value),sha256:hash,screen:[c.width,c.height],video:video(),text,controls}
+ const a=document.createElement("a")
+ a.download=meta.platform+"-"+meta.layout+".json"
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(raw)],{type:"application/json"}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ out.textContent="Measurement saved. Validate it with the local install command and the original screenshot."
+}
+</script></html>

@@ -1,0 +1,24 @@
+{
+  "frames": 360,
+  "pieces": [
+    "Bob",
+    "Sign",
+    "Tree",
+    "Logs",
+    "TopText",
+    "YS"
+  ],
+  "mechanics": [
+    "nested-popup",
+    "stack-reveal"
+  ],
+  "settings": {
+    "panels": "panels",
+    "last": 21,
+    "logs": [
+      64,
+      68
+    ]
+  },
+  "symbol": "AdX"
+}

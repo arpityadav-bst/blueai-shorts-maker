@@ -1,0 +1,229 @@
+"""Evidence intake is local. Discovery and editorial interpretation are separate."""
+from datetime import date, datetime, timezone
+from urllib.parse import urlsplit
+from html import escape
+from core import *
+
+
+AREAS = ("direct", "adjacent", "wildcard")
+HOST = {"youtube": "youtube.com", "instagram": "instagram.com", "tiktok": "tiktok.com"}
+
+
+def day(value):
+    if len(value) == 8 and value.isdigit():
+        return datetime.strptime(value, "%Y%m%d").date()
+    return date.fromisoformat(value[:10])
+
+
+def url_id(platform, url):
+    u = urlsplit(url)
+    host = u.hostname or ""
+    check(u.scheme == "https" and (host == HOST[platform] or host.endswith("." + HOST[platform])),
+          f"Need the actual {platform} player URL")
+    bits = u.path.strip("/").split("/")
+    check(len(bits) >= 2 and bits[-2] in {"youtube": ["shorts"], "instagram": ["reel", "reels"],
+          "tiktok": ["video"]}[platform] and bits[-1], "A search page is only a lead")
+    return bits[-1]
+
+
+def coverage(run, platform, data):
+    rows = data["coverage"][platform]
+    queries = []
+    start = datetime.fromisoformat(run.req["research_started"])
+    check(start.tzinfo is not None, "Research start needs timezone")
+    for area in AREAS:
+        row = rows[area]
+        require(row, "access finding limits", area)
+        unique(row["queries"], 1, area)
+        queries.extend(row["queries"])
+        check(row["status"] in ("observed", "no matches", "inaccessible"), "Record actual access")
+    unique(queries, 3, "Search terms across areas")
+    return start
+
+
+def trend(run, platform, source, code, row, start):
+    require(row, "observed opening pacing voice payoff structure_basis", code)
+    stamp = day(row["observed"])
+    check(stamp <= datetime.now().astimezone().date(), "Future scout date")
+    transfer = row["transfer"]
+    require(transfer, "driver risk", code)
+    area = transfer["area"]
+    check(area in AREAS, "Missing search area")
+    examples, seen, creators = [], set(), set()
+    for e in row["examples"]:
+        require(e, "url creator opening middle ending metric audio", code)
+        uid = url_id(platform, e["url"])
+        check(e.get("viewed") is True and uid not in seen, "Require distinct inspected players")
+        seen.add(uid)
+        creators.add(norm(e["creator"]))
+        if e.get("posted"):
+            check(day(e["posted"]) <= stamp, "Publication later than observation")
+        if start:
+            require(e, "observed_at access metric_type", code)
+            when = datetime.fromisoformat(e["observed_at"])
+            check(when.tzinfo and start <= when <= datetime.now(timezone.utc) and when.date() == stamp,
+                  "Fresh examples must have been inspected in this research window")
+            samples = e["samples"]
+            check(positive(e.get("seconds")) and len(samples) >= 3 and
+                  all(type(t) in (int, float) and 0 <= t <= e["seconds"] for t in samples) and
+                  min(samples) <= e["seconds"] * .25 and max(samples) >= e["seconds"] * .75 and
+                  any(.25 < t/e["seconds"] < .75 for t in samples), "Need measured opening, middle and ending")
+        if e.get("seconds") is not None:
+            check(positive(e["seconds"]), "Invalid runtime")
+        examples.append({k: e.get(k) for k in ("url", "creator", "posted", "metric", "metric_type", "seconds",
+                          "opening", "middle", "ending", "audio", "access", "observed_at", "samples")})
+    check(examples, "No inspected evidence")
+    return dict(id=code, area=area, source=source, observed=row["observed"], examples=examples,
+                confidence="single creator hypothesis" if len(creators) < 2 else "multiple creators, assess comparability",
+                observation_limit=row["structure_basis"], risk=transfer["risk"], appeal=transfer["driver"],
+                proposed=dict(hook=row["opening"], progression=row["pacing"], voice=row["voice"], payoff=row["payoff"]))
+
+
+@lru_cache(maxsize=1)
+def collect(run):
+    report = {}
+    for platform in run.req["platforms"]:
+        sources = {s for slot in run.slots.values() if slot["platform"] == platform for s in slot["source"].split("+")}
+        view = report[platform] = {}
+        for src in sorted(sources):
+            data = run.load(src + ".json")
+            check(data["brand"] == run.req["brand"], "Source brand mismatch")
+            if src == "campaign":
+                check(data["campaign"] == run.req["campaign"], "Incorrect campaign snapshot")
+                rows = data["platforms"][platform]
+                for code, row in rows.items():
+                    require(row, "source cohort result limit hook progression payoff voice", code)
+                    check(row.get("settled") is True and row.get("seconds") and all(map(positive, row["seconds"])),
+                          "Campaign direction requires settled results with observed timing")
+                view[src] = dict(formats=rows)
+                continue
+            start = coverage(run, platform, data) if src == "fresh" else None
+            formats = {}
+            for code, row in data["formats"].get(platform, {}).items():
+                value = trend(run, platform, src, code, row, start)
+                if start:
+                    area = data["coverage"][platform][value["area"]]
+                    check(area["status"] == "observed" and row["transfer"]["query"] in area["queries"],
+                          "Evidence is outside the recorded search")
+                formats[code] = value
+            view[src] = dict(formats=formats, coverage=data.get("coverage", {}).get(platform, "Saved coverage unavailable"))
+    return report
+
+
+def report(run):
+    data = collect(run)
+    marker = digest(data)
+    stable(run.root / "observations.json", data)
+    page = run.root / "scout.html"
+    body = ['<!doctype html><meta charset="utf-8"><title>Scout evidence</title>',
+            '<style>body{font:16px/1.5 system-ui;margin:3em auto;max-width:62em;padding:0 1em;color:#16302c}article{border-top:1px solid #bdcec7}h2,a{color:#166854}small{color:#455663}p{overflow-wrap:anywhere}</style>',
+            "<h1>"+escape(run.req["brand"])+" | Scout evidence</h1>"]
+    for platform, srcs in data.items():
+        for name, src in srcs.items():
+            body.append(f"<h2>{platform.title()} / {name}</h2>")
+            for row in src.get("coverage", {}).values() if isinstance(src.get("coverage"), dict) else []:
+                body.append("<p>"+escape(row["finding"]+" · "+row["limits"])+"</p>")
+            for code, row in src["formats"].items():
+                body.append("<article><h3>"+escape(code)+"</h3>")
+                if name == "campaign":
+                    body.append("<p>"+escape(" · ".join(str(row[k]) for k in ("source","cohort","result","seconds","limit")))+"</p>")
+                else:
+                    body.append("<small>"+escape(" · ".join([row["observed"],row["area"],row["confidence"]]))+"</small>")
+                    for e in row["examples"]:
+                        info = " · ".join(str(e[k] if e[k] is not None else "unmeasured") for k in ("creator","posted","metric","seconds"))
+                        body.append('<p><a href="'+escape(e["url"])+'">'+escape(info)+'</a><br>'+
+                                    escape(" → ".join(e[k] for k in ("opening","middle","ending")))+"<br>"+escape(e["audio"])+"</p>")
+                    body.append("<p><b>Interpretation</b> "+escape(row["appeal"])+"</p><p>"+
+                                escape(row["observation_limit"]+" "+row["risk"])+"</p>")
+                body.append("</article>")
+    page.write_text("\n".join(body), encoding="utf-8")
+    return dict(report=str(page), evidence_id=marker,
+                formats={p:{k:list(v["formats"]) for k,v in src.items()} for p,src in data.items()})
+
+
+def direction(run, key, observed):
+    meta = run.slots[key]
+    pl, mode = meta["platform"], meta["source"]
+    choice = run.load("choices.json")["slots"][key]
+    require(choice, "hook progression voice payoff audience_question reason style timing_basis", key)
+    check(positive(choice["seconds"]), "Choose a measured or explained runtime")
+    if meta.get("style"):
+        check(choice["style"] == meta["style"], "Explicit style was lost")
+    check(choice["by"] in ("user","delegated") and text(choice["authority"]), "Missing selection authority")
+    refs, lengths, proof, contributions = [], [], [], {}
+    for src in mode.split("+"):
+        selected = observed[pl][src]["formats"][choice[src]]
+        proof.append(selected)
+        if src == "campaign":
+            refs.append(selected["source"])
+            lengths.extend(selected["seconds"])
+        else:
+            for e in selected["examples"]:
+                check(positive(e.get("seconds")), "Recover missing seconds before selection")
+                lengths.append(e["seconds"])
+                refs.append(f'{e["url"]} {e["seconds"]}s {e["metric"]}')
+        contributions[src] = choice["contributions"][src]
+        check(text(contributions[src]), "Explain the source contribution")
+    if "+" in mode:
+        require(choice, "tradeoff priority", key)
+        check(choice["priority"] in contributions, "Name the priority in this blend")
+        refs = refs[1:]
+    for src, selected in zip(mode.split("+"),proof):
+        times=selected["seconds"] if src=="campaign" else [e["seconds"] for e in selected["examples"]]
+        if not min(times) <= choice["seconds"] <= max(times):
+            require(choice, "duration_reason changed_beat preserved_rhythm", key)
+    facts = choice["facts"]
+    unique(facts,1,"Transfer evidence")
+    check(set(facts) <= run.b["facts"].keys(), "Unsupported proposed transfer")
+    if choice["by"]=="delegated" and "campaign" not in mode and len(facts)==1:
+        if any(k not in facts and f.get("verified") and f.get("permitted") for k,f in run.b["facts"].items()):
+            check(text(choice.get("focus_reason")), "Keep multiple relevant facts open or explain the single focus in focus_reason")
+    recipe = " / ".join(choice[k] for k in ("hook","progression","voice","payoff"))
+    slot = dict(id=key, brand=run.b["brand"], campaign=run.req["campaign"], platform=pl, source_mode=mode,
+                evidence=refs, recipe=recipe, method=run.req["method"], observed_seconds=lengths,
+                direction=choice, source_id=digest(proof), policy=run.policy)
+    if run.ranked(key):
+        slot["script_review"]="ranked"
+    if run.combined():
+        slot["critique_mode"]="combined"
+    if "campaign" in mode:
+        slot["campaign_source"] = proof[0]["source"]
+    if meta.get("pair"):
+        pair = meta["pair"]
+        pool = run.load("choices.json")["pairs"][pair]
+        check(isinstance(pool,dict) and len(pool)>=4, "Assign shared premise alternatives before platform adaptation")
+        for pid in pool:
+            identifier(pid)
+        unique(list(pool.values()),4,"Shared premises")
+        slot.update(pair=pair, premises=pool)
+    return slot
+
+
+@lru_cache(maxsize=1)
+def recommend(run):
+    """Keep editorial rankings transparent and separate from the measured observations."""
+    raw=collect(run)
+    check(digest(raw)==digest(run.load("observations.json")), "Observations changed since report")
+    rec=run.load("recommendations.json")
+    check(rec["evidence_id"]==digest(raw),"Recommendations refer to a different scout")
+    results={}
+    for platform, sources in raw.items():
+        results[platform]={}
+        for src, view in sources.items():
+            proposals=rec["platforms"][platform][src]
+            check(set(proposals)==set(view["formats"]), "Explain recommended and rejected formats")
+            ordered=[]
+            for code, row in proposals.items():
+                require(row,"reason",code)
+                if row["status"]=="skip":
+                    continue
+                require(row,"transfer payoff risk subject",code)
+                check(row["status"]=="recommend" and type(row["rank"]) is int and row["rank"]>0,
+                      "Rank a supported recommendation or skip with a reason")
+                evidence=view["formats"][code]
+                times=evidence["seconds"] if src=="campaign" else [e["seconds"] for e in evidence["examples"]]
+                ordered.append(dict(format=code,observed_seconds=times,
+                                 support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
+            check(len({x["recommendation"]["rank"] for x in ordered})==len(ordered),"Resolve tied suggestions")
+            results[platform][src]=sorted(ordered,key=lambda r:r["recommendation"]["rank"])
+    return dict(platforms=results,recommendation_id=digest(rec))

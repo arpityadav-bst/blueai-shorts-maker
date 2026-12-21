@@ -1,0 +1,230 @@
+"""Minimal local work packets and authenticated-by-caller review provenance."""
+from core import *
+from ledger import load_ledger, now, owner, reserve, transaction, worker_for
+from collections import defaultdict
+
+
+def publish(run,path,value):
+    """Keep superseded evidence before exposing changed derived files."""
+    if path.exists():
+        old=read(path)
+        if old==value:
+            return
+        stable(run.work/"previous"/digest(old)/path.name,old)
+    write_json(path,value,replace=True)
+    run.load.cache_clear()
+
+
+def move_old(run,path):
+    if path.exists():
+        dst=run.work/"previous"/file_id(path)/path.name
+        dst.parent.mkdir(exist_ok=True,parents=True)
+        if dst.exists():
+            check(file_id(dst)==file_id(path),"Archive mismatch")
+            dst=dst.with_name(digest(now())[:12]+"-"+path.name)
+        os.replace(path,dst)
+        run.load.cache_clear()
+
+
+def repair_idea(run,key,lens,why):
+    from selection import bound
+    from creative import corrected
+    slot=bound(run,key)
+    check(lens in brand.MINDS and slot["method"]=="local-with-critiques" and text(why),"Name the held exercise and reason")
+    folder=run.folder(key)
+    change=read(folder/"correction.json")
+    check(set(change)=={"index","premise","replacement"} and text(change["premise"]), "Specify index, premise and replacement")
+    if "pair" in slot:
+        check(change["premise"] in slot["premises"],"Unknown paired premise")
+    subject=owner(run,key,change["premise"])
+    with transaction() as state:
+        jobs={j["role"]:(t,j) for t,j in state["jobs"].items() if j["uid"]==run.uid and j["slot"]==key and j["state"]!="not_started"}
+        check("kill" not in jobs and all(j["state"]=="returned" for t,j in jobs.values()),"Resolve before elimination and after outstanding critiques")
+        def original(role):
+            token,j=jobs[role]
+            row=read(run.work/"receipts"/(token+".json"))
+            check(digest(row)==j["receipt"],"Changed review evidence")
+            return row["output"]
+        review=original("concepts")[lens] if run.combined() else original(lens+"-critique")
+        corrected(original(lens),review,change,lens,run.b["facts"])
+        used=state["repairs"].setdefault(subject,{})
+        repairs=state.setdefault("idea_repairs",{}).setdefault(run.uid,{})
+        check("creative" not in used and key not in repairs,"Creative correction already spent")
+        used["creative"]=dict(reason=why,at=now(),uid=run.uid)
+        repairs[key]=dict(lens=lens,change=change)
+    return dict(corrected=key,lens=lens,requires="Independent recheck")
+
+
+def record_repair(run,key,kind,why):
+    from selection import selection
+    run.stage("production")
+    run.folder(key)
+    check(kind in ("creative","mechanical") and text(why),"Name the kind and evidence for the repair")
+    item=selection(run)[key]
+    subject=owner(run,key,item["premise"])
+    with transaction() as state:
+        had_review=any(j["uid"]==run.uid and j["slot"]==key and j["state"]=="returned"
+                       and j["role"] in ("opening","script","rough","viewer","marketing") for j in state["jobs"].values())
+        check(had_review,"A submitted review is required before using a repair")
+        check(not any(j["slot"]==key and j["uid"]==run.uid and j["state"]=="pending"
+                      for j in state["jobs"].values()),"Reconcile pending jobs first")
+        used=state["repairs"].setdefault(subject,{})
+        check(kind not in used,"Repair allowance already used for this premise and platform")
+        if kind=="mechanical":
+            check((run.folder(key)/"scene.json").exists(),"No mechanical scene to correct")
+        used[kind]=dict(reason=why,at=now(),uid=run.uid)
+    return {"recorded":kind,"slot":key,"remaining":sorted({"creative","mechanical"}-used.keys())}
+
+
+class Work:
+    def __init__(self,run):
+        self.run=run
+        self.state=load_ledger()
+        self.needs=defaultdict(list)
+        self.tasks={}
+        self.first_reviews=set()
+        self.failed={}
+        self.waiting=[]
+        self.done=[]
+        self.keys=run.pilots
+        self.ideas=True
+        self.meta={}
+        self.used={}
+        for token in self.state.get("fallbacks",{}).get(getattr(run,"uid",None),{}).get("jobs",[]):
+            old=read(run.work/"receipts"/(token+".json"))
+            check(digest(old)==self.state["jobs"][token]["receipt"],"Archived vote changed")
+            self.used[old["session"]]=token
+        self.job_ids=defaultdict(list)
+        settings=run.root/"limits.json"
+        self.worker=read(settings) if settings.is_file() else {}
+        self.methods=run.methods
+        self.intent=run.endpoint
+
+    def need(self,action,key="run"):
+        row=self.needs[action]
+        if key not in row:
+            row.append(key)
+
+    def required(self,*names):
+        missing=False
+        for name in names:
+            if not (self.run.root/name).is_file():
+                self.need("Supply "+name)
+                missing=True
+        return not missing
+
+    def subject(self,key):
+        if key in self.meta:
+            return owner(self.run,key,self.meta[key]["premise"])
+        # A new selected direction can use the same slot next week.
+        if key=="batch":
+            return digest([self.run.scope,key,self.run.load("picks.json")])
+        slot=self.run.load(key+"/slot.json")
+        return digest([self.run.scope,key,slot["source_id"],slot["recipe"],slot.get("premises"),
+                       slot["direction"]["facts"]])
+
+    def revision(self,key,role):
+        used=self.state["repairs"].get(self.subject(key),{})
+        if role in ("script","opening","alternatives","promise") or role.startswith("opening-"):
+            disclosure=used.get("disclosure")
+            if disclosure and role in ("script","opening"):
+                check("creative" in used and disclosure["uid"]==self.run.uid and text(disclosure["authority"])
+                      and digest(self.run.load(key+"/plan.json")["beats"])==disclosure["corrected"],
+                      "Disclosure permission is for one exact corrected script")
+                return 2
+            return int("creative" in used)
+        if role in ("rough","viewer","marketing","inspection"):
+            return len(used)
+        return 0
+
+    def reviewed_layout(self,key,role,binding,current):
+        """Replay only the original layout for an existing review of the same media."""
+        check(role in ("rough","marketing"),"UI review role required")
+        previous=self.state["submissions"].get(digest([self.subject(key),role]))
+        if previous:
+            token=previous["job"]
+            job=self.state["jobs"][token]
+            if job["uid"]==self.run.uid and job["state"] in ("returned","pending"):
+                packet=read(self.run.work/"packets"/(token+".json"))
+                material=packet["material"]
+                if digest([role,binding,digest(material)])==job["content"]:
+                    return material["ui"]
+        return current
+
+    def job(self,key,role,binding,material,*,dest=None,native=False,blind=True):
+        """Produce a task or restore a verified receipt. Never run a provider."""
+        run=self.run
+        prompt=digest(material)
+        content=digest([role,binding,prompt])
+        provider,model=worker_for(self.worker,role)
+        identity=[run.uid,run.scope,key,role,self.methods,content,provider,model]
+        token=digest(identity)
+        jobs=self.state["jobs"]
+        if run.replay and token not in jobs:
+            for pin in [run.replay,*run.replay.get("continued",[])]:
+                old=digest(identity[:4]+[pin["methods"]]+identity[5:])
+                if old in pin["receipts"]:
+                    check(jobs[old]["receipt"]==pin["receipts"][old],"Migrated receipt changed")
+                    token=old
+                    break
+        attempt=0
+        while token in jobs and jobs[token]["state"]=="not_started":
+            attempt+=1
+            token=digest(identity+[attempt])
+        self.job_ids[key].append(token)
+        resource=digest([self.subject(key),role])
+        previous=self.state["submissions"].get(resource)
+        if token not in jobs:
+            if previous:
+                check(previous["state"]!="pending",f"{key} {role} pending. Reconcile {previous['job']}")
+                check(previous["content"]!=content,f"{key} {role} already judged. Restore the original execution.")
+                check(previous["revision"]!=self.revision(key,role),f"{key} {role} changed. Resolve the repair limit first.")
+            task=dict(id=token,slot=key,role=role,input_id=binding,resource=resource,content=content,
+                      revision=self.revision(key,role),prompt=prompt,policy=self.methods,
+                      estimate=max(1,len(json.dumps(material,ensure_ascii=False).encode())//3),
+                      provider=provider,model=model)
+            self.tasks[token]=(task,material)
+            return None
+        job=jobs[token]
+        if job["state"]=="pending":
+            self.waiting.append(token)
+            return None
+        check(job["uid"]==run.uid and job["state"]=="returned" and job["content"]==content,"Invalid receipt scope")
+        check(previous and previous["job"]==token,"Superseded judgment cannot be reinstated")
+        original=read(run.work/"receipts"/(token+".json"))
+        check(digest(original)==job["receipt"] and original["id"]==token,"Original receipt changed")
+        session=original["session"]
+        if blind:
+            check(original["isolated"] is True and self.used.get(session,token)==token,"Reused independent reader")
+        self.used[session]=token
+        result=original["output"]
+        if native:
+            payload=dict(role=role,session=session,job=token,isolated=original.get("isolated",False),started=job["started"],
+                         finished=original["finished"],input_id=binding,output=result)
+        else:
+            payload=result
+        if dest:
+            publish(run,run.root/dest,payload)
+        return payload
+
+    def take(self,token,shared=None):
+        check(token in self.tasks, "No current task with this ID. Resume before reserving.")
+        task,material=self.tasks[token]
+        stable(self.run.work/"packets"/(token+".json"),dict(task=task,material=material))
+        job=reserve(self.run,task,self.keys,self.ideas,shared)
+        return dict(id=token,role=task["role"],started=job["started"],max_input=job["max_input"],
+                    max_output=job["max_output"],material={k:v for k,v in material.items() if k!="follow_up"})
+
+    def take_many(self,tokens):
+        unique(tokens,1,"Job IDs")
+        with transaction() as shared:
+            return [self.take(token,shared) for token in tokens]
+
+    def describe(self):
+        slots=defaultdict(list)
+        for token,(task,_) in self.tasks.items():
+            slots[task["role"]].append((task["slot"],token))
+        return dict(state="WAIT" if self.waiting or self.tasks or self.needs else "DONE",
+                    requested=self.intent,completed=self.done,needs=dict(self.needs),
+                    ready={k:dict(count=len(v),first=v[0]) for k,v in slots.items()},
+                    pending=self.waiting,queue=".work/queue.json")
