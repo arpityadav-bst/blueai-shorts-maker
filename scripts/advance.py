@@ -322,7 +322,12 @@ def opening_check(w,key,source):
             w.need("Require local media permission and two isolated sheets for .opening-pair.json",key)
             return
         return images(folder,options)
-    decision=decide(source,run.req["method"],ask,stills)
+    fits=None
+    if run.b["category"]=="game" and not run.legacy:
+        from story import opening_guard
+        fits=opening_guard(source["beats"],run.b["facts"],run.load(key+"/plan.json")["representation"]=="illustration",
+                           run.b["brand"],brand.purpose(bound(run,key))=="story")
+    decision=decide(source,run.req["method"],ask,stills,fits)
     if decision:
         publish(run,folder/".opening-decision.json",decision)
     return decision
@@ -335,7 +340,7 @@ def votes(w,key,versions,left,right,criterion):
         pair=[beats(versions[a]),beats(versions[b])]
         role=right+str(i+1)
         task="Choose pick 1, 2 or NONE. Give a concise reason, margin clear or close, and boolean objection for serious defects. Check hook, progression, payoff and implied promises. For each script give risks keyed 1 and 2 as lists of specificity, interruption, claim, pacing or clarity. Empty lists mean no concerns."
-        task+=" Put preferences in reason. Flag implied features with their cues. Missing access to facts alone is no objection. Object to concrete deception, safety, meaning or comprehension failures."+brand.CURIOUS+criterion
+        task+=" Put preferences in reason. Flag implied features with their cues. Missing access to facts alone is no objection. Object to concrete deception, safety, meaning or comprehension failures."+brand.CURIOUS+" Return curiosity keyed 1 and 2 as PASS or HOLD."+criterion
         row=w.job(key,role,digest(pair),dict(task=task,scripts=pair),native=True)
         if row is not None:
             out=row["output"]
@@ -344,12 +349,18 @@ def votes(w,key,versions,left,right,criterion):
             check(out.get("margin") in ("clear","close") and set(out["risks"])=={"1","2"} and
                   all(isinstance(tags,list) and set(tags)<=concerns.PATTERNS.keys() for tags in out["risks"].values()),
                   "Need margin and concerns for both scripts")
+            curious=out.get("curiosity")
+            check(isinstance(curious,dict) and set(curious)=={"1","2"} and set(curious.values())<={"PASS","HOLD"},
+                  "Say PASS or HOLD on curiosity for both scripts")
             judges.append(dict(read_first=a,pick=(a,b)[int(out["pick"])-1],session=row["session"],
                                objection=False,reason=out["reason"],margin=out["margin"],
-                               risks={a:out["risks"]["1"],b:out["risks"]["2"]}))
+                               risks={a:out["risks"]["1"],b:out["risks"]["2"]},
+                               curiosity={a:curious["1"],b:curious["2"]}))
     if len(judges)<3:
         return None
     winner=left if sum(j["pick"]==left for j in judges)>=2 else right
+    check(right=="B" or sum(j["curiosity"][winner]=="PASS" for j in judges)>=2,
+          "The winning script leaves the judges curious about the story, not the product. Rework the idea before more reviews")
     return dict(stage="script",champion=left,challenger=right,winner=winner,judges=judges)
 
 
@@ -400,7 +411,7 @@ def script(w,key):
         require(v,"hook progression payoff",label)
         if run.b["category"]=="game" and not run.legacy:
             from story import gameplay, no_intro
-            gameplay(v["beats"],run.b["facts"],p["representation"]=="illustration")
+            gameplay(v["beats"],run.b["facts"],p["representation"]=="illustration",choice=brand.purpose(bound(run,key))=="story")
             no_intro(v["beats"],run.b["brand"])
         check(v["direction"]==c and v["beats"][0]["start_s"]==0 and v["beats"][-1]["end_s"]==c["seconds"],
               f"{label} changed the selected contract")

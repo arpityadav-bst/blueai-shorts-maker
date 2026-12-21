@@ -240,9 +240,13 @@ class Drafts(Base):
             verify()
         action["story"]="One stack. I could keep them. I share supplies. Two inventory stacks change."
         verify()
-        for field,value in (("fiction",""),("action","get coins"),("question","Where are the ducks?"),("fact","coins"),("visible_result","share supplies"),("visible_result","Ducks walking"),("fiction","Two inventory stacks change"),("instead",""),("instead","sell them"),("instead","share supplies")):
+        for field,value in (("fiction",""),("action","get coins"),("question","Where are the ducks?"),("fact","coins"),("visible_result","share supplies"),("visible_result","Ducks walking"),("fiction","Two inventory stacks change"),("instead",""),("instead","sell them"),("instead","share supplies"),("instead","supplies"),("instead","inventory stacks")):
             with patch.dict(action["play"],{field:value}),self.assertRaises(ValueError):
                 verify()
+        with patch.dict(action["play"],{"instead":""}):
+            gameplay(beats,facts,True,choice=False)
+        with patch.dict(action,story="One stack. I share supplies. I could keep them. Two inventory stacks change."),self.assertRaisesRegex(ValueError,"passed up"):
+            verify()
         facts["share"].pop("move")
         with self.assertRaisesRegex(ValueError,"feature name"):
             verify()
@@ -262,7 +266,7 @@ class Drafts(Base):
         brief(b)
         self.assertIn("What visibly changes: Team 0 is in two groups",brand.describe(b["facts"]["0"]))
         self.assertEqual(brand.describe(b["facts"]["14"]),b["facts"]["14"]["statement"])
-        for change in (dict(limit=""),dict(result="Split team 0"),dict(action="Split team 1")):
+        for change in (dict(limit=""),dict(result="Split team 0"),dict(action="Split team 1",result="Team 1 is in two groups")):
             with self.subTest(change=change),patch.dict(b["facts"]["0"]["move"],change),self.assertRaises(ValueError):
                 brief(b)
         brief(fixture("travel"))
@@ -277,6 +281,9 @@ class Drafts(Base):
         move_beat=dict(story="Split the camp",caption="In Rain Court I split it",play={})
         no_intro([dict(story="A flag waves",caption="Why now?"),move_beat],"Rain Court")
         no_intro([dict(story="A sign reads Rain Court",caption="Why now?")],"Rain Court")
+        after=dict(story="Two camps stand",caption="Rain Court split them")
+        no_intro([dict(move_beat,play=dict(visible_result="Two camps stand")),after],"Rain Court")
+        no_intro([dict(story="A flag waves",spoken="Rain Court got me again",caption="Rain Court got me again"),move_beat],"Rain Court")
         with self.assertRaisesRegex(ValueError,"introduces the game"):
             no_intro([dict(story="A flag waves",caption="We play Rain Court"),move_beat],"Rain Court")
         with self.assertRaisesRegex(ValueError,"inside the story"):
@@ -297,3 +304,44 @@ class Drafts(Base):
         self.assertEqual(ranking.decide(loser)["winner"],"B")
         with self.assertRaisesRegex(ValueError,"curiosity"):
             ranking.ballot("ABC",dict(session="s",output=dict(output("rank1"),curiosity={"1":"PASS"})))
+
+    def test_new_opening_keeps_the_choice(self):
+        from story import opening_guard
+        from opening import beats as cut, decide
+        facts={"split":dict(verified=True,move=move())}
+        scene=[dict(start_s=0,end_s=3,story="One camp. A gate or the wall. A sign reads Rain Court",spoken="",caption="Which one?",facts=["split"],story_moves=True),
+               dict(start_s=3,end_s=9,story="The player breaks the wall. Two camps",spoken="",caption="",facts=["split"],story_moves=True,
+                    play=dict(fact="split",visible_before="one camp",action="breaks the wall",visible_result="two camps",instead="a gate or",question="Where next?",fiction="clay")),
+               dict(start_s=9,end_s=12,story="A nod",spoken="",caption="",facts=[],story_moves=True)]
+        fits=opening_guard(scene,facts,True,"Rain Court")
+        current=cut(dict(beats=scene),10) if "opening_excerpt" in scene[2] else [
+            {k:x[k] for k in ("start_s","end_s","story","spoken","caption")} for x in scene[:2]]
+        self.assertTrue(fits(current))
+        good=deepcopy(current)
+        good[0]["caption"]="Why that one?"
+        self.assertTrue(fits(good))
+        for lost in ("A gate or the wall. A sign reads Rain Court","One camp. A sign reads Rain Court","One camp. A gate or the wall"):
+            bad=deepcopy(current)
+            bad[0]["story"]=lost
+            self.assertFalse(fits(bad),lost)
+        seen=[]
+        def ask(role,material,after,blind):
+            seen.append(role)
+            if role=="opening":
+                return dict(score=4,strong_claim_or_question=False,swipe_points=[])
+            bad=deepcopy(material["opening"])
+            bad[0]["story"]="A flag waves for "+role
+            return dict(options=[bad,bad])
+        scene[2]["opening_excerpt"]="A nod"
+        self.assertEqual(decide(dict(beats=scene),"independent",ask,None,fits)["kept_or_new"],"kept")
+        self.assertEqual(len(seen),4)
+
+    def test_sequential_curiosity_stop(self):
+        original=output
+        def bored(role):
+            row=original(role)
+            if role in ("C1","C2"):
+                row["curiosity"]={"1":"HOLD","2":"HOLD"}
+            return row
+        with patch.dict(vars(support),output=bored),self.assertRaisesRegex(AssertionError,"curious about the story"):
+            self.through_votes()

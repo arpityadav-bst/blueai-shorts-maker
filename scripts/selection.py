@@ -88,6 +88,7 @@ def options(run,key):
             check(pid in slot["premises"], "Unassigned premise in paired selection")
         require(entry, " ".join(TAGS)+" outcome", label)
         check(entry["fact"] in slot["direction"]["facts"], "Unsourced idea")
+        check(run.b["category"]!="game" or run.b["facts"][entry["fact"]].get("move"),"A feature name cannot carry an idea")
         check(type(entry["freshness"]) is int and 0<=entry["freshness"]<=5, "Use a grounded novelty score 0 to 5")
         out[pid] = dict(entry, label=label)
     if "pair" in slot:

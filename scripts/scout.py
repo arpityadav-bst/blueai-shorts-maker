@@ -175,6 +175,8 @@ def direction(run, key, observed):
     facts = choice["facts"]
     unique(facts,1,"Transfer evidence")
     check(set(facts) <= run.b["facts"].keys(), "Unsupported proposed transfer")
+    check(run.b["category"]!="game" or any(run.b["facts"][f].get("move") for f in facts),
+          "Choose at least one fact that records a move. A feature name cannot carry a game story")
     if choice["by"]=="delegated" and "campaign" not in mode and len(facts)==1:
         if any(k not in facts and f.get("verified") and f.get("permitted") for k,f in run.b["facts"].items()):
             check(text(choice.get("focus_reason")), "Keep multiple relevant facts open or explain the single focus in focus_reason")

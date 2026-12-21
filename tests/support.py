@@ -142,7 +142,7 @@ def output(role):
         return dict(verdict="PASS",reason="original interpretation",scope="items",
                     items=[dict(verdict="PASS",reason="distinct") for _ in range(3)])
     assert role in ("B1","B2","B3","C1","C2","C3"),role
-    return dict(pick=1,reason="more tension",objection=False,margin="clear",risks={"1":[],"2":[]})
+    return dict(pick=1,reason="more tension",objection=False,margin="clear",risks={"1":[],"2":[]},curiosity={"1":"PASS","2":"PASS"})
 
 
 class Base(unittest.TestCase):
