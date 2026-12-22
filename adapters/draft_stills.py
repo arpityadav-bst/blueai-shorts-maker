@@ -30,6 +30,8 @@ def main():
     for old in [*a.out.glob("f[0-9]*.jpg"), a.out / "sheet.jpg"]: old.unlink(missing_ok=True)  # never mix two films in one folder
     with studio.heavy(f"blueai-shorts/{a.run}/draft, stills"):
         folder, tsc = studio.stage(NS(brief=run.brief), a.slot, info, (files, src, core.read(path / "cues.json"), {}, voice if voice.is_file() else None))
+        said = folder / "src/voice.json"  # before the voice exists the scene is drawn without its words
+        if not said.is_file(): said.write_text('{"caps": []}', encoding="utf-8")
         try:
             check = studio.subprocess.run(["node", str(tsc), "--noEmit", "--jsx", "react-jsx", "--skipLibCheck", "--esModuleInterop", "--resolveJsonModule", "--module", "esnext",
                                            "--moduleResolution", "bundler", "--target", "es2022", "src/index.tsx"], cwd=folder, capture_output=True, text=True)

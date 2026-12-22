@@ -42,5 +42,12 @@ class Bound(Base):
         self.assertEqual(production.narration(run, "ig-01", dict(beats=beats))[1], [1])
         self.assertEqual(production.narration(run, "ig-01", dict(beats=[dict(b, spoken="") for b in beats])), (None, None))
 
+    def test_a_narrated_template_takes_only_the_spoken_words(self):
+        beat = dict(spoken="So you build a house.", caption="So you build a house.")
+        fits = lambda spec, **row: production.template_copy("t", {}, spec, dict(beats=[dict(beat, **row)]))
+        self.assertTrue(fits(dict(words="voice", fixed_copy=[], copy_fields=[])))
+        self.assertFalse(fits(dict(words="voice", fixed_copy=[], copy_fields=[]), caption="Another line"))
+        self.assertFalse(fits(dict(fixed_copy=[], copy_fields=[])))
+
 
 if __name__ == "__main__": unittest.main()

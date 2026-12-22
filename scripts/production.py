@@ -168,6 +168,8 @@ def template_copy(name,settings,spec,plan):
         required=["No one:", "Mobile game ads:", *settings["panels"], settings["last"]]
     elif name=="rewind":
         required=[settings["hook"],settings["button"]]
+    elif spec.get("words")=="voice":  # it shows only what the narrator says, and narration() ties those words to this script
+        return all(norm(b.get("caption",""))==norm(b.get("spoken","")) for b in plan["beats"])
     else:
         if "fixed_copy" not in spec or "copy_fields" not in spec:
             return False

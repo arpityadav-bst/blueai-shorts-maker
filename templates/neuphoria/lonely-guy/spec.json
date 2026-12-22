@@ -1,0 +1,10 @@
+{
+ "frames": 1500,
+ "pieces": ["Bob", "Cactus", "Tree", "House", "Hire", "Chair", "HandCart", "Ghost", "FillRing", "Altar", "Giant", "CrateTable", "Dinner", "Stage", "Caps"],
+ "mechanics": ["tiny-house-hire", "feed-tree-to-green", "revive-ghost", "summon-hero"],
+ "settings": {},
+ "fixed_copy": [],
+ "copy_fields": [],
+ "words": "voice",
+ "symbol": "LonelyGuy"
+}

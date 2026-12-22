@@ -45,7 +45,8 @@ def main():
     folder = studio.RUNTIME / "v3-local" / ("bounds-" + core.digest([a.run, a.slot, config])[:16]); (folder / "src").mkdir(parents=True, exist_ok=True)
     try:
         for name, file in files.items(): shutil.copyfile(file, folder / "src" / name)
-        if (run.root / a.slot / "voice.json").is_file(): shutil.copyfile(run.root / a.slot / "voice.json", folder / "src/voice.json")
+        said = run.root / a.slot / "voice.json"  # before the voice exists the scene is drawn without its words
+        (folder / "src/voice.json").write_text(said.read_text(encoding="utf-8") if said.is_file() else '{"caps": []}', encoding="utf-8")
         (folder / "src/scene.tsx").write_text((path / "scene.tsx").read_text(encoding="utf-8").replace("__CONFIG__", json.dumps(config, ensure_ascii=False)), encoding="utf-8")
         (folder / "src/measure.ts").write_text(MEASURE % (json.dumps((HOME / "scripts/projection.mjs").as_posix()), spec["frames"], json.dumps(production.ui_profile(run, run.slots[a.slot]["platform"])["blocked"])), encoding="utf-8")
         run_in = lambda *c: subprocess.run(list(map(str, c)), cwd=folder, capture_output=True, text=True, encoding="utf-8")
