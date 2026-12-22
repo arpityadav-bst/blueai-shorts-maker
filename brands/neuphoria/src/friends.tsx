@@ -11,12 +11,17 @@ const PI = Math.PI, rnd = (n: number) => { const x = Math.sin(n * 91.7 + 1.3) * 
 const DUSK = "linear-gradient(#4B459E 0%, #E8705E 44%, #FFC56B 66%)";
 const ROCKS = Array.from({ length: 40 }, (_, i) => { const a = rnd(i) * PI * 2, d = 12 + rnd(i + 50) * 26; return { p: [Math.sin(a) * d, 0.05, Math.cos(a) * d] as V3, s: 0.2 + rnd(i + 90) * 0.55 }; });
 const TUFTS = Array.from({ length: 90 }, (_, i) => { const a = rnd(i + 7) * PI * 2, d = 0.8 + rnd(i + 31) * 9; return { x: Math.sin(a) * d, z: Math.cos(a) * d, d, c: i % 5 }; }).filter((t) => t.z < -1.2 || Math.abs(t.x) > 2.4 || t.z > 2.4);
+const PEBBLES = Array.from({ length: 26 }, (_, i) => [-9 + rnd(i + 3) * 22, 2.6 + rnd(i + 17) * 3.4, 0.05 + rnd(i + 71) * 0.08]);
+/** a round puff that bursts outward at frame `at`: smoke, never a row of balls */
+export const Puff: React.FC<{ f: number; at: number; p: V3; s?: number; n?: number; c?: string; len?: number }> = ({ f, at, p, s = 1, n = 11, c = "#FFF0CC", len = 15 }) => { const t = (f - at) / len; if (t < 0 || t >= 1) return null; const q = 1 - (1 - t) ** 3;
+  return <group position={p} scale={s}>{Array.from({ length: n }, (_, i) => { const a = i * 2.4, r = (0.35 + (i % 3) * 0.22) * (0.5 + q * 1.3); return <Part key={i} g={G.ball} c={i % 3 ? c : "#FFFFFF"} s={(0.16 + (i % 4) * 0.06) * (1 - t)} p={[Math.cos(a) * r, 0.18 + Math.abs(Math.sin(a)) * r * 0.75 + q * 0.2, Math.sin(a) * 0.35]} o={0} rough={1} shadow={false} />; })}</group>; };
 /** sand all round, and a green patch of radius `grass` that spreads from `from` */
 export const Desert: React.FC<{ grass?: number; from?: V3 }> = ({ grass = 0, from = [0, 0, 0] }) => <group>
   <mesh rotation={[-PI / 2, 0, 0]} position={[0, -0.03, 0]} receiveShadow><circleGeometry args={[120, 48]} /><meshStandardMaterial color="#EDB45C" roughness={0.95} /></mesh>
   {ROCKS.map((q, i) => <Part key={i} g={G.low} c={i % 2 ? "#C9803C" : "#B9713A"} s={[q.s, q.s * 0.7, q.s]} p={q.p} rough={0.9} />)}
-  {Array.from({ length: 11 }, (_, i) => { const a = -2.2 + i * 0.44; return <Part key={i} g={G.cyl} c={i % 2 ? "#C97A3E" : "#D68A4A"} s={[5 + i % 3, 6 + (i % 3) * 3, 5]} p={[Math.sin(a) * 52, 3, -Math.cos(a) * 52]} o={0} rough={0.95} />; })}
-  {[[-9, -9, 1.3], [-6.5, -13, 1.7], [6, -14, 1.6], [11.5, -10, 1.4], [15, -4, 1.3], [-11, -3, 1.4]].map(([x, z, s], i) => <Pine key={i} p={[x, 0, z]} s={s} />)}
+  {Array.from({ length: 13 }, (_, i) => { const a = -2.3 + i * 0.38; return <Part key={i} g={G.ball} c={i % 2 ? "#E3A452" : "#DB9848"} s={[11 + (i % 3) * 3, 2.6 + (i % 4) * 0.8, 6]} p={[Math.sin(a) * 50, 0, -Math.cos(a) * 50]} o={0} rough={0.95} shadow={false} />; })}
+  {PEBBLES.map((q, i) => <Part key={i} g={G.low} c={i % 2 ? "#D9A050" : "#CF9244"} s={[q[2], q[2] * 0.45, q[2]]} p={[q[0], 0.02, q[1]]} o={0.012} rough={0.9} />)}
+  {[[-9, -9, 1.3], [-6.5, -13, 1.7], [15, -17, 1.8], [11.5, -10, 1.4], [15, -4, 1.3], [-11, -3, 1.4]].map(([x, z, s], i) => <Pine key={i} p={[x, 0, z]} s={s} />)}
   {grass > 0 && <group position={from}>
     <mesh rotation={[-PI / 2, 0, 0]} position={[0, -0.012, 0]} receiveShadow><circleGeometry args={[grass + 0.25, 72]} /><meshStandardMaterial color="#B8EE5A" roughness={0.9} /></mesh>
     <mesh rotation={[-PI / 2, 0, 0]} position={[0, 0.004, 0]} receiveShadow><circleGeometry args={[grass, 72]} /><meshStandardMaterial color="#6FBF36" roughness={0.9} /></mesh>
@@ -53,6 +58,7 @@ export const HandCart: React.FC<{ p: V3; roll?: number; logs?: number; tilt?: nu
 export const Altar: React.FC<{ p: V3; lit?: number; f?: number }> = ({ p, lit = 0, f = 0 }) => <group position={p}>
   <Part g={G.box} c="#8D93A3" s={[4.2, 0.22, 2.4]} p={[0, 0.11, 0]} rough={0.85} /><Part g={G.box} c="#A6ACBC" s={[3.4, 0.22, 1.7]} p={[0, 0.32, -0.2]} rough={0.85} />
   {Array.from({ length: 13 }, (_, i) => { const a = -0.35 + (i / 12) * (PI + 0.7), on = lit * 13 > i; return <group key={i} position={[Math.cos(a) * 1.6, 2.1 + Math.sin(a) * 1.75, -0.5]} rotation={[0, 0, a]}><Part g={G.box} c={i % 2 ? "#9AA1B2" : "#B4BAC9"} s={[0.5, 0.52, 0.5]} rough={0.85} /><Part g={G.box} c={on ? "#8FF3FF" : "#6C7384"} s={[0.2, 0.2, 0.06]} p={[0, 0, 0.26]} r={[0, 0, PI / 4]} o={0.01} glow="#38DDF5" gi={on ? 1.8 : 0} /></group>; })}
+  {[-1, 1].map((i) => <group key={i}><Part g={G.box} c="#A6ACBC" s={[0.62, 1.3, 0.62]} p={[1.52 * i, 0.98, -0.5]} rough={0.85} /><Part g={G.box} c="#8D93A3" s={[0.8, 0.2, 0.8]} p={[1.52 * i, 0.5, -0.5]} rough={0.85} /></group>)}
   {lit >= 1 && <mesh position={[0, 2.0, -0.5]}><circleGeometry args={[1.4, 40]} /><meshBasicMaterial color={f % 8 < 4 ? "#BDF8FF" : "#9DF0FF"} toneMapped={false} /></mesh>}
 </group>;
 export type GiantPose = { step?: number; y?: number; head?: number; stern?: number; mouth?: number; armL?: V3; armR?: V3; sit?: number; lean?: number };
