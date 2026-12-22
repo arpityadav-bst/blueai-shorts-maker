@@ -75,18 +75,18 @@ const World: React.FC<{ f: number }> = ({ f }) => {
   const heapN = f < 8 ? 9 : f < PUSH + 25 ? 10 : f < S4 ? Math.round(10 * (1 - k(f, PUSH + 25, S4 - 3, 0, 1, lin))) : f < S6 ? 0 : got, pushing = f >= PUSH && f < PUSH + 26, nap = f >= S7;
   const chopAt = (o: number): number => Math.abs(Math.sin((f - o) * 0.29));
   const hop = Math.abs(Math.sin(f * 0.21)), sad = k(f, S5 - 16, S5 - 4);
-  const own = f < GRAB - 4 ? <Axe p={[0.06, 0.1, 0.12]} r={[0.5, 0, 0.15]} /> : undefined;
+  const own = f < S6 || f >= S6 && f < S7 ? <Axe p={[0.06, 0.1, 0.12]} r={[0.5, 0, 0.15]} /> : undefined;
   const pose: BobPose = f < S2 ? { step: Math.sin(f * 0.21) * 0.6, y: 0.1 * hop, mouth: 0.12, look: [0.3, 0], squash: 1 - 0.1 * bump(f, 7, 8), armR: [0, 0, 0.55], armL: [0, 0, -0.45] }
     : f < S2 + 36 ? { ...walk(f, 0.55), mouth: 0.12, look: [0.6, 0] } : f < S3 ? { lean: [0.22 * k(f, S2 + 36, S2 + 48), 0, 0], look: [0.8, -1.2], mouth: 0.1 + 0.5 * bump(f, S2 + 44, 20), armL: [0, 0, -0.5 - 1.2 * k(f, S2 + 46, S2 + 56)] }
     : f < PUSH ? { look: [1, 0.2], lean: [-0.2 * k(f, S3 + 12, S3 + 18) * (1 - k(f, PUSH - 6, PUSH - 1)), 0, 0], mouth: 0.1, squash: 1 - 0.07 * bump(f, PUSH - 8, 9), armL: [0, 0, -0.45] } : f < S4 ? (pushing ? { ...walk(f, 0.9), lean: [0.34, 0, 0], armL: [-1.5, 0, -0.1], armR: [-1.5, 0, 0.1], mouth: 0.08 } : { mouth: 0.6, look: [0.6, -0.8] })
     : f < KNOCK - 9 ? { look: [0.8, f > CRICKET && f < CRICKET + 34 ? -1.4 : -0.9], mouth: 0.09, y: 0.25 * bump(f, S4 + 2, 12), squash: 1 - 0.05 * k(f, S4 + 14, S4 + 24) }
     : f < S5 ? { lean: [0.2 * k(f, KNOCK - 9, KNOCK - 4) * (1 - k(f, S5 - 16, S5 - 6)), 0, 0], armL: f < S5 - 14 ? [0.5, 0, 0.3] : [-0.2, 0, -0.3], look: [0.5, -1.2 * sad - 0.5], mouth: lerp(0.14, 0.02, sad), squash: 1 - 0.09 * sad }
-    : f < S6 ? { y: 0.28 * bump(f, S5 + 1, 10), look: [1.4, -1.3], mouth: f < GRAB ? 0.75 : 0.9, armR: [0, 0, f < GRAB + 2 ? 0.7 : lerp(0.7, 1.2, k(f, GRAB + 2, GRAB + 8))], lean: [0.14, 0, 0] }
+    : f < S6 ? { y: 0.28 * bump(f, S5 + 1, 10), look: [1.4, -1.3], mouth: f < GRAB ? 0.75 : 0.9, armR: [0, 0, 0.7], lean: [0.14, 0, 0] }
     : f < 434 ? { look: [0.8, -1.0], mouth: 0.12, armR: [f < S6 + 26 ? -1.3 : -0.1, 0, 0.5], armL: [0, 0, -0.5] }
     : f < 480 ? { ...(f < 450 ? walk(f, 0.5) : {}), look: [0.8, -0.9], mouth: 0.7, armL: [0, 0, -0.5], armR: [-0.9 * k(f, 446, 452) * (1 - k(f, 474, 480)), 0, 0.4] }
     : { look: [-0.7, 1.4], mouth: 0.6, lean: [-0.16 * k(f, 480, 488), 0, 0] };
-  const h = hireAt(f), onRun = f >= RUN && f < CHOP1, work = f >= CHOP1 || f >= S6, fall = k(f, FALL, FALL + 12, 0, 1, inn), big = <Axe s={1.75} p={[0, -0.55, 0.05]} r={[0, f >= CHOP1 ? -PI / 2 : onRun ? PI / 2 : 0, PI]} />;
-  const hire: BobPose = f < GRAB - 8 ? { ...walk(f, 0.9), mouth: 0.5 } : f < RUN ? { y: 0.35 * bump(f, GRAB - 8, 9), mouth: 0.6, look: [-0.5, 1.2], armR: [0, 0, 2.7 * k(f, GRAB - 10, GRAB - 4)], armL: [0, 0, -2.6 * k(f, GRAB - 10, GRAB - 4) * (1 - k(f, GRAB + 4, GRAB + 10))] } : onRun ? { ...walk(f, 1.3), mouth: 0.6, armR: [0, 0, 2.75], armL: [0, 0, -0.9] }
+  const h = hireAt(f), onRun = f >= RUN && f < CHOP1, work = f >= CHOP1 || f >= S6, fall = k(f, FALL, FALL + 12, 0, 1, inn), big = <Axe s={1.45} p={[0, -0.55, 0.05]} r={[0, f >= CHOP1 ? -PI / 2 : onRun ? PI / 2 : 0, PI]} />;
+  const hire: BobPose = f < GRAB - 8 ? { ...walk(f, 0.9), mouth: 0.5, armR: [0, 0, 2.3] } : f < RUN ? { y: 0.12 * bump(f, GRAB - 6, 10), mouth: 0.6, look: [-0.5, 1.2], armR: [0, 0, 2.3 + 0.5 * bump(f, GRAB - 6, 12)] } : onRun ? { ...walk(f, 1.3), mouth: 0.6, armR: [0, 0, 2.75], armL: [0, 0, -0.9] }
     : { mouth: 0.4, armR: [-2.7 + 1.9 * chopAt(CHOP1), 0, 0.25], armL: [-2.5 + 1.8 * chopAt(CHOP1), 0, -0.25], lean: [0.1 + 0.16 * chopAt(CHOP1), 0, 0] };
   return <>
     <group position={[-6.2, 0, -8.5]}><Tree f={f} bare grow={0.82} /></group>
@@ -113,8 +113,7 @@ const World: React.FC<{ f: number }> = ({ f }) => {
     {!nap ? <Bob pos={[bobX(f), 0, Z]} s={B} ry={f < S2 ? 0.1 : f < S2 + 36 ? 1.15 : f < S3 ? 0.55 : f < S3 + 10 ? 1.0 : f < PUSH ? lerp(lerp(1.0, 2.1, k(f, S3 + 10, S3 + 17)), 1.25, k(f, PUSH - 8, PUSH - 1)) : f < S4 ? 1.25 : f < S5 ? lerp(0.55, 0.85, k(f, KNOCK - 12, KNOCK - 5) * (1 - k(f, S5 - 16, S5 - 8))) : f < S6 ? lerp(0.55, -0.1, k(f, S5 + 6, GRAB - 12)) : f < 434 ? 0.45 : f < 480 ? 0.75 : lerp(0.75, -0.35, k(f, 480, 488))} pose={pose} hold={own} />
       : <><group position={[SIGN[0], 0, Z + 0.15]} scale={B}><Bob pose={{ sit: 1, lean: [-0.82 + 0.02 * Math.sin(f * 0.12), 0, 0], mouth: f < WAKE ? 0.1 : 0.14 + 0.4 * k(f, WAKE + 8, WAKE + 16), armL: [-0.75, 0, 0.75], armR: [-0.75, 0, -0.75] }} /><group rotation={[-0.82 + 0.02 * Math.sin(f * 0.12), 0, 0]}><Lids open={k(f, WAKE, WAKE + 4)} /></group></group>
         {f < WAKE && <Zs f={f} p={[SIGN[0] + 0.75, 1.9, Z]} s={1.1} />}</>}
-    {f >= S5 + 4 && <Hire p={h} ry={f < RUN ? -0.35 : onRun ? 1.5 : 1.25} pose={hire} axe={f >= GRAB + 6 ? big : undefined} s={T * k(f, S5 + 4, S5 + 12, 0.55, 1, out)} />}
-    {f >= GRAB - 4 && f < GRAB + 6 && (() => { const t = k(f, GRAB - 2, GRAB + 6, 0, 1, inOut), q = mixV([2.2, 0.98, Z + 0.28], [2.3, 1.12, Z + 0.72], t); return <Axe s={lerp(B, 0.7, t)} p={q} r={[lerp(0.5, 0, t), -0.35, lerp(0.15, -0.35, t)]} />; })()}
+    {f >= S5 + 4 && <Hire p={h} ry={f < RUN ? -0.35 : onRun ? 1.5 : 1.25} pose={hire} axe={big} s={T * k(f, S5 + 4, S5 + 12, 0.55, 1, out)} />}
     <Dust f={f} at={FALL + 11} p={[TREE1[0] + 1.4, 0, TREE1[2] + 0.4]} n={10} s={0.4} />
   </>;
 };
