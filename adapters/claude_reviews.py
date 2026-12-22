@@ -98,7 +98,7 @@ def pictures(run_dir, slot, role, folder, material):
     kind = "rough" if role == "rough" else "final"
     source = run_dir / slot / ".sheets" / kind
     wanted = sorted(p for p in source.glob("*") if role != "viewer" or p.name.startswith(("clip", "words")))
-    if not wanted: raise FileNotFoundError(f"No sheets in {source}. Run adapters/media_sheets.py first")
+    if not wanted: raise FileNotFoundError(f"No sheets in {source}. Run adapters/media_sheets.py")
     for p in wanted: shutil.copy(p, folder / p.name)
     return [p.name for p in wanted]
 
@@ -155,6 +155,10 @@ def main():
         ready = [t for t in queue.values() if t["provider"] == "claude-code"][:a.at_most]
         if not ready: break
         (run_dir / ".work/inbox").mkdir(exist_ok=True)
+        for t in ready:  # pictures first, so a reader is never paid for to look at nothing
+            if t["role"] in ("rough", "viewer", "marketing") and not (t["role"] == "marketing" and (run_dir / t["slot"] / ".sheets/final").is_dir()):
+                import media_sheets
+                media_sheets.make(a.run, t["slot"], "rough" if t["role"] == "rough" else "final")
         taken = step(a.run, "take", "--ticket", ",".join(t["id"] for t in ready))
         taken = taken if isinstance(taken, list) else taken.get("jobs", [taken])
         jobs = [dict(t, slot=queue[t["id"]]["slot"]) for t in taken]

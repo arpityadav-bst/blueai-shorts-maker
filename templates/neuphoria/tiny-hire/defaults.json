@@ -2,38 +2,11 @@
  "big": "200",
  "small": "50",
  "next": "80",
- "lines": [
-  [
-   0,
-   60,
-   "200 for a tower.\nI have 50."
-  ],
-  [
-   60,
-   135,
-   "50 gets me... this?"
-  ],
-  [
-   135,
-   210,
-   "Fine. Take it all."
-  ],
-  [
-   210,
-   300,
-   "Why is\nnobody home?"
-  ],
-  [
-   390,
-   495,
-   "He's saving up\nFOR me."
-  ],
-  [
-   574,
-   600,
-   "...two of them?",
-   1395
-  ]
- ],
- "slam": true
+ "l1": "200 logs.\nI have 50.",
+ "l2": "But I CAN\nafford this.",
+ "l3": "",
+ "l4": "I bought\na doll house.",
+ "l5": "",
+ "l6": "He chops.\nI pick up.",
+ "l7": "...two of them?"
 }

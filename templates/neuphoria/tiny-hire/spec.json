@@ -8,13 +8,35 @@
   "Tree",
   "Label",
   "Board",
-  "YS"
+  "YS",
+  "Zs"
  ],
  "mechanics": [
   "tiny-house-hire",
   "price-flip",
-  "log-count-up"
+  "walk-over-pickup"
  ],
- "settings": {},
+ "settings": {
+  "big": 4,
+  "small": 4,
+  "next": 4,
+  "l1": 40,
+  "l2": 40,
+  "l3": 40,
+  "l4": 40,
+  "l5": 40,
+  "l6": 40,
+  "l7": 40
+ },
+ "fixed_copy": [],
+ "copy_fields": [
+  "l1",
+  "l2",
+  "l3",
+  "l4",
+  "l5",
+  "l6",
+  "l7"
+ ],
  "symbol": "TinyHire"
 }

@@ -4,7 +4,7 @@
 
 Voice: out/<name>_vo.wav is used when it exists (voice.py makes it); without one it is a silent-story video, carried by the effects.
 cues.json: {"bed": "warm" | "tense" | "none", "cues": [["pop", 1.2], ["whoosh", 3.0, 0.6], ["thud", 4.1]]}     effect, second, loudness 0 to 1
-Effects: pop whoosh thud ding boing tick squeak. A starting point: a story that needs its own sound (a machine, an animal) gets it written here, in EFFECTS."""
+Effects: pop whoosh thud ding boing tick squeak chop knock chirp. A starting point: a story that needs its own sound (a machine, an animal) gets it written here, in EFFECTS."""
 import json, os, sys, wave
 import numpy as np
 SR = 48000
@@ -24,10 +24,13 @@ def thud(): t = T(.35); return tone(55 + 90 * np.exp(-t * 25)) * np.exp(-t * 12)
 def ding(): t = T(1.1); return (tone(0 * t + 1320) + .5 * tone(0 * t + 2640)) * np.exp(-t * 5) * .5
 def boing(): t = T(.5); return tone(190 + 70 * np.sin(t * 60) * np.exp(-t * 6)) * np.exp(-t * 6)
 def tick(): t = T(.03); return noise(.03, 3) * np.exp(-t * 150) * .5
+def chop(): t = T(.09); return (noise(.09, 6) * .7 + tone(210 + 260 * np.exp(-t * 60))) * np.exp(-t * 45)
+def knock(): t = T(.1); return tone(330 + 160 * np.exp(-t * 70)) * np.exp(-t * 42)
+def chirp(): t = T(.42); return tone(0 * t + 4300) * (np.sin(2 * np.pi * 26 * t) > 0) * np.exp(-((t - .2) / .16) ** 4) * .22
 def squeak(): t = T(.18); return tone(900 + 700 * np.sin(np.pi * t / .18)) * np.sin(np.pi * t / .18) * .5
 
 
-EFFECTS = dict(pop=pop, whoosh=whoosh, thud=thud, ding=ding, boing=boing, tick=tick, squeak=squeak)
+EFFECTS = dict(pop=pop, whoosh=whoosh, thud=thud, ding=ding, boing=boing, tick=tick, squeak=squeak, chop=chop, knock=knock, chirp=chirp)
 
 
 def bed(kind, secs):
