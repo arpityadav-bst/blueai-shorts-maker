@@ -289,6 +289,8 @@ def choose(w):
     material=dict(task="Compare story meaning against permitted history. Within each declared pair expect a shared premise but flag identical edits. Expand for uncertainty. Report shortfalls and close matches. Return diversity_reason and results by slot with verdict NEW, CLOSE or REPEAT, reason, ambiguous and expanded.",
                   paired_slots=list(run.groups.values()),proposals=packet(data),
                   concentration=data["concentration"],history_gap=data["history_gap"])
+    if run.req.get("format_series") is True:
+        material["task"]+=" The format was chosen on purpose. A shared title pattern, layout or kind of question is never closeness by itself. Judge the subject, decision, reversal and payoff."
     if len(options)>1:
         material["alternatives"]={n:packet(o) for n,o in options.items() if n!="primary"}
         material["task"]+=" Review each alternative independently against its own history. Return alternatives keyed by backup ID, each containing the same per-slot decisions. Never invent user approval."
@@ -388,7 +390,8 @@ def rank_scripts(w,key,versions,criterion):
                 and all(b["scope"]=="premise" and b["code"]!="safety" for b in blocks)):
             w.failed[key]=blocks
         raise ValueError("Script objection. "+blocks[0]["evidence"])
-    return ranking.decide(judges) if len(judges)==3 else None
+    choice=w.run.folder(key)/"split.json"
+    return ranking.decide(judges,read(choice) if choice.is_file() else None) if len(judges)==3 else None
 
 
 def script(w,key):

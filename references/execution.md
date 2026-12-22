@@ -41,6 +41,8 @@ For independent jobs that already have separate available workers, pass their ID
 
 ## Recovery
 
+After an update to the scripts of either skill, `python -B -X utf8 adapters/carry_over.py RUN --reason "what changed"` lets a live run go on with its finished reviews. It keeps a review only where the reviewed material is still exactly the same. It never reopens or changes a verdict.
+
 Keep the whole run, .work and skill-local state together. The OS serializes writers and releases locks on interruption. Reconcile outstanding work before editing. Returned records stay bound to exact inputs, worker, policy and execution. A changed posting caption keeps the unchanged film and viewer response. Marketing and acceptance reopen. Never silently change a source, provider or model.
 
 After a confirmed defect, before changing submitted work, use `repair RUN SLOT --kind creative|mechanical --reason "specific evidence"`. One of each per premise and platform. Keep the original ballots. A clarification preserving the decision and timing requires revision.json with the two fingerprints from .revision-needed.json, reason, evidence and preserves_decision true. A new contest requires a new direction decision. Mechanical changes cannot alter the approved story. Changed exports require both reviews. If a media process stopped after writing output, inspect the existing files first. Only to reattach a verified matching result use `reconcile RUN SLOT --operation sample|render --reason "inspection evidence"`. This never starts a renderer. Unknown, partial or conflicting results remain on hold.

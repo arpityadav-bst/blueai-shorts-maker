@@ -230,3 +230,23 @@ class Completion(Base):
                 studio.local_launcher(source,self.d)
             with patch.object(Path,"is_file",return_value=True):
                 self.assertIn("browserExecutable:",studio.local_launcher(source,self.d))
+
+    def test_reviews_carry_over_a_rule_change(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        from carry_over import carry
+        self.seed()
+        before=self.call("status")
+        jobs=set(ledger.load_ledger()["jobs"])
+        original=file_id
+        def newer(path):
+            return "changed-rule" if path.name=="records.md" else original(path)
+        with patch.object(core,"file_id",side_effect=newer):
+            stuck=str(self.call()["needs"])
+            self.assertIn("already judged",stuck)
+            self.assertEqual(carry("sim","a test rule changed")["carried"],len(jobs))
+            after=self.go()
+            self.assertEqual(after["needs"],before["needs"])
+            self.assertEqual(set(ledger.load_ledger()["jobs"]),jobs)
+            self.assertEqual(carry("sim","again")["carried"],len(jobs))
+        with self.assertRaises(ValueError):
+            carry("sim","")

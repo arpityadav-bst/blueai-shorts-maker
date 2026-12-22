@@ -345,3 +345,33 @@ class Drafts(Base):
             return row
         with patch.dict(vars(support),output=bored),self.assertRaisesRegex(AssertionError,"curious about the story"):
             self.through_votes()
+
+    def test_three_way_split(self):
+        import ranking
+        def ballots(first=(1,2,3),**change):
+            """One favourite each. C is second twice, so it has the best combined order."""
+            rows=[]
+            for order,best in zip(ranking.ORDERS,("CBA","BCA","ACB")):
+                out=dict(output("rank1"),ranking=[order.index(k)+1 for k in best],**change)
+                rows.append(ranking.ballot(order,dict(session=order,output=out)))
+            return rows
+        pick=dict(winner="C",by="delegated",authority="delegated picks",reason="best combined order")
+        with self.assertRaisesRegex(ValueError,"split.json"):
+            ranking.decide(ballots())
+        result=ranking.decide(ballots(),pick)
+        self.assertEqual((result["winner"],result["split"]["by"]),("C","delegated"))
+        with self.assertRaisesRegex(ValueError,"best combined"):
+            ranking.decide(ballots(),dict(pick,winner="A"))
+        self.assertEqual(ranking.decide(ballots(),dict(pick,winner="A",by="user"))["winner"],"A")
+        with self.assertRaisesRegex(ValueError,"authority"):
+            ranking.decide(ballots(),dict(pick,authority=""))
+        bored=ballots(curiosity={"1":"HOLD","2":"HOLD","3":"HOLD"})
+        with self.assertRaisesRegex(ValueError,"curious about the story"):
+            ranking.decide(bored,pick)
+        upset=ballots()
+        upset[0].update(objection=True,blocker=dict(scope="script",code="claim",script=3,evidence="Script 3 says so."))
+        with self.assertRaisesRegex(ValueError,"objection"):
+            ranking.decide(upset,pick)
+        clear=[ranking.ballot(o,dict(session=r,output=output(r))) for o,r in zip(ranking.ORDERS,ranking.ROLES)]
+        with self.assertRaisesRegex(ValueError,"majority already"):
+            ranking.decide(clear,pick)
