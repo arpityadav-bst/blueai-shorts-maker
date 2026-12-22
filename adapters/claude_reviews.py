@@ -168,8 +168,8 @@ def review(run, run_dir, ticket, model):
                      usage=dict(input=fresh + cached, cached=cached, output=sum(u.get("output_tokens", 0) for u in use), turns=len(turns), cost=cost))
         line = dict(slot=slot, role=role, seconds=round(time.time() - t0), fresh=fresh, cached=cached, cost_usd=cost, turns=len(turns))
     except Exception as error:
-        if turns:  # it did answer: keep the reservation open and the evidence on disk
-            return dict(slot=slot, role=role, stuck=str(error)[:300], folder=str(folder), said=turns[-1].get("result", "")[:600])
+        if turns or isinstance(error, subprocess.TimeoutExpired):  # it did answer: keep the reservation open and the evidence on disk
+            return dict(slot=slot, role=role, stuck=str(error)[:300], folder=str(folder), said=turns[-1].get("result", "")[:600] if turns else "")
         reply = dict(id=token, session="not started " + token[:12],  # the engine reads "none" as empty
                       provider="claude-code", model=model, state="not_started", evidence="The reader never answered: " + str(error)[:200])
         line = dict(slot=slot, role=role, not_started=str(error)[:200])
@@ -193,7 +193,7 @@ def main():
         if not ready: break
         (run_dir / ".work/inbox").mkdir(exist_ok=True)
         for t in ready:  # pictures first, so a reader is never paid for to look at nothing
-            if t["role"] in ("rough", "viewer", "marketing") and not (t["role"] == "marketing" and (run_dir / t["slot"] / ".sheets/final").is_dir()):
+            if t["role"] in ("rough", "viewer", "marketing"):
                 import media_sheets
                 media_sheets.make(a.run, t["slot"], "rough" if t["role"] == "rough" else "final")
         taken = step(a.run, "take", "--ticket", ",".join(t["id"] for t in ready))

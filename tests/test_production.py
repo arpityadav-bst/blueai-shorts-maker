@@ -121,7 +121,7 @@ class Production(Base):
             return notes
         yes="Yes, a parody of game ads"
         self.assertTrue(any("jokes about ads" in n for n in judge("No one:\nMobile game ads:",q54=yes)))
-        for words in ("Who builds here?","The shadow grows"):
+        for words in ("Who builds here?","#ad","Paid ad","#ads"):
             with self.assertRaisesRegex(ValueError,"at 54"):
                 judge(words,q54=yes)
         for q in ("60","68"):

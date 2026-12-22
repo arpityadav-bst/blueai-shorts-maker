@@ -35,6 +35,7 @@ def repair(run, key, words):
         core.check(not any(j["uid"] == run.uid and j["slot"] == key and j["state"] == "pending" for j in state["jobs"].values()), "Settle the open tickets first")
         used = state["repairs"].setdefault(subject, {})
         core.check({"creative", "mechanical"} <= set(used), "Use the normal repairs first")
+        core.check(len(used.get("staging", [])) < 2, "Both staging rounds are spent. Drop this film, do not ask the user for another round")
         core.check("disclosure" not in used, "The extra correction for this premise is spent")
         used["disclosure"] = dict(words, authority=words["question"] + " Answer: " + words["user_decision"],
                                   corrected=core.digest(run.load(key + "/plan.json")["beats"]), at=now(), uid=run.uid)

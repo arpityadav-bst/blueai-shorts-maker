@@ -37,7 +37,7 @@ console.log(JSON.stringify(projectBounds(THREE,N,at)))
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("run"); p.add_argument("slot"); p.add_argument("--template", required=True); p.add_argument("--config", type=Path)
-    p.add_argument("--text", default="160,215,915,425"); p.add_argument("--late", action="append", default=[]); p.add_argument("--contacts", default="")
+    p.add_argument("--text", default="160,215,915,425"); p.add_argument("--late", action="append", default=[]); p.add_argument("--contacts", required=True, help="frames where a hand, tool or thing touches something")
     a = p.parse_args()
     run = core.Run(a.run, snapshot=True)
     files, _, templates = production.catalog(run.b["brand"]); path, spec = templates[a.template]

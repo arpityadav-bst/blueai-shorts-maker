@@ -159,8 +159,15 @@ def reconcile(run,key,operation,evidence):
     op=read(path)
     check(op["uid"]==run.uid and op["build"]==info["build"] and "finished" not in op,
           "No interrupted matching local operation")
+    studio=RUNTIME/"v3-local"/info["build"]
+    made=[folder/"video.mp4"] if operation=="render" else [studio/"out"/"inspect"/f"f{x:04d}.jpg" for x in info["samples"]]+[studio/"out"/(key+".wav")]
+    if not all(x.exists() for x in made):
+        # the lock proves that no renderer is still at work
+        from studio import heavy
+        with heavy(f"blueai-shorts/{run.root.name}, {key} recovery"):
+            path.unlink()
+        return dict(reconciled=operation,verification="The interrupted attempt left no usable result. It may run again")
     if operation=="sample":
-        studio=RUNTIME/"v3-local"/info["build"]
         proof=stills_id(studio,info)
         check(not (folder/"video.mp4").exists(),"Review existing media before reattaching samples")
         from ledger import owner

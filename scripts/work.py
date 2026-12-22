@@ -86,6 +86,7 @@ def record_repair(run,key,kind,why):
             check(token not in [x["job"] for x in spent],"This rough review already has its staging round")
             spent.append(dict(reason=why,held=sorted(held),job=token,at=now(),uid=run.uid))
             return {"recorded":kind,"slot":key,"remaining_staging":STAGING_ROUNDS-len(spent)}
+        check(kind!="mechanical" or len(used.get("staging",[]))<STAGING_ROUNDS,"Both staging rounds are spent. Drop this film and give the slot to the next premise")
         check(kind not in used,"Repair allowance already used for this premise and platform")
         if kind=="mechanical":
             check((run.folder(key)/"scene.json").exists(),"No mechanical scene to correct")
@@ -179,7 +180,11 @@ class Work:
         jobs=self.state["jobs"]
         if run.replay and token not in jobs:
             for pin in [run.replay,*run.replay.get("continued",[])]:
-                old=digest(identity[:4]+[pin["methods"]]+identity[5:])
+                base=identity[:4]+[pin["methods"]]+identity[5:]
+                old,tries=digest(base),0
+                while old in jobs and jobs[old]["state"]=="not_started":
+                    tries+=1
+                    old=digest(base+[tries])
                 if old in pin["receipts"]:
                     check(jobs[old]["receipt"]==pin["receipts"][old],"Migrated receipt changed")
                     token=old

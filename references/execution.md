@@ -30,6 +30,17 @@ For the local coordinator in limits.json record pool (stable budget ID), provide
 
 For new native reviews use request method `local-with-critiques`. After the first advance, the host writes `host_reviews` inside limits.json with provider (actual host slug such as `claude-code` or `codex`), model (actual reviewer model), uid (the run identity), authority (the actual scope) and approved true only with authorization. This routes only independent review roles. Use the queue’s provider and model on return. Keep local preparation and elimination in the parent. Do not send any material to a different service without explicit permission. Existing `codex_reviews` runs keep their original settings. Never mix both settings. Omit both for an offline worker. Host-managed reviews may consume usage even without an API key.
 
+## Tools a run uses
+
+Start each with `python -B -X utf8 adapters/NAME.py`, `--help` shows the rest. Run readers in the background, never under a tight time limit.
+
+- `claude_reviews.py RUN [--once]` answers every waiting independent review with fresh Claude readers, makes their picture sheets, files the replies. After a crash it frees a job only when its reader is dead and never wrote a word.
+- `media_sheets.py RUN SLOT rough|final` makes those sheets alone.
+- `top_up.py RUN` records extra review capacity with the authority for it.
+- `user_decision.py RUN SLOT close|repair` records what the user decided, in their own words. Never write one from your own judgment.
+- `draft_stills.py`, `scene_bounds.py` and `draft_check.py` belong to building a scene, see [production](production.md). `carry_over.py` is under Recovery.
+- A sample or render cut off by a crash: `reconcile RUN SLOT --operation sample|render --reason "..."`. With no usable result it clears the attempt, so it can run again.
+
 ## Local judgment handshake
 
 For independent jobs that already have separate available workers, pass their IDs comma-separated to a single `take`. They share one eligibility pass and one atomic reservation. Send each worker only its own material. If any ticket is ineligible the whole reservation rolls back. A prepared packet alone never authorizes work.
