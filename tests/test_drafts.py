@@ -123,32 +123,67 @@ class Drafts(Base):
             with self.assertRaisesRegex(ValueError,"objection"):
                 ranking.decide(other)
 
+    def scouted(self,slots,formats,ranked=None,seconds=35,chosen=None,over=None,**req):
+        """One real pass from request to binding. formats: code to (name, creators, seconds of each clip)."""
+        today=datetime.now().date().isoformat()
+        def row(code,name,makers,times):
+            return dict(name=name,observed=today,opening="open "+code,pacing="p",voice="v",payoff="end",structure_basis="b",
+                transfer=dict(area="direct",driver="d",risk="r"),examples=[dict(url=f"https://www.instagram.com/reel/{code}{i}/",creator=m,
+                opening="o",middle="m",ending="e",audio="a",metric="9 views",seconds=t,viewed=True) for i,(m,t) in enumerate(zip(makers,times))])
+        put(self.d/"saved.json",dict(brand=self.b["brand"],formats=dict(instagram={c:row(c,*f) for c,f in formats.items()})))
+        put(self.d/"campaign.json",dict(brand=self.b["brand"],campaign="simulation",platforms=dict(instagram={"C":dict(source="own",cohort="c",
+            result="r",limit="l",hook="h",progression="p",payoff="e",voice="v",settled=True,seconds=[13])})))
+        put(self.d/"request.json",dict(self.req,platforms=dict(instagram=slots),**req))
+        got=self.call("scout")
+        advise=lambda codes:{c:dict(rank=i,status="recommend",subject="s",reason="r",transfer="t",payoff="p",risk="k") for i,c in enumerate(codes,1)}
+        used={x for sl in slots for x in sl.split("+")}
+        put(self.d/"recommendations.json",dict(evidence_id=got["evidence_id"],platforms=dict(instagram={src:advise(["C"] if src=="campaign" else ranked or formats) for src in used})))
+        c=dict(hook="h",progression="p",voice="v",payoff="e",audience_question="q?",reason="r",style="s",timing_basis="t",seconds=seconds,by="user",
+            authority="offline",facts=["0"],contributions=dict(saved="x",campaign="y"),campaign="C",saved=chosen or next(iter(ranked or formats)),
+            tradeoff="t",priority="saved")
+        put(self.d/"choices.json",dict(evidence_id=got["evidence_id"],recommendation_id=self.call("recommend")["recommendation_id"],
+            slots={f"ig-{i:02}":c for i,_ in enumerate(slots,1)},passed_over=dict(instagram=over or {})))
+        return self.call("bind")
+
     def test_scouts_choose_the_format(self):
-        import scout
-        def view(hook,*makers,seen=None):
-            seen=seen or datetime.now().date().isoformat()
-            return dict(formats={"T1":dict(observed=seen,proposed=dict(hook=hook),examples=[dict(creator=m,url="u/"+m) for m in makers])})
-        run=lambda **kw:NS(root=self.d,req=dict(self.req,**kw))
-        only={"youtube":{"campaign":dict(formats={"C":{}})}}
-        with self.assertRaisesRegex(ValueError,"Campaign results alone"):
-            scout.scout_first(run(),only,{})
-        scout.scout_first(run(campaign_only="Yes, only from our results"),only,{})
-        # three creators are remembered, the same run passes again, two creators or one creator twice are not
-        for name,makers in (("How X becomes Y","abc"),("A weak one","ab"),("One maker","aaa")):
-            for _ in range(2):
-                scout.scout_first(run(),{"youtube":{"saved":view(name,*makers)}},
-                                  dict(strong_formats=dict(youtube={"how x becomes y":"used in slot 2"})))
-        path,shelf=scout.remembered(run())
-        self.assertEqual([v["name"] for v in shelf["formats"]["youtube"].values()],["How X becomes Y"])
-        # another run may not drop it in silence, not even with the user's campaign request
-        for raw,extra in ((dict(youtube=dict(saved=view("Tiny house","x"))),{}),(only,dict(campaign_only="Yes"))):
-            with self.assertRaisesRegex(ValueError,"How X becomes Y"):
-                scout.scout_first(run(**extra),raw,{})
-        scout.scout_first(run(),{"instagram":{"saved":view("Tiny house","x")}},{})
-        # an old trend asks for nothing
-        for v in shelf["formats"]["youtube"].values(): v["seen"]="2020-01-01"
-        put(path,shelf)
-        scout.scout_first(run(),{"youtube":{"saved":view("Tiny house","x")}},{})
+        strong={"X":("How a X becomes a Y","abcd",(31,40,35,38))}
+        weak={"T":("Tiny house","z",(35,))}
+        # one scouted slot does not open campaign for the others
+        for slots in (["campaign"],["saved","campaign"]):
+            with self.assertRaisesRegex(ValueError,"campaign results alone"):
+                self.scouted(slots,strong)
+        # after the stop the same run goes on with other sources, evidence and recommendations
+        # a strong format that lost its slot needs a reason, in this scout and in later runs that never copied it
+        for formats in ({**weak,**strong},weak):
+            with self.assertRaisesRegex(ValueError,"Strong formats no slot uses on instagram: How a X becomes a Y"):
+                self.scouted(["saved"],formats,ranked=list(formats))
+        self.scouted(["saved"],weak,over={"How a X becomes a Y":"made three times last week"})
+        self.assertEqual(read(self.d/"binding.json")["passed_over"],{"instagram":{"How a X becomes a Y":"made three times last week"}})
+        shelf=next((self.d.parents[1]/"state/formats").glob("*.json"))
+        self.assertEqual(read(shelf)["formats"]["instagram"]["how a x becomes a y"]["seconds"],[31,40,35,38])
+
+    def test_scout_length_is_not_cut_in_silence(self):
+        clips={"X":("How a X becomes a Y","abcde",(31,40,35,38,12))}
+        for source in ("saved","campaign+saved"):
+            with self.assertRaisesRegex(ValueError,"duration_reason"):
+                self.scouted([source],clips,seconds=13)
+        self.scouted(["campaign+saved"],clips,seconds=35)
+
+    def test_campaign_alone_on_the_users_words(self):
+        self.scouted(["campaign"],{"T":("Tiny house","z",(35,))},seconds=13,campaign_only="Yes, only from our results")
+
+    def test_broken_format_memory_is_named(self):
+        weak={"T":("Tiny house","z",(35,))}
+        with self.assertRaisesRegex(ValueError,"Strong formats"):
+            self.scouted(["saved"],{**weak,"X":("Strong","abc",(30,30,30))},ranked=["T","X"])
+        shelf=next((self.d.parents[1]/"state/formats").glob("*.json"))
+        old=read(shelf)
+        for v in old["formats"]["instagram"].values(): v["seen"]="2020-01-01"
+        shelf.write_text("{",encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"remembered formats cannot be read"):
+            self.scouted(["saved"],weak)
+        put(shelf,old)
+        self.scouted(["saved"],weak)  # an old trend asks for nothing
 
     def test_script_review_budgets(self):
         self.req.update(method="local-with-critiques",platforms={"youtube":["fresh"],"instagram":["saved"]})

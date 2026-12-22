@@ -1,13 +1,15 @@
 """Per-slot creative selection. Jury labels never convey the hidden premise IDs."""
 from collections import defaultdict
 from core import *
-from scout import collect, direction, recommend
+from scout import collect, direction, passed_over, recommend, scout_sources
 
 TAGS = ("subject","decision","emotion","hook","reversal","payoff")
 
 
 def bind(run):
     run.stage("ideas")
+    if not (run.root/"binding.json").exists():
+        scout_sources(run)
     advice=recommend(run)
     check(advice["recommendation_id"]==run.load("choices.json")["recommendation_id"],"Show the latest recommendations first")
     observed = collect(run)
@@ -16,6 +18,7 @@ def bind(run):
     check(run.req["method"] in ("independent","local-with-critiques"), "Specify the actual exercise method")
     brief_id = run.bi("brief")["brief_id"]
     slots = {k: direction(run,k,observed) for k in run.slots}
+    left = {} if (run.root/"binding.json").exists() else passed_over(run,observed)
     owner = {}
     for key, slot in slots.items():
         c=slot["direction"]
@@ -27,7 +30,7 @@ def bind(run):
             check(owner.setdefault(pid, slot["pair"]) == slot["pair"], "Shared premise assigned twice")
         slot["brief_id"] = brief_id
         stable(run.folder(key) / "slot.json", slot)
-    stable(run.root / "binding.json", dict(request=digest(run.req), slots={k:digest(x) for k,x in slots.items()}))
+    stable(run.root / "binding.json", dict(request=digest(run.req), slots={k:digest(x) for k,x in slots.items()},**({"passed_over":left} if left else {})) if not (run.root/"binding.json").exists() else run.load("binding.json"))
     return {k:dict(source=v["source_mode"], seconds=v["direction"]["seconds"],recipe=v["recipe"],
                    observed=v["observed_seconds"],reason=v["direction"]["reason"]) for k,v in slots.items()}
 

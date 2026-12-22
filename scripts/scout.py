@@ -2,6 +2,7 @@
 from datetime import date, datetime, timezone
 from urllib.parse import urlsplit
 from html import escape
+from statistics import median
 from core import *
 
 
@@ -73,7 +74,8 @@ def trend(run, platform, source, code, row, start):
         examples.append({k: e.get(k) for k in ("url", "creator", "posted", "metric", "metric_type", "seconds",
                           "opening", "middle", "ending", "audio", "access", "observed_at", "samples")})
     check(examples, "No inspected evidence")
-    return dict(id=code, area=area, source=source, observed=row["observed"], examples=examples,
+    named = dict(name=row["name"]) if text(row.get("name")) else {}
+    return dict(named, id=code, area=area, source=source, observed=row["observed"], examples=examples,
                 confidence="single creator hypothesis" if len(creators) < 2 else "multiple creators, assess comparability",
                 observation_limit=row["structure_basis"], risk=transfer["risk"], appeal=transfer["driver"],
                 proposed=dict(hook=row["opening"], progression=row["pacing"], voice=row["voice"], payoff=row["payoff"]))
@@ -113,6 +115,9 @@ def collect(run):
 def report(run):
     data = collect(run)
     marker = digest(data)
+    if not (run.root / "binding.json").exists():
+        scout_sources(run)
+        write_json(run.root / "observations.json", data, replace=True)
     stable(run.root / "observations.json", data)
     page = run.root / "scout.html"
     body = ['<!doctype html><meta charset="utf-8"><title>Scout evidence</title>',
@@ -169,8 +174,11 @@ def direction(run, key, observed):
         check(choice["priority"] in contributions, "Name the priority in this blend")
         refs = refs[1:]
     for src, selected in zip(mode.split("+"),proof):
+        if src=="campaign" and "+" in mode:
+            continue
         times=selected["seconds"] if src=="campaign" else [e["seconds"] for e in selected["examples"]]
-        if not min(times) <= choice["seconds"] <= max(times):
+        # one short clip among long ones is no reason to cut the story
+        if not max(min(times),.75*median(times)) <= choice["seconds"] <= max(times):
             require(choice, "duration_reason changed_beat preserved_rhythm", key)
     facts = choice["facts"]
     unique(facts,1,"Transfer evidence")
@@ -205,33 +213,54 @@ STRONG = 3  # separate creators
 RECENT = 30  # days a trend stays worth an answer
 
 
-def remembered(run):
-    """Formats that worked for several separate creators in any earlier scout of this brand. Local, never committed."""
+def scout_sources(run):
+    """Before anything is reported or bound: a brand's own results may not choose a format alone."""
+    for key, row in run.slots.items():
+        check(row["source"] != "campaign" or text(run.req.get("campaign_only")),
+              key + ": campaign results alone cannot choose the format. In request.json give the slot saved, fresh, campaign+saved or campaign+fresh, "
+              "or put the user's own words asking for it in campaign_only")
+
+
+def format_name(row):
+    return row.get("name") or row["proposed"]["hook"]
+
+
+def strong_formats(run, raw):
+    """Remember what worked for several separate creators, then list every recent one by platform. Local, never committed."""
+    from ledger import exclusive
     path = run.root.parents[1] / "state/formats" / (digest(norm(run.req["brand"]))[:16] + ".json")
-    return path, read(path) if path.is_file() else dict(brand=run.req["brand"], formats={})
-
-
-def scout_first(run, raw, rec):
-    """Before a run is bound: scouts choose the format, and no strong recent one is left out in silence."""
-    path, shelf = remembered(run)
     today = datetime.now().astimezone().date()
-    for platform, sources in raw.items():
-        check(set(sources) != {"campaign"} or text(run.req.get("campaign_only")),
-              "Campaign results alone cannot choose the format. Add a saved or fresh scout, or put the user's own words in campaign_only in request.json")
-        known = shelf["formats"].setdefault(platform, {})
-        rows = [r for src, view in sources.items() if src != "campaign" for r in view["formats"].values()]
-        here = {norm(r["proposed"]["hook"]) for r in rows}
-        told = rec.get("strong_formats", {}).get(platform, {})
-        silent = [k for k, v in known.items() if k not in here and not text(told.get(k)) and (today - day(v["seen"])).days <= RECENT]
-        check(not silent, "Strong formats from earlier scouts are missing on " + platform + ": "
-              + "; ".join(known[k]["name"] for k in silent) + ". In recommendations.json put strong_formats."
-              + platform + " with these keys and where each is used or why not: " + "; ".join(silent))
-        for r in rows:
-            makers = {norm(e["creator"]) for e in r["examples"]}
-            key = norm(r["proposed"]["hook"])
-            if len(makers) >= STRONG and day(r["observed"]) >= day(known.get(key, r)[("seen" if key in known else "observed")]):
-                known[key] = dict(name=r["proposed"]["hook"], creators=len(makers), seen=r["observed"], links=[e["url"] for e in r["examples"]])
-    write_json(path, shelf, replace=True)
+    with exclusive(path.with_suffix(".lock")):
+        try:
+            shelf = read(path) if path.is_file() else dict(brand=run.req["brand"], formats={})
+            for platform, sources in raw.items():
+                known = shelf["formats"].setdefault(platform, {})
+                for r in [r for src, view in sources.items() if src != "campaign" for r in view["formats"].values()]:
+                    key, makers = norm(format_name(r)), {norm(e["creator"]) for e in r["examples"]}
+                    if len(makers) >= STRONG and (key not in known or day(r["observed"]) >= day(known[key]["seen"])):
+                        known[key] = dict(name=format_name(r), creators=len(makers), seen=r["observed"],
+                                          seconds=[e["seconds"] for e in r["examples"]], links=[e["url"] for e in r["examples"]])
+            recent = {p: {k: v for k, v in shelf["formats"][p].items() if (today - day(v["seen"])).days <= RECENT} for p in raw}
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise ValueError(f"The remembered formats cannot be read ({error}). Repair or move away {path}") from error
+        write_json(path, shelf, replace=True)
+    return recent
+
+
+def passed_over(run, raw):
+    """At binding: every strong recent format is really used by a slot, or choices.json says why not."""
+    choices, out = run.load("choices.json"), {}
+    for platform, known in strong_formats(run, raw).items():
+        used = {norm(format_name(raw[platform][src]["formats"][choices["slots"][k][src]]))
+                for k, row in run.slots.items() if row["platform"] == platform for src in row["source"].split("+") if src != "campaign"}
+        told = {norm(k): v for k, v in choices.get("passed_over", {}).get(platform, {}).items()}
+        silent = [v["name"] for k, v in known.items() if k not in used and not text(told.get(k))]
+        check(not silent, "Strong formats no slot uses on " + platform + ": " + "; ".join(silent)
+              + ". Use them, or give each a reason in choices.json under passed_over." + platform)
+        left = {v["name"]: told[k] for k, v in known.items() if k not in used}
+        if left:
+            out[platform] = left
+    return out
 
 
 @lru_cache(maxsize=1)
@@ -241,8 +270,6 @@ def recommend(run):
     check(digest(raw)==digest(run.load("observations.json")), "Observations changed since report")
     rec=run.load("recommendations.json")
     check(rec["evidence_id"]==digest(raw),"Recommendations refer to a different scout")
-    if not (run.root/"binding.json").exists():
-        scout_first(run,raw,rec)
     results={}
     for platform, sources in raw.items():
         results[platform]={}
@@ -263,5 +290,4 @@ def recommend(run):
                                  support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
             check(len({x["recommendation"]["rank"] for x in ordered})==len(ordered),"Resolve tied suggestions")
             results[platform][src]=sorted(ordered,key=lambda r:r["recommendation"]["rank"])
-    told={"strong_formats":rec["strong_formats"]} if rec.get("strong_formats") else {}
-    return dict(platforms=results,recommendation_id=digest(rec),**told)
+    return dict(platforms=results,recommendation_id=digest(rec))

@@ -5,7 +5,7 @@ import concerns
 from ledger import close_fund, rounds, summary
 from work import Work, publish
 from selection import bind, bound, creative, finalists, slate, selection, units, available, repeat_options, repeat_binding
-from scout import collect, report, recommend
+from scout import collect, report, recommend, scout_sources, strong_formats
 from production import adaptation, seed, contract_for, group
 from subprocess import SubprocessError
 
@@ -19,7 +19,11 @@ def observations(w):
     if not w.required(*(src+".json" for src in sorted(sources))):
         return False
     marker=digest(collect(run))
-    if not (run.root/"scout.html").exists() or not (run.root/"observations.json").exists():
+    fresh=not (run.root/"binding.json").exists()
+    if fresh:
+        scout_sources(run)
+        check(w.intent=="scout" or run.b["category"]!="other", "Category other has no script rules yet and would stop after paid reviews. Use game, travel or software if one fits")
+    if not (run.root/"scout.html").exists() or not (run.root/"observations.json").exists() or (fresh and marker!=digest(run.load("observations.json"))):
         report(run)
     check(marker==digest(run.load("observations.json")),"Observations changed. Keep this run and bind a new revision.")
     w.done.append("scout.html")
@@ -27,6 +31,8 @@ def observations(w):
         w.need("Interpret observations.json and supply recommendations.json for "+marker)
         return False
     recommendations=recommend(run)
+    if fresh:
+        recommendations=dict(recommendations,strong_formats=strong_formats(run,collect(run)))
     if w.intent!="scout" and not (run.root/"binding.json").exists():
         run.bi("brief")
         recommendations=dict(recommendations,before_ideas=brand.product_context(run.b,{}),
@@ -37,7 +43,7 @@ def observations(w):
     if w.intent=="scout":
         return False
     if not (run.root/"choices.json").exists():
-        w.need("Show scout results. Check before_ideas in .work/advice.json before proposing premises. Record choices.json with "+recommendations["recommendation_id"])
+        w.need("Show scout results. Check before_ideas in .work/advice.json before proposing premises. Name every entry of strong_formats to the user, used or passed over. Record choices.json with "+recommendations["recommendation_id"])
         return False
     if not (run.root/"binding.json").is_file():
         bind(run)
