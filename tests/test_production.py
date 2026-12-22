@@ -217,6 +217,16 @@ class Production(Base):
         with self.assertRaisesRegex(ValueError,"version"):
             brief(b)
 
+    def test_an_ordinary_product_has_its_own_category(self):
+        b=fixture("general")
+        b.update(product_kind="lunch box",product_action="Keeps the salad apart from the bread",kind_words=["lunch box"])
+        brief(b)
+        b.update(product_kind="vitamin box")
+        with self.assertRaisesRegex(ValueError,"'vitamin' may need a specialist"):
+            brief(b)
+        b.update(specialist_review="cleared",specialist_evidence="Asked the brand, it is a plain plastic box")
+        brief(b)
+
     def test_unsupported_amenity(self):
         p=finish_plan(brand.template("plan"))
         p.update(duration_s=10,brand=self.b["brand"],platform="instagram",timing_basis="quiet",

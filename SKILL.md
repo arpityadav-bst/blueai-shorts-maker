@@ -1,27 +1,49 @@
 ---
-name: blueai-shorts-maker-v3
-description: "Blue AI Shorts Maker V3 for private local short-video research, platform-specific ideas, creative selection, Three.js production and review. Uses the shared Brand Integration V3 skill. Development version. Respect the requested phase, explicit version and stopping point."
+name: blueai-shorts-maker
+description: "Makes YouTube Shorts and Instagram Reels for any brand: finds formats that work right now, watches them closely, joins them with one true thing about the product, writes, gets blind reviews and builds the film in three.js on this computer. Use for 'make N videos for BRAND', format scouting, brand video ideas or scripts. Works with the brand-integration skill beside it. Never uploads or publishes."
 ---
 
-# Blue AI Shorts Maker V3
+# Blue AI Shorts Maker
 
-On first use or after moving machines run `python -B ready.py` here. Add `--production` for rendering. Only use `--codex` when explicitly checking the separate Codex CLI. A native review needs no second CLI. Skip this inventory on ordinary resumes. The scripts expect [Brand Integration V3](https://github.com/arpityadav-bst/brand-integration) beside this folder as `brand-integration`. Another location for it, the renderer or this computer's shared render lock goes in a local `settings.json` (see `settings.example.json`). A shared lock is a script that answers `take WHO --wait 0` and `free WHO` with exit code 0 when it worked.
+One idea runs through everything here. Find what people already love to watch, understand why it works, learn the product, and join the two so the product is the reason the story turns. Ask of every film: **would a 12 to 15 year old understand it, and would a person like it?** A film that only copies a title, or only shows a feature, fails both.
 
-For new reviewed work, use the active app’s [independent reviewers](../brand-integration/SKILL.md#independent-reviews) by default. The host handles the [review settings](references/execution.md#first-use-decision). Honor explicit overrides, offline-only requests and existing run bindings. Never ask users to choose providers or job counts when their authorized setup works. Drafts and scouting need no reviewer setup.
+Scripts keep the order, the records and the limits. You do the creative work. Fresh readers who never saw your work judge it.
 
-Phase 5 passed offline verification with synthetic jobs and saved evidence. Real creative quality, rendering, costs and delivery remain unverified. Questions and audits are read-only. No implicit test, browser search, provider call, spend, claim, upload, public link or publication. A pilot needs its own explicit scope and budget. Never turn a test into a live campaign. Keep V2.3 runs intact.
+## Before the first run
 
-Run `python -B -X utf8 scripts/shorts.py ACTION RUN [SLOT]` from this directory. RUN is a simple folder name under runs. Use `advance RUN` for a requested run, `status RUN` for read-only progress and `resume RUN` after a handoff. See [execution and recovery](references/execution.md) for budgets, isolated tasks, evidence and permissions. Work only on a returned need. Never run a model to poll unchanged state. Keep task IDs and host control fields out of blind material. Use the [shared brand skill](../brand-integration/SKILL.md) for its actual questions and creative judgments. Do not run the old overall gate or read every guide each turn.
+`python -B ready.py`, and `python -B ready.py --production` before making video. Fix what it lists with [README.md](README.md), then stop checking on later runs. Installs and downloads need the user's yes.
 
-1. **Scope.** Reuse explicit choices. Ask once for consequential missing information. Capture brand identity, goal, platforms and counts, paired or independent ideas, research source, style, language, market, permissions and endpoint. One platform means zero on the others. Strictly local work uses snapshots. External research, generation, critique, paid rendering, registration and publication each have separate scope.
-   - If only a brand description is available, use `concept BRIEF.json` first. Give a useful provisional script and shot list with neutral visuals and no simulated experience. This path issues no tickets and grants no clearance. Ask only for evidence needed by the chosen depiction.
-   - Use the bundled [public layout guides](platform-ui/README.md) for Shorts and Reels. Default to organic. Select ad for paid placement or both for the same export used in both contexts. UGC style alone does not imply paid placement. No device setup, screenshots or web lookup during normal production. Check geometry and inspect the actual export.
-   - Minimize total time and credits per accepted video at the required quality, including failed attempts. Run `forecast RUN` before reserving work, even on the first use. Resolve missing inputs locally. Default to the requested first examples with all required checks. Never ask the user to estimate job counts. Use authorized worker settings and the automatic first-group allowance. Ask only when scope, privacy, spending or a genuine quality tradeoff requires a decision. A quota percentage cannot predict cost. Keep every required check.
-2. **Evidence.** Follow [scouting](references/scouting.md). Show observations and recommendations separately. For a scout-only request stop there. A format is a way of telling a story. Match the emotion or mechanism to a verified part of the product. Resist familiar subjects, templates, past winners and default durations. Honor explicit direction.
-3. **Creative selection.** Follow [selection](references/selection.md). Keep Smart, Clever and Crazy independent, preserve uncertainty and review slate variety before production. Stop at the requested shortlist. A single platform may work when a proposed pair does not.
-   - Read before_ideas in .work/advice.json before proposing premises. Match the trend’s appeal to several [verified details](../brand-integration/SKILL.md) and different audience decisions where the brief allows. For a pair, share the premise and let each platform shape its opening, reveal and timing. If a shared demonstration is essential, check its cause and effect locally before expanding it.
-   - Before drafting each platform's scripts, read only its winning pitch, fact, reason and outcome in `.work/selected.json`. Use that platform's reason to choose a visible payoff. Keep jury opinions out of blind packets. Apply the [opening and payoff guidance](references/production.md#first-examples) while writing the existing versions.
-4. **Production.** Use [production](references/production.md) only for the selected examples. Let the blind reader describe the audience's expectations. Verify implied product claims locally while leaving clearly staged reactions free to be playful. Local Three.js is the default. Use real cleared footage and product screens where necessary. Offer another method only for a concrete creative advantage with an example, limitations, likely cost and explicit approval. This adapter never calls paid tools.
-5. **Stop or resume.** A HOLD stops the affected work. A delegated choice may advance once to a different qualified premise under the [recovery rules](references/selection.md). Preserve the original hold. Keep original decisions and evidence. Never manufacture a missing receipt or repeat a failed review on unchanged work. Show the specific missing decision once. Keep one creative repair and one mechanical correction per execution across revisions. A rough review that holds only on staging gets up to two staging rounds without asking anyone. Then `drop RUN SLOT --reason`, so the rest can finish, and say so in the report. The first video of a platform cannot be dropped, it sets the standard. Never ask the user for another round on one film. The coordinator reserves local job capacity and protects review evidence. The host still owns consent, main-chat usage and actual judgment. Automatic file advancement calls no provider. No direct media or delivery shortcut. Reviewers see only the material appropriate to their role.
+Ask the user only for what is missing: the brand, how many videos per platform, and where to stop (scout, ideas or finished films). Then pick a short run name.
 
-Keep reports short. State what was observed, chosen, inferred, unavailable and still pending. Never estimate savings from job count alone. No em dashes or semicolons in user-facing copy.
+## The run
+
+Every step is `python -B -X utf8 scripts/shorts.py ACTION RUN [SLOT]`. After each file you write, call `advance RUN`. It says exactly what is needed next. Do that, nothing more. `status RUN` only looks.
+
+| Step | You write in `runs/RUN/` | How |
+|---|---|---|
+| 1. Scope | `request.json`, `brief.json` | [scouting](references/scouting.md), and [the brief](../brand-integration/references/records.md): 15 sourced facts, for a game also 8 recorded moves (before, action, result, limit) |
+| 2. Scout | `saved.json` or `fresh.json`, `recommendations.json` | Search all three areas. **Watch** two clips of every format worth using: `adapters/watch.py URL URL` |
+| 3. Direction | `choices.json` | Show the scout. The user picks, or says you may |
+| 4. Ideas | replies to the smart, clever and crazy tickets, `picks.json` | [selection](references/selection.md). A game idea needs a choice, a move and what it changed |
+| 5. Scripts | `SLOT/versions.json` with A, B, C | Keep the watched format's rounds and length. Time spoken lines with `adapters/voice.py measure FILE` first |
+| 6. Fixes | `resolutions.json`, `director.json`, `plan.json`, `promise.json` | [execution](references/execution.md) |
+| 7. Script to the user | nothing | Show the winning script before any paid voice |
+| 8. Voice, scene | `voice.wav`, `scene.json` | [production](references/production.md). `adapters/voice.py make`, then drafts, then the sample |
+| 9. Film | nothing | `advance RUN --media`. Show the film. `accept` only with the user's own words |
+
+Blind readers wait in the queue at steps 4 to 9. In Claude Code run `adapters/claude_reviews.py RUN --once` in the background after `advance`, until nothing is ready. Another app uses its own fresh sessions, see [independent reviews](../brand-integration/SKILL.md#independent-reviews).
+
+## Rules that do not bend
+
+- **Honest.** Nothing the film implies about the product may be untrue. Jokes may exaggerate feelings and sizes, never what the product does. No product claim in a title or description unless the brief clears it.
+- **Hard stops.** A script that no reader is curious about, a child cannot retell, or nobody would like, does not get made.
+- **Watched, not guessed.** A format nobody watched here cannot be used. Titles and view counts explain nothing.
+- **No end card, no sales line, no spoken brand name unless asked.** The name sits on something in the story.
+- **One pass.** One creative repair and one mechanical repair per film, plus up to two staging rounds for what the picture shows. Then `drop RUN SLOT --reason` and take the next idea. The first film of a platform cannot be dropped, it sets the standard.
+- **The user decides** on paid voices, paid pictures, other methods, uploads and acceptance. A HOLD is a finding, never something to work around. Never invent a receipt, a source or an approval.
+- **One render at a time.** The scripts take the lock. If it says busy, wait.
+- A film already open finishes with the version that started it. After an update to these scripts use `adapters/carry_over.py`.
+
+## Reporting
+
+Short and plain: what was found, what was chosen and why, what is waiting on the user. Show the film, not the paperwork. Say what was not checked.

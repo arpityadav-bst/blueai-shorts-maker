@@ -22,7 +22,7 @@ def observations(w):
     fresh=not (run.root/"binding.json").exists()
     if fresh:
         scout_sources(run)
-        check(w.intent=="scout" or run.b["category"]!="other", "Category other has no script rules yet and would stop after paid reviews. Use game, travel or software if one fits")
+        check(w.intent=="scout" or run.b["category"]!="other", "Category other has no script rules yet and would stop after paid reviews. Use game, travel, software or general if one fits")
     if not (run.root/"scout.html").exists() or not (run.root/"observations.json").exists() or (fresh and marker!=digest(run.load("observations.json"))):
         report(run)
     check(marker==digest(run.load("observations.json")),"Observations changed. Keep this run and bind a new revision.")

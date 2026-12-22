@@ -29,13 +29,13 @@ def inventory(production=False, codex=False):
     try:
         import paths
         if not (paths.BI / "scripts/brand.py").is_file():
-            gaps.append(f"Brand Integration V3 at {paths.BI}. Clone github.com/arpityadav-bst/brand-integration there "
+            gaps.append(f"The brand-integration skill at {paths.BI}. Clone github.com/arpityadav-bst/brand-integration there "
                         "or set brand_integration in settings.json")
             return result
         import core
         core.brand.source_id()
         if not hasattr(core.brand, "CAUSE"):
-            gaps.append(f"Newer Brand Integration V3 than the one at {paths.BI}")
+            gaps.append(f"A newer brand-integration skill than the one at {paths.BI}")
         if production:
             import studio
             if paths.HEAVY_LOCK and not paths.HEAVY_LOCK.is_file():
