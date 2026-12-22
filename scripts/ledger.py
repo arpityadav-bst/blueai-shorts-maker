@@ -61,6 +61,11 @@ def owner(run,key,premise):
     return digest([run.scope,run.slots[key]["platform"],norm(premise)])
 
 
+def rounds(used):
+    """Every correction counts once. Staging rounds are kept as a list."""
+    return sum(len(x) if isinstance(x,list) else 1 for x in used.values())
+
+
 def load_ledger():
     path=STATE/"commitments.json"
     return read(path) if path.exists() else dict(pools={},jobs={},repairs={},submissions={})

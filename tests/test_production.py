@@ -52,6 +52,58 @@ class Production(Base):
         with self.assertRaisesRegex(ValueError,"No mechanical"):
             self.call("repair",kind="mechanical",reason="no scene")
 
+    def test_staging_rounds_run_without_the_user_and_end(self):
+        """Two staging fixes on their own, only for what the picture shows, then the film is dropped."""
+        self.through_script()
+        with self.assertRaisesRegex(ValueError,"returned rough review"):
+            self.call("repair",kind="staging",reason="no review yet")
+        run=core.Run("sim")
+        ledger.workspace(run)
+        run.stage("production")
+        subject=ledger.owner(run,"ig-01",selection.selection(run)["ig-01"]["premise"])
+        def reviewed(token,**holds):
+            row=dict(output=dict(dict.fromkeys("action consequence contacts safe_area identity truth copy timing sound".split(),"PASS"),**holds))
+            put(run.work/"receipts"/(token+".json"),row)
+            with ledger.transaction() as state:
+                state["jobs"][token]=dict(uid=run.uid,slot="ig-01",role="rough",state="returned",receipt=core.digest(row))
+                state["submissions"][core.digest([subject,"rough"])]=dict(state="returned",job=token,revision=0,content=token)
+        reviewed("r1",contacts="HOLD",truth="HOLD")
+        with self.assertRaisesRegex(ValueError,"Story, truth and copy"):
+            self.call("repair",kind="staging",reason="a false detail")
+        reviewed("r2")
+        with self.assertRaisesRegex(ValueError,"only what the picture shows"):
+            self.call("repair",kind="staging",reason="nothing held")
+        for n,token in enumerate(("r3","r4"),1):
+            reviewed(token,contacts="HOLD",action="HOLD")
+            self.call("repair",kind="staging",reason="hand misses the log")
+            fresh=core.Run("sim")
+            ledger.workspace(fresh)
+            w=work.Work(fresh)
+            w.meta=selection.selection(fresh)
+            self.assertEqual([w.revision("ig-01",r) for r in ("script","rough")],[0,n])
+            with self.assertRaisesRegex(ValueError,"already has its staging round" if n==1 else "Drop this film"):
+                self.call("repair",kind="staging",reason="same review")
+        reviewed("r5",contacts="HOLD")
+        with self.assertRaisesRegex(ValueError,"Drop this film"):
+            self.call("repair",kind="staging",reason="a third round")
+
+    def test_ad_joke_answers_only_the_ad_question(self):
+        import story
+        brief=dict(brand="Rain Court",campaign_goal="traffic")
+        film=lambda words:dict(beats=[dict(start_s=0,caption=words)])
+        def judge(words,**given):
+            doc=viewer(); doc["answers"].update({k[1:]:v for k,v in given.items()}); notes=[]
+            story.viewer(doc,brief,notes,film(words))
+            return notes
+        yes="Yes, a parody of game ads"
+        self.assertTrue(any("jokes about ads" in n for n in judge("No one:\nMobile game ads:",q54=yes)))
+        for words in ("Who builds here?","The shadow grows"):
+            with self.assertRaisesRegex(ValueError,"at 54"):
+                judge(words,q54=yes)
+        for q in ("60","68"):
+            with self.assertRaisesRegex(ValueError,"at "+q):
+                judge("Mobile game ads:",q54=yes,**{"q"+q:"Yes, it did"})
+
     def test_extra_correction_needs_the_user_and_one_script(self):
         sys.path.insert(1,str(ROOT/"adapters"))
         import user_decision
@@ -99,7 +151,7 @@ class Production(Base):
                 self.skipTest("Saved first-cut feedback unavailable")
             with self.subTest(slot=slot):
                 with self.assertRaisesRegex(ValueError,"Viewer objection"):
-                    story.viewer(read(folder/"review_viewer.json"),dict(self.b,brand="Neuphoria"),[])
+                    story.viewer(read(folder/"review_viewer.json"),dict(self.b,brand="Neuphoria"),[],dict(beats=[]))
                 with self.assertRaisesRegex(ValueError,"Marketing objection at 97"):
                     story.marketing(read(folder/"review_marketing.json"),self.b)
 
@@ -117,7 +169,7 @@ class Production(Base):
 
     def test_travel_quiet_pass(self):
         notes=[]
-        story.viewer(viewer(),self.b,notes)
+        story.viewer(viewer(),self.b,notes,dict(beats=[]))
         story.marketing(market(),self.b)
         self.assertIn("not right now",notes[0])
 
@@ -160,7 +212,7 @@ class Production(Base):
         doc=viewer()
         doc["answers"]["73b"]="Maybe a resort, I'm not sure."
         with self.assertRaises(ValueError):
-            story.viewer(doc,self.b,[])
+            story.viewer(doc,self.b,[],dict(beats=[]))
 
     def test_contradictory_approval(self):
         for q,answer in (("60","No, but it stopped to show me the name."),("72","I cannot remember if it was Rain Court.")):
@@ -168,7 +220,7 @@ class Production(Base):
                 doc=viewer()
                 doc["answers"][q]=answer
                 with self.assertRaises(ValueError):
-                    story.viewer(doc,self.b,[])
+                    story.viewer(doc,self.b,[],dict(beats=[]))
         for q,answer in (("97","Yes, but I would not repost it."),("98","The face is covered by the buttons.")):
             with self.subTest(q=q):
                 doc=market()
@@ -249,7 +301,7 @@ class Production(Base):
         story.marketing(doc,self.b)
         doc=viewer()
         doc["answers"]["60"]="No, it never stopped to show the name."
-        story.viewer(doc,self.b,[])
+        story.viewer(doc,self.b,[],dict(beats=[]))
 
     def test_new_source_coverage(self):
         raw=read(self.d/"saved.json")

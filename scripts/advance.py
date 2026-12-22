@@ -2,7 +2,7 @@
 from core import *
 from opening import beats, decide, images
 import concerns
-from ledger import close_fund, summary
+from ledger import close_fund, rounds, summary
 from work import Work, publish
 from selection import bind, bound, creative, finalists, slate, selection, units, available, repeat_options, repeat_binding
 from scout import collect, report, recommend
@@ -97,7 +97,7 @@ def metrics(w):
         slot=run.folder(key)
         renders=len(list((slot/".operations").glob("render-*.json")))
         host=read(slot/"host-usage.json") if (slot/"host-usage.json").exists() else {}
-        fixes=len(w.state["repairs"].get(w.subject(key),{})) if key in w.meta else None
+        fixes=rounds(w.state["repairs"].get(w.subject(key),{})) if key in w.meta else None
         data[key]=dict(jobs=len(rows),input_tokens=total("input"),output_tokens=total("output"),reader_cost=total("cost"),
              host_credits=host.get("credits"),host_tokens=host.get("tokens"),minutes=host.get("minutes"),
              attempts=renders,fixes=fixes,unique_catches=host.get("unique_catches"),first_pass=host.get("first_pass"),

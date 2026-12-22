@@ -149,7 +149,7 @@ def main():
     parser.add_argument("--to",choices=("ideas","production"))
     parser.add_argument("--allow-local-media",action="store_true")
     parser.add_argument("--ticket")
-    parser.add_argument("--kind",choices=("mechanical","creative"))
+    parser.add_argument("--kind",choices=("mechanical","creative","staging"))
     parser.add_argument("--reason")
     parser.add_argument("--operation",choices=("sample","render"))
     a=parser.parse_args()

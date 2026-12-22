@@ -1,7 +1,7 @@
 """Resume exact local cuts without implicit rendering or release."""
 from core import *
 from work import publish, move_old
-from ledger import now, limits, load_ledger, transaction, verify_acceptance
+from ledger import now, limits, load_ledger, rounds, transaction, verify_acceptance
 from production import package, completed, bundle, ui_profile
 from studio import produce, stills_id, RUNTIME, probe, Busy
 
@@ -166,7 +166,7 @@ def reconcile(run,key,operation,evidence):
         from ledger import owner
         from selection import selection
         subject=owner(run,key,selection(run)[key]["premise"])
-        count=len(load_ledger()["repairs"].get(subject,{}))
+        count=rounds(load_ledger()["repairs"].get(subject,{}))
         publish(run,folder/"sample.json",dict(info,review_id=proof,revision=count,
                 stills=str(studio/"out/inspect"),audio=str(studio/"out"/(key+".wav"))))
     else:

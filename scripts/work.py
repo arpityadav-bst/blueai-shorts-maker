@@ -1,6 +1,6 @@
 """Minimal local work packets and authenticated-by-caller review provenance."""
 from core import *
-from ledger import load_ledger, now, owner, reserve, transaction, worker_for
+from ledger import load_ledger, now, owner, reserve, rounds, transaction, worker_for
 from collections import defaultdict
 
 
@@ -55,11 +55,15 @@ def repair_idea(run,key,lens,why):
     return dict(corrected=key,lens=lens,requires="Independent recheck")
 
 
+STAGING={"action","consequence","contacts","safe_area","identity","timing","sound"}
+STAGING_ROUNDS=2
+
+
 def record_repair(run,key,kind,why):
     from selection import selection
     run.stage("production")
     run.folder(key)
-    check(kind in ("creative","mechanical") and text(why),"Name the kind and evidence for the repair")
+    check(kind in ("creative","mechanical","staging") and text(why),"Name the kind and evidence for the repair")
     item=selection(run)[key]
     subject=owner(run,key,item["premise"])
     with transaction() as state:
@@ -69,6 +73,19 @@ def record_repair(run,key,kind,why):
         check(not any(j["slot"]==key and j["uid"]==run.uid and j["state"]=="pending"
                       for j in state["jobs"].values()),"Reconcile pending jobs first")
         used=state["repairs"].setdefault(subject,{})
+        if kind=="staging":
+            spent=used.setdefault("staging",[])
+            check(len(spent)<STAGING_ROUNDS,"Both staging rounds are spent. Drop this film and give the slot to the next premise")
+            token=state["submissions"].get(digest([subject,"rough"]),{}).get("job")
+            job=state["jobs"].get(token,{})
+            check(job.get("state")=="returned" and job["uid"]==run.uid,"A staging round needs a returned rough review")
+            row=read(run.work/"receipts"/(token+".json"))
+            check(digest(row)==job["receipt"],"Changed review evidence")
+            held={k for k,v in row["output"].items() if v=="HOLD"}
+            check(held and held<=STAGING,"A staging round fixes only what the picture shows. Story, truth and copy need their own repair")
+            check(token not in [x["job"] for x in spent],"This rough review already has its staging round")
+            spent.append(dict(reason=why,held=sorted(held),job=token,at=now(),uid=run.uid))
+            return {"recorded":kind,"slot":key,"remaining_staging":STAGING_ROUNDS-len(spent)}
         check(kind not in used,"Repair allowance already used for this premise and platform")
         if kind=="mechanical":
             check((run.folder(key)/"scene.json").exists(),"No mechanical scene to correct")
@@ -134,7 +151,7 @@ class Work:
                 return 2
             return int("creative" in used)
         if role in ("rough","viewer","marketing","inspection"):
-            return len(used)
+            return rounds(used)
         return 0
 
     def reviewed_layout(self,key,role,binding,current):
