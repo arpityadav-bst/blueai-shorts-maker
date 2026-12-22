@@ -4,7 +4,7 @@
   python -B -X utf8 adapters/voice.py make RUN SLOT                free local voice (Kokoro)
   python -B -X utf8 adapters/voice.py make RUN SLOT --elevenlabs VOICE_ID [--spend]    paid. Without --spend it only says how many characters
 
-Options: --voice NAME (Kokoro, default am_michael), --speed 1.1
+Options: --voice NAME (Kokoro, default am_puck), --speed 1.1
 Writes SLOT/voice.wav and SLOT/voice.json. A scene imports "./voice.json" and gives its caps to <Caps list={voice.caps} />.
 Needs faster-whisper, and Kokoro as renderer/README.md says. The ElevenLabs key is read from ELEVENLABS_API_KEY and never printed.
 """
@@ -175,7 +175,7 @@ if __name__ == "__main__":
         kokoro(sys.argv[2]); sys.exit()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("task", choices=("measure", "make")); parser.add_argument("what"); parser.add_argument("slot", nargs="?")
-    parser.add_argument("--voice", default="am_michael"); parser.add_argument("--speed", type=float, default=1.1)
+    parser.add_argument("--voice", default="am_puck"); parser.add_argument("--speed", type=float, default=1.1)
     parser.add_argument("--elevenlabs", metavar="VOICE_ID"); parser.add_argument("--spend", action="store_true")
     a = parser.parse_args()
     if a.task == "make" and not a.slot or a.task == "measure" and a.elevenlabs:
