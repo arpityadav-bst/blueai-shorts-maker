@@ -23,3 +23,14 @@ def video(link):
     if not ident or not re.fullmatch(r"[\w-]+", ident):
         raise ValueError(f"This link does not open one video: {link}. A search, channel or shortened link is only a lead. Open the video and copy its own link")
     return home, ident, CLEAN[home] + ident if home in CLEAN else f"https://www.tiktok.com{u.path.rstrip('/')}"
+
+
+def channel(link):
+    """A YouTube channel's own page, from any link to it or its @name."""
+    link = link.strip() if isinstance(link, str) else ""
+    u = urlsplit("https://www.youtube.com/" + link if link.startswith("@") else link if "://" in link else "https://" + link)
+    found = re.match(r"/(@[\w.-]+|(?:channel|c|user)/[\w.-]+)(?:/|$)", u.path)
+    host = (u.hostname or "").lower()
+    if not found or u.scheme not in ("https", "http") or not (host == "youtube.com" or host.endswith(".youtube.com")):
+        raise ValueError(f"Not a YouTube channel link: {link or 'empty'}. It looks like https://www.youtube.com/@name")
+    return "https://www.youtube.com/" + found[1]

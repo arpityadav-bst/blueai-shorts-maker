@@ -47,10 +47,15 @@ def write_sources(o, h, folder, slots, anew):
     if "saved" in used and (anew or not (folder / "saved.json").is_file()):
         made = {p: {slug(f["name"])[:60]: row(f["name"], f["watched"], f["seen"]) for f in h["ready"] if f["platform"] == p} for p in o["videos"]}
         write_json(folder / "saved.json", dict(brand=o["brand"], formats=made), replace=True)
-    if "campaign" in used and not (folder / "campaign.json").is_file():
-        found = [f / "campaign.json" for f, _ in h["before"] if (f / "campaign.json").is_file()]
-        missing.append("Past results are part of this plan. Put them in campaign.json, see references/scouting.md under Campaign"
-                       + (f". An earlier run has one, copy it if it is still right: {found[0]}" if found else ". Ask the user for the numbers, never invent them"))
+    own = folder / "campaign.json"
+    if "campaign" in used and not own.is_file():
+        mine = o.get("results") or {}
+        if not mine and h["results"]:
+            write_json(own, read(h["results"]), replace=True)  # the plan named this file and the user said yes
+        else:
+            read_it = f"Read {mine['youtube']} with python -B -X utf8 adapters/channel_results.py {mine['youtube']}. " if (mine.get("youtube") or "").startswith("https://") else ""
+            missing.append(f"Past results are part of this plan. {read_it}Group the videos by format and write campaign.json with campaign \"{o.get('campaign') or folder.name}\", "
+                           "see references/scouting.md under Campaign. Never invent a number")
     if "fresh" in used and not (folder / "fresh.json").is_file():
         missing.append("Scout now and write fresh.json, see references/scouting.md under Fresh")
     if not (folder / "brief.json").is_file():
@@ -81,7 +86,7 @@ def request(o, h, folder, slots, plan, stage, **more):
     results = folder / "campaign.json"
     new = dict(brand=o["brand"], campaign=o.get("campaign") or (read(results)["campaign"] if results.is_file() else folder.name), mode="private", stage=stage,
         method="local-with-critiques", platforms={p: [slot(s, i) for i, s in enumerate(rows, 1)] for p, rows in slots.items()},
-        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, **more))
+        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, scripts=o.get("scripts") or "show", **more))
     if any(s == "campaign" for rows in slots.values() for s in rows):
         new["campaign_only"] = o["agreed"]["words"]
     if sum(map(len, slots.values())) > o["formats"] or more:
@@ -118,12 +123,12 @@ def order(name):
         if "state" in found:
             return found
         o, slots = found["order"], found["slots"]
-        check(not split_up or fixed(o) == fixed(frozen["order"]), "The parts already started. More films or formats can be added, the brand, product, market and stop cannot change")
+        check(not split_up or fixed(o) == fixed(frozen["order"]), "The parts already started. More films or formats can be added, the brand, product, market, stop and the script rule cannot change")
     big = sum(o["videos"].values()) > ONE_RUN
     if (folder / "binding.json").exists():
         return dict(state="GO", next=["advance " + name])
     # new counts keep the evidence, only another source or reference needs new files
-    missing = write_sources(o, h, folder, slots, not frozen or any(frozen["order"].get(k) != o.get(k) for k in ("formats_from", "references", "split", "videos") if k != "videos" or not big))
+    missing = write_sources(o, h, folder, slots, not frozen or any(frozen["order"].get(k) != o.get(k) for k in ("formats_from", "references", "results", "split", "videos") if k != "videos" or not big))
     request(o, h, folder, slots, plan, "scout" if big else STOPS[o["stop"]])
     write_json(mark, dict(plan=plan, order=o, slots=slots), replace=True)
     if big and o["stop"] != "scout" and not missing:
@@ -153,6 +158,9 @@ def settled(raw, h, plan):
                     link="Wait for the user's link, put it in link and remove means", describe="Write in means, in one line, what you take this style to be")
         if not r.get("link") and r.get("means") in todo:
             needs.append(f"Style '{r['style']}': " + todo[r["means"]])
+    if "campaign" in o["formats_from"] and not o.get("results") and not h["results"]:
+        needs.append("Ask the user where their results are. For YouTube a channel link is enough, you read the public numbers yourself. For Instagram they paste titles and views, "
+                     "or give any file or screenshot. Write it into results. If they have none, take past results out of formats_from")
     if needs:
         return dict(state="NEED", have=told(h, o), needs=needs)
     o["stop"] = o.get("stop") or "films"
@@ -175,7 +183,7 @@ def settled(raw, h, plan):
 
 def fixed(o):
     """What a started large order can never change. More films or formats may still be added."""
-    return dict(brand=o["brand"], product=o.get("product"), market=o.get("market"), stop=o["stop"])
+    return dict(brand=o["brand"], product=o.get("product"), market=o.get("market"), stop=o["stop"], scripts=o.get("scripts") or "show")
 
 
 def title(folder, platform, source, code):

@@ -46,6 +46,7 @@ A new brand is scouted first. A link becomes the format, no scouting. For more t
 
 ## Good to know
 
+- Past results need no file: give your YouTube channel link, or paste titles and views.
 - `formats/` holds formats we already watched, with dates, so nobody starts from zero. One so far.
 
 - Neuphoria, a game, has ready characters and scenes in `brands/` and `templates/`. A new brand starts with its own simple shapes, and every piece made is kept for the next film.

@@ -4,11 +4,11 @@ from datetime import datetime
 from urllib.parse import urlsplit
 import core
 from core import *
-from links import video
+from links import channel, video
 from scout import complete, watched, RECENT, day
 
 FIELDS = ("brand", "said", "videos", "product", "product_source", "market", "look", "formats_from", "formats", "stop",
-          "references", "split", "same_story", "decide", "campaign", "agreed")
+          "references", "split", "same_story", "results", "scripts", "decide", "campaign", "agreed")
 NAMES = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels", "tiktok": "TikTok"}
 FROM = {"fresh": ["fresh"], "known": ["saved"], "known+fresh": ["saved", "fresh"], "campaign": ["campaign"],
         "fresh+campaign": ["fresh", "campaign"], "known+campaign": ["saved", "campaign"], "reference": ["reference"],
@@ -71,7 +71,8 @@ def is_part(folder):
 def have(o, name):
     before = earlier(o["brand"], name)
     formats = known(o["brand"])
-    return dict(before=before, others=[f for f, _ in before if not is_part(f)], formats=formats, ready=[f for f in formats if f["ready"]],
+    own = [core.HOME / "runs" / name] + [f for f, _ in before]
+    return dict(before=before, results=next((f / "campaign.json" for f in own if (f / "campaign.json").is_file()), None), others=[f for f, _ in before if not is_part(f)], formats=formats, ready=[f for f in formats if f["ready"]],
                 scenes=(core.HOME / "brands" / slug(o["brand"])).is_dir(),
                 new=not before and not (core.HOME / "brands" / slug(o["brand"])).is_dir())
 
@@ -180,8 +181,9 @@ def questions(o, h):
             rows.append(option("known", "Formats already watched", "Fastest. " + ", ".join(f"{f['name']} for {NAMES[f['platform']]}" for f in ready)
                 + "".join(f". {NAMES[p]} has none, so it still gets a scout" for p in v if p not in [f["platform"] for f in ready])))
             if min(v.values()) > 1:
-                rows.append(option("known+fresh", "Both", "Some films from watched formats, some from a new scout"))
-        rows.append(option("fresh+campaign", "Fresh scout and past results", "Needs a file with your own results. They show what your audience liked, the scout brings what is new"))
+                rows.append(option("known+fresh", "Watched formats and a fresh scout", "Some films use a format above, the others use new ones I find"))
+        rows.append(option("fresh+campaign", "Fresh scout and past results", ("I already have your results from the job " + h["results"].parent.name if h["results"] else "Your own posted videos: paste a YouTube channel link, or a list of titles and views")
+            + ". They show what your audience liked, the scout brings what is new"))
         enough = len(young) >= suggested(o, h)
         out.append(question("formats_from", "Where should the formats come from?", rows, "known" if enough and not h["new"] else "fresh"))
     total, early = sum(v.values()), "any" in v and o.get("formats_from") in ("fresh", "campaign", "fresh+campaign")
@@ -218,6 +220,15 @@ def tidy(o, h):
                 r["link"] = hit[0]["watched"][0]["url"]
         if r.get("link"):
             r["link"] = video(r["link"])[2]
+    mine = o.get("results")
+    if mine is not None:
+        check(isinstance(mine, dict) and mine and set(mine) <= set(PLATFORMS) and all(map(text, mine.values())),
+              'results says where the numbers of each platform come from, such as {"youtube": "https://www.youtube.com/@name", "instagram": "the pasted titles and views"}')
+        if (mine.get("youtube") or "").strip().startswith(("http", "www.", "youtube.com", "@")) and len(mine["youtube"].split()) == 1:
+            mine["youtube"] = channel(mine["youtube"])
+        o["formats_from"] = o.get("formats_from") or "fresh+campaign"
+        check("campaign" in o["formats_from"], "results are given, but formats_from leaves past results out")
+    check(o.get("scripts") in (None, "show", "wait"), "scripts is show (the user sees each one) or wait (each one needs their yes)")
     if any(r.get("link") for r in refs) and not o.get("formats_from"):
         o["formats_from"] = "reference"
     if "reference" in (o.get("formats_from") or ""):
@@ -243,7 +254,15 @@ def sources(o, h, platform):
     rows = FROM[o["formats_from"]]
     if "saved" in rows and not any(f["platform"] == platform for f in h["ready"]):
         rows = ["fresh"] + [x for x in rows if x not in ("saved", "fresh")]
+    proven = proof(o, h)
+    if "campaign" in rows and proven and platform not in proven:
+        rows = [x for x in rows if x != "campaign"] or ["fresh"]
     return rows
+
+
+def proof(o, h):
+    """The platforms the person has results for. Results of one platform say nothing about another."""
+    return set(o.get("results") or (read(h["results"])["platforms"] if h["results"] else ()))
 
 
 def spread(o, h):
@@ -292,6 +311,8 @@ def lines(o, h, slots):
     for p, rows in slots.items():
         if o["formats_from"].startswith("known") and "saved" not in "+".join(rows):
             out.append(f"{NAMES[p]} has no watched format yet, so it gets a fresh scout.")
+        if "campaign" in o["formats_from"] and "campaign" not in "+".join(rows):
+            out.append(f"{NAMES[p]} has no past results, so nothing there is based on them.")
     out.append("Formats come from " + " and ".join(WHERE[s] for s in ("reference", "saved", "fresh", "campaign") if s in used) + ".")
     if not big:
         for p, rows in slots.items():
@@ -305,10 +326,16 @@ def lines(o, h, slots):
     if "fresh" in used:
         out.append("The scout opens public pages in a browser." + ("" if free else " Saying yes to this plan allows it."))
     if "campaign" in used:
-        old = next((f for f, _ in h["before"] if (f / "campaign.json").is_file()), None)
-        out.append("Past results: " + (f"I use the file from the job {old.name}, tell me if there is a newer one." if old else "I need a file or a list with your numbers. Without it this plan cannot start."))
+        mine = o.get("results") or {}
+        out.append("Past results: " + (" and ".join(f"the public view counts of {v}" if v.startswith("https://www.youtube.com/") else f"the {NAMES[p]} numbers you gave" for p, v in mine.items() if p in slots)
+                   if mine else f"what the job {h['results'].parent.name} already holds, tell me if there is something newer") + ".")
     if used != {"reference"}:
-        out.append(f"{count} format{'s' * (count > 1)} for {total} film{plural}." + ("" if o["stop"] == "scout" else " I pick them and tell you why." if free else " You pick them from what was found, before any idea is written."))
+        ready, start = already(o, h, slots, big), f"{count} format{'s' * (count > 1)} for {total} film{plural}."
+        left, both = count - len(ready), " and ".join(filter(None, ready))
+        what = "them" if not ready else "the other one" if left == 1 else f"the other {left}"
+        if ready:
+            start += f" {both[0].upper() + both[1:]} {'is' if len(ready) == 1 else 'are'} already set."
+        out.append(start + ("" if o["stop"] == "scout" or left < 1 else f" I pick {what} and tell you why." if free else f" You pick {what} from what was found, before any idea is written."))
     else:
         out.append(f"{'The film follows' if total == 1 else 'Both films follow' if total == 2 else f'All {total} films follow'} your reference{'s' * (count > 1)}, nothing else is searched.")
     if o.get("same_story"):
@@ -320,10 +347,25 @@ def lines(o, h, slots):
         out.append("That is too many for one go, so each format becomes its own small job. You approve the first film of each format before the rest of it is made. "
                    "One stuck film never stops another format, and you can stop after any of them. Scenes are still built one at a time, so this takes many sessions.")
     out.append(dict(scout="Stops after the scout.", ideas="Stops at the ideas.",
-        films="Goes up to finished films on this computer. You see the script before any paid voice and the first film before the rest. Nothing is uploaded.")[o["stop"]])
+        films="Goes up to finished films on this computer. You see the first film before the rest. Nothing is uploaded.")[o["stop"]])
+    if o["stop"] == "films":
+        out.append("You see every script, and I wait for your yes on each one before I build it." if o.get("scripts") == "wait" else
+                   "You see every script. With the free voice I go straight on, a paid voice always waits for your yes. Say 'wait for me' and every script waits.")
     if o["stop"] == "films" and lacking():
-        out.append(f"This computer cannot make finished films yet, {len(lacking())} things are missing. The one-time setup is in renderer/README.md. Scouting, ideas and scripts work now.")
+        size = ", free, about 2 GB" if any("Renderer not set up" in x for x in lacking()) else ", small and free"
+        out.append(f"Making films here needs a one-time setup{size}. I can do it for you and will ask right before. If another folder on this computer already has it, "
+                   "tell me which and I use that instead. Scouting, ideas and scripts work without it.")
     return out
+
+
+def already(o, h, slots, big):
+    """Formats nobody has to pick any more: the person's links, and the only watched format of a platform."""
+    if big:
+        return []
+    links = min(sum(bool(r.get("link")) for r in o["references"]), sum(x == "reference" for rows in slots.values() for x in rows))
+    named = [next(iter(one)) for p, rows in slots.items() if any(x.endswith("saved") for x in rows)
+             for one in [{f["name"] for f in h["ready"] if f["platform"] == p}] if len(one) == 1]
+    return ([] if not links else ["your reference"] if links == 1 else [f"your {links} references"] + [""] * (links - 1)) + named
 
 
 @lru_cache(maxsize=1)
@@ -338,6 +380,8 @@ def changes(o):
     rows = ["How many films, and for which platform", "The product or the country", "Where to stop: after the scout, at the ideas, or at finished films",
             "Where formats come from: a fresh scout, formats already watched, your own past results, or a mix" + (". A scout can be added to your reference" if o["references"] else ""),
             "How many different formats"]
+    if o["stop"] == "films":
+        rows.append("Whether every script waits for your yes")
     if "+" in o["formats_from"] and sum(o["videos"].values()) <= ONE_RUN:
         rows.append("How many films come from each of those")
     if o.get("look"):

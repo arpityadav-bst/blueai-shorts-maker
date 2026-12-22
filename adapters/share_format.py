@@ -16,7 +16,7 @@ from scout import STUDY, complete, watched
 
 
 def facts(link):
-    found = subprocess.run(["yt-dlp", "-q", "--no-warnings", "--skip-download", "--print", "%(uploader_id,uploader)s|%(upload_date)s|%(view_count)s", link],
+    found = subprocess.run(["yt-dlp", "-q", "--no-warnings", "--encoding", "utf-8", "--skip-download", "--print", "%(uploader_id,uploader)s|%(upload_date)s|%(view_count)s", link],
                            capture_output=True, text=True, encoding="utf-8", timeout=90).stdout.strip().split("|")
     maker, posted, views = found if len(found) == 3 else ("", "", "")
     return dict(creator=maker or "not recorded", posted=posted if posted.isdigit() else None, views=int(views) if views.isdigit() else None)

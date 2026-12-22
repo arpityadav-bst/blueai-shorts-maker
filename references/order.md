@@ -15,6 +15,8 @@
 | `market` | Country and language |
 | `look` | How the product appears, asked for a new brand |
 | `stop` | `scout`, `ideas` or `films`. "Make" means `films` |
+| `results` | Where their past results are, per platform: `{"youtube": "their channel link", "instagram": "the pasted titles and views"}`. A channel link is read with `adapters/channel_results.py` |
+| `scripts` | `wait` when the user wants to approve every script before it is built. Left out, they see each one and the free voice goes straight on |
 | `same_story` | `true` for one story made for two platforms, each in a format of its own |
 | `decide` | The user's words when they leave the choices to you |
 | `campaign` | A name for this set, only when the user has one |

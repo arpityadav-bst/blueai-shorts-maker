@@ -499,4 +499,17 @@ def script(w,key):
         w.need("Read .perception.json. "+review["remaining"],key)
         return False
     brand.verify_promise(review,run.load(key+"/promise.json"))
-    return True
+    return agreed(w,key,digest(beats(p)))
+
+
+def agreed(w,key,story):
+    """The user asked to approve every script: this exact one needs their words before anything is built."""
+    if w.run.req.get("order",{}).get("scripts")!="wait":
+        return True
+    path=w.run.folder(key)/"script-yes.json"
+    said=read(path) if path.is_file() else {}
+    if said.get("script")==story and text(said.get("words")):
+        return True
+    w.need("Show the user this script in full and wait for their yes. On a yes write script-yes.json: "
+           +'{"script": "'+story+'", "words": "their exact words"}. A changed script needs a new yes',key)
+    return False

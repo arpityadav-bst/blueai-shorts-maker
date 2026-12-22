@@ -309,7 +309,7 @@ class Order(Base):
             limit="l",hook="h",progression="p",payoff="e",voice="v",settled=True,seconds=[20])})))
 
     def test_past_results_and_a_scout_in_one_large_order(self):
-        go=self.yes("mix",brand="N",said="s",videos=dict(youtube=14),market="m",look="l",product="p",formats_from="fresh+campaign",formats=3)
+        go=self.yes("mix",brand="N",said="s",videos=dict(youtube=14),market="m",look="l",product="p",formats_from="fresh+campaign",formats=3,results=dict(youtube="a list"))
         self.assertIn("Past results are part of this plan",str(go["needs"]))
         self.brief("mix","N"); self.scout("mix","youtube","AB"); self.results("mix")
         self.assertEqual(order.order("mix")["needs"],[])
@@ -324,7 +324,7 @@ class Order(Base):
         self.assertEqual(read(self.home/"runs/mix-f02/request.json")["campaign_only"],"all three")
 
     def test_a_small_mix(self):
-        self.yes("mix",brand="N",said="s",videos=dict(youtube=2),market="m",look="l",product="p",formats_from="fresh+campaign")
+        self.yes("mix",brand="N",said="s",videos=dict(youtube=2),market="m",look="l",product="p",formats_from="fresh+campaign",results=dict(youtube="a list"))
         self.brief("mix","N"); self.scout("mix","youtube","A"); self.results("mix")
         order.order("mix"); self.advise("mix")
         self.choose("mix",{"yt-01":"A","yt-02":"OLD"})
@@ -402,17 +402,93 @@ class Order(Base):
                     q=got["questions"][0]
                     todo+=[dict(row,**{q["field"]:x["value"]}) for x in q["options"]]
                     continue
+                if got["state"]=="NEED" and "where their results are" in str(got["needs"]):
+                    todo.append(dict(row,results=dict(youtube="@me"))); continue
                 self.assertEqual(got["state"],"PLAN",(row,got))
                 go=self.ask("t",agreed=dict(plan=got["plan_id"],words="yes"))
                 self.assertEqual(go["state"],"GO",(row,go))
         self.assertGreater(n,200)
 
     def test_a_computer_that_cannot_make_films_says_so_first(self):
-        base=dict(brand="B",said="s",videos=dict(youtube=1),market="m",look="l",product="p",formats_from="fresh+campaign")
+        base=dict(brand="B",said="s",videos=dict(youtube=1),market="m",look="l",product="p",formats_from="fresh+campaign",results=dict(youtube="a list"))
         with patch.object(wishes,"lacking",lambda:["a","b"]):
             plan=str(self.ask(**base)["plan"])
-        self.assertIn("cannot make finished films yet, 2 things are missing",plan)
-        self.assertIn("I need a file or a list with your numbers",plan)
+        self.assertIn("needs a one-time setup, small and free. I can do it for you and will ask right before",plan)
+        with patch.object(wishes,"lacking",lambda:["react","Renderer not set up. See renderer/README.md"]):
+            plan=str(order.order("job")["plan"])
+        self.assertIn("one-time setup, free, about 2 GB",plan)
+        self.assertNotIn("missing",plan)
+
+    # What the first real try showed
+    def test_every_format_choice_says_what_it_is(self):
+        self.card()
+        got=self.ask(brand="N",said="s",videos=dict(youtube=5,instagram=5),market="m",look="l",product="p")
+        labels=[x["label"] for q in got["questions"] if q["field"]=="formats_from" for x in q["options"]]
+        self.assertIn("Watched formats and a fresh scout",labels)
+        self.assertNotIn("Both",labels)
+
+    def test_a_format_that_is_already_set_is_not_offered_as_a_pick(self):
+        self.card()
+        base=dict(brand="N",said="s",market="m",look="l",product="p")
+        plan=str(self.ask("a",videos=dict(youtube=5,instagram=5),formats_from="known+fresh",formats=3,**base)["plan"])
+        self.assertIn("3 formats for 10 films. How a X becomes a Y is already set. You pick the other 2 from",plan)
+        plan=str(self.ask("b",videos=dict(youtube=2),formats_from="known",formats=1,**base)["plan"])
+        self.assertIn("1 format for 2 films. How a X becomes a Y is already set.",plan)
+        self.assertNotIn("You pick",plan)
+        self.card(name="Tiny Q")
+        self.assertIn("You pick them",str(self.ask("c",videos=dict(youtube=4),formats_from="known",formats=2,**base)["plan"]))
+        links=[dict(link="https://youtu.be/R1"),dict(link="https://youtu.be/R2")]
+        plan=str(self.ask("d",videos=dict(youtube=4),references=links,formats_from="reference+fresh",formats=3,**base)["plan"])
+        self.assertIn("Your 2 references are already set. You pick the other one from",plan)
+
+    def test_past_results_need_no_file(self):
+        base=dict(brand="N",said="s",market="m",look="l",product="p",videos=dict(youtube=2,instagram=2),formats_from="fresh+campaign")
+        got=self.ask("a",**base)
+        self.assertEqual(got["state"],"NEED")
+        self.assertIn("a channel link is enough",got["needs"][0])
+        got=self.ask("a",results=dict(youtube="youtube.com/@me.x/shorts"))
+        self.assertIn("Past results: the public view counts of https://www.youtube.com/@me.x.",got["plan"])
+        self.assertIn("Instagram Reels has no past results, so nothing there is based on them.",got["plan"])
+        go=self.yes("a")
+        self.assertIn("channel_results.py https://www.youtube.com/@me.x",str(go["needs"]))
+        self.assertIn('campaign "a"',str(go["needs"]))
+        rows=read(self.home/"runs/a/request.json")["platforms"]
+        self.assertEqual([[s["source"] for s in rows[p]] for p in ("youtube","instagram")],[["fresh","campaign"],["fresh","fresh"]])
+        got=self.ask("b",**dict(base,results=dict(instagram="Title one, 900 views")))
+        self.assertIn("Past results: the Instagram Reels numbers you gave.",got["plan"])
+        for bad,words in ((dict(results="x"),"where the numbers"),(dict(results=dict(youtube="https://vimeo.com/x")),"Not a YouTube channel"),
+                (dict(results=dict(youtube="9 views"),formats_from="fresh"),"leaves past results out"),(dict(scripts="maybe"),"scripts is show")):
+            with self.subTest(bad=bad),self.assertRaisesRegex(ValueError,words):
+                self.ask("c",**dict(base,**bad))
+
+    def test_results_of_an_earlier_job_are_used_without_asking(self):
+        base=dict(brand="N",said="s",market="m",look="l",product="p",formats_from="fresh+campaign")
+        self.brief("old","N"); self.results("old")
+        got=self.ask("new",videos=dict(youtube=2,instagram=2),**base)
+        self.assertIn("what the job old already holds",str(got["plan"]))
+        go=self.yes("new")
+        self.assertNotIn("Past results",str(go["needs"]))
+        self.assertEqual(read(self.home/"runs/new/request.json")["campaign"],"autumn")
+        self.assertEqual([s["source"] for s in read(self.home/"runs/new/request.json")["platforms"]["instagram"]],["fresh","fresh"])
+
+    def test_the_person_can_approve_every_script(self):
+        base=dict(brand="B",said="s",videos=dict(youtube=1),market="m",look="l",product="p",formats_from="fresh")
+        self.assertIn("With the free voice I go straight on, a paid voice always waits",str(self.ask("a",**base)["plan"]))
+        self.assertIn("I wait for your yes on each one",str(self.ask("a",scripts="wait")["plan"]))
+        self.yes("a")
+        self.assertEqual(read(self.home/"runs/a/request.json")["order"]["scripts"],"wait")
+        folder=self.home/"runs/a/yt-01"; needs=[]
+        w=NS(run=NS(req=read(self.home/"runs/a/request.json"),folder=lambda key:folder),need=lambda *x:needs.append(x))
+        import advance
+        self.assertFalse(advance.agreed(w,"yt-01","story1"))
+        self.assertIn('"script": "story1"',needs[0][0])
+        put(folder/"script-yes.json",dict(script="story1",words=""))
+        self.assertFalse(advance.agreed(w,"yt-01","story1"))
+        put(folder/"script-yes.json",dict(script="story1",words="yes good"))
+        self.assertTrue(advance.agreed(w,"yt-01","story1"))
+        self.assertFalse(advance.agreed(w,"yt-01","story2"))  # a changed script needs a new yes
+        w.run.req["order"]["scripts"]="show"
+        self.assertTrue(advance.agreed(w,"yt-01","story2"))
 
     def test_plain_errors(self):
         for bad,words in ((dict(video=1),"does not know: video"),(dict(videos=dict(facebook=1)),"count per platform"),(dict(videos=dict(youtube=0)),"count per platform"),
@@ -424,6 +500,21 @@ class Order(Base):
 
 
 class Links(unittest.TestCase):
+    def test_a_channel(self):
+        for link in ("@me.x","https://www.youtube.com/@me.x/shorts?a=1","youtube.com/@me.x","m.youtube.com/@me.x/"):
+            self.assertEqual(links.channel(link),"https://www.youtube.com/@me.x")
+        self.assertEqual(links.channel("https://www.youtube.com/channel/UC_1-a/videos"),"https://www.youtube.com/channel/UC_1-a")
+        for link in ("https://www.youtube.com/shorts/ab1","https://notyoutube.com/@a","file:///@a","",None):
+            with self.subTest(link=link),self.assertRaises(ValueError):
+                links.channel(link)
+
+    def test_channel_numbers(self):
+        sys.path.insert(0,str(KIT/"adapters")); import channel_results
+        got=channel_results.results([dict(days=d,views=v,title="t") for d,v in ((9,100),(5,300),(4,100),(1,9000))])
+        self.assertEqual((got["settled"],got["too_new"],got["normal_views"],got["videos"][0]["times_normal"]),(3,1,100,3.0))
+        self.assertIn("Too few",got["warning"])
+        self.assertEqual(channel_results.results([])["videos"],[])
+
     def test_every_normal_link(self):
         for link,want in {"https://www.youtube.com/shorts/ab-_1":"ab-_1","https://m.youtube.com/watch?app=desktop&v=ab1&t=9s":"ab1","youtu.be/ab1?si=q":"ab1",
                 "https://www.youtube.com/live/ab1?x=1":"ab1","https://www.instagram.com/p/Ab_1/":"Ab_1","https://instagram.com/maker.x/reel/Ab1/?igsh=2":"Ab1",

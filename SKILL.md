@@ -11,7 +11,7 @@ Scripts keep the order, the records and the limits. You do the creative work. Fr
 
 ## Before the first run
 
-`python -B ready.py`, and `python -B ready.py --production` before making video. Fix what it lists with [README.md](README.md), then stop checking on later runs. Installs and downloads need the user's yes.
+`python -B ready.py`, and `python -B ready.py --production` before making video. Fix what it lists with [README.md](README.md), then stop checking on later runs. Installs and downloads need the user's yes: offer to do the whole setup for them in one sentence, never read them a list of missing parts. If another folder on the computer already has the renderer, set its paths in `settings.json` instead of installing again.
 
 ## The order comes first
 
@@ -44,7 +44,7 @@ Every step is `python -B -X utf8 scripts/shorts.py ACTION RUN [SLOT]`. After eac
 | 4. Ideas | replies to the smart, clever and crazy tickets, `picks.json` | [selection](references/selection.md). A game idea needs a choice, a move and what it changed |
 | 5. Scripts | `SLOT/versions.json` with A, B, C | Keep the watched format's rounds and length. Time spoken lines with `adapters/voice.py measure FILE` first |
 | 6. Fixes | `resolutions.json`, `director.json`, `plan.json`, `promise.json` | [execution](references/execution.md) |
-| 7. Script to the user | nothing | Show the winning script before any paid voice |
+| 7. Script to the user | `SLOT/script-yes.json` when it asks for it | Always show the winning script in full. Go on with the free voice, unless the user wanted to approve every script. A paid voice always waits for their yes |
 | 8. Voice, scene | `voice.wav`, `scene.json` | [production](references/production.md). `adapters/voice.py make`, then drafts, then the sample |
 | 9. Film | nothing | `advance RUN --media`. Show the film. `accept` only with the user's own words |
 
