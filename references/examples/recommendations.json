@@ -1,0 +1,31 @@
+{
+ "evidence_id": "the first code advance prints",
+ "platforms": {
+  "youtube": {
+   "fresh": {
+    "roommates": {
+     "status": "recommend",
+     "rank": 1,
+     "subject": "EXAMPLE: salad and bread as bad roommates",
+     "reason": "EXAMPLE: fits a soggy sandwich problem",
+     "transfer": "EXAMPLE: the box changes the outcome",
+     "payoff": "EXAMPLE: dry bread at lunch",
+     "risk": "EXAMPLE: may look like an advert"
+    },
+    "tiny-fix": {
+     "status": "recommend",
+     "rank": 2,
+     "subject": "EXAMPLE: three bad ways to save a sandwich",
+     "reason": "EXAMPLE: fits a soggy sandwich problem",
+     "transfer": "EXAMPLE: the box changes the outcome",
+     "payoff": "EXAMPLE: dry bread at lunch",
+     "risk": "EXAMPLE: may look like an advert"
+    },
+    "lunch-pack": {
+     "status": "skip",
+     "reason": "EXAMPLE: plain"
+    }
+   }
+  }
+ }
+}

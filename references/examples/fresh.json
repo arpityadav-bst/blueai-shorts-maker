@@ -1,0 +1,82 @@
+{
+ "brand": "Snacko",
+ "formats": {
+  "youtube": {
+   "lunch-pack": {
+    "name": "How a lunch gets packed",
+    "observed": "2026-12-22",
+    "opening": "EXAMPLE: a disaster is already happening",
+    "pacing": "EXAMPLE: three quick rounds",
+    "payoff": "EXAMPLE: the fourth try surprises",
+    "voice": "EXAMPLE: one calm narrator",
+    "structure_basis": "EXAMPLE: mess, three tries, turn",
+    "transfer": {
+     "area": "direct",
+     "query": "test query direct",
+     "driver": "EXAMPLE: wanting a thing to go right",
+     "risk": "EXAMPLE: may feel like an advert"
+    },
+    "examples": [
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE101",
+      "creator": "test-creator-11",
+      "posted": "2026-12-10",
+      "metric": "1000 views",
+      "seconds": 20,
+      "viewed": true,
+      "opening": "EXAMPLE: mess",
+      "middle": "EXAMPLE: three tries",
+      "ending": "EXAMPLE: calm",
+      "audio": "EXAMPLE: voice",
+      "observed_at": "2026-12-22T12:00:00+05:30",
+      "access": "public player",
+      "metric_type": "views",
+      "samples": [
+       0,
+       5,
+       10,
+       19
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "coverage": {
+  "youtube": {
+   "direct": {
+    "queries": [
+     "test query direct"
+    ],
+    "access": "public player",
+    "finding": "EXAMPLE: direct",
+    "limits": "EXAMPLE: what you could not see",
+    "status": "observed"
+   },
+   "adjacent": {
+    "queries": [
+     "test query adjacent"
+    ],
+    "access": "public player",
+    "finding": "EXAMPLE: adjacent",
+    "limits": "EXAMPLE: what you could not see",
+    "status": "observed"
+   },
+   "wildcard": {
+    "queries": [
+     "test query wildcard"
+    ],
+    "access": "public player",
+    "finding": "EXAMPLE: wildcard",
+    "limits": "EXAMPLE: what you could not see",
+    "status": "observed"
+   }
+  }
+ },
+ "contradictions": [
+  "EXAMPLE: what disagrees"
+ ],
+ "uncertainty": [
+  "EXAMPLE: what is still unsure"
+ ]
+}

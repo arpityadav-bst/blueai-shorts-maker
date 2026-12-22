@@ -30,6 +30,7 @@ def url_id(platform, url):
 def coverage(run, platform, data):
     rows = data["coverage"][platform]
     queries = []
+    check(run.req.get("research_started"), "Put research_started in request.json, the time with offset when the search began")
     start = datetime.fromisoformat(run.req["research_started"])
     check(start.tzinfo is not None, "Research start needs timezone")
     for area in AREAS:

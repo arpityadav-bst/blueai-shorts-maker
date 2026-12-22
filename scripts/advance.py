@@ -28,7 +28,7 @@ def observations(w):
     check(marker==digest(run.load("observations.json")),"Observations changed. Keep this run and bind a new revision.")
     w.done.append("scout.html")
     if not (run.root/"recommendations.json").exists():
-        w.need("Interpret observations.json and supply recommendations.json for "+marker)
+        w.need("Watch two clips of every format you will recommend (adapters/watch.py), then write recommendations.json with evidence_id "+marker)
         return False
     recommendations=recommend(run)
     if fresh:
@@ -43,7 +43,7 @@ def observations(w):
     if w.intent=="scout":
         return False
     if not (run.root/"choices.json").exists():
-        w.need("Show scout results. Check before_ideas in .work/advice.json before proposing premises. Name every entry of strong_formats to the user, used or passed over. Record choices.json with "+recommendations["recommendation_id"])
+        w.need("Show scout results. Check before_ideas in .work/advice.json before proposing premises. Name every entry of strong_formats to the user, used or passed over. Record choices.json with evidence_id "+marker+" and recommendation_id "+recommendations["recommendation_id"])
         return False
     if not (run.root/"binding.json").is_file():
         bind(run)

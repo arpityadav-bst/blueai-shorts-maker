@@ -1,6 +1,6 @@
 # Blue AI Shorts Maker
 
-A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It never uploads anything.
+A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It never uploads anything. In Codex everything works except watching clips and the automatic readers, which call the `claude` command.
 
 ## Install
 

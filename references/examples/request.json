@@ -1,0 +1,15 @@
+{
+ "brand": "Snacko",
+ "campaign": "private-study",
+ "mode": "private",
+ "stage": "ideas",
+ "method": "local-with-critiques",
+ "platforms": {
+  "youtube": [
+   {
+    "source": "fresh"
+   }
+  ]
+ },
+ "research_started": "2026-12-22T11:00:00+05:30"
+}

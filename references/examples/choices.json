@@ -1,0 +1,36 @@
+{
+ "evidence_id": "the first code advance prints",
+ "recommendation_id": "the second code advance prints",
+ "slots": {
+  "yt-01": {
+   "fresh": "roommates",
+   "contributions": {
+    "fresh": "EXAMPLE: two enemies forced to share a home"
+   },
+   "purpose": "story",
+   "hook": "EXAMPLE: salad and bread already fighting",
+   "progression": "EXAMPLE: three quick rounds of failed peace",
+   "voice": "EXAMPLE: one calm narrator",
+   "payoff": "EXAMPLE: a wall makes them friends",
+   "audience_question": "Can these two ever live together?",
+   "reason": "EXAMPLE: product is the reason the story turns",
+   "style": "3D cartoon",
+   "timing_basis": "scouted examples, 20 seconds each",
+   "seconds": 20,
+   "facts": [
+    "f02",
+    "f03",
+    "f12",
+    "f15"
+   ],
+   "by": "user",
+   "authority": "The exact words the user typed"
+  }
+ },
+ "passed_over": {
+  "youtube": {
+   "How a lunch gets packed": "EXAMPLE: plain",
+   "Three bad fixes and a good one": "EXAMPLE: kept for next film"
+  }
+ }
+}

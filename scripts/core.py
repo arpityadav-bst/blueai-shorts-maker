@@ -65,6 +65,8 @@ class Run:
     def __init__(self, name, *, snapshot=False):
         self.root = (HOME / "runs" / identifier(name)).resolve()
         check(self.root.parent==(HOME/"runs").resolve(),"Run outside local workspace")
+        for name,how in (("request.json","copy references/examples/request.json"),("brief.json","print a blank one with scripts/brand.py template brief in the brand-integration folder")):
+            check((self.root/name).is_file(), f"Write runs/{self.root.name}/{name} first, {how}")
         self.req = r = read(self.root / "request.json")
         require(r, "brand campaign stage mode", "Request")
         check(r["mode"] == "private", "V3 handles private local production only")

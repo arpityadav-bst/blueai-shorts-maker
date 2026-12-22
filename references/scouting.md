@@ -20,11 +20,13 @@ Create runs/RUN/request.json only for a requested run. This example requests a s
 
 The stage is scout, ideas or production. Source is saved, fresh, campaign, campaign+saved or campaign+fresh. Use independent for truly separate creation sessions. The method does not grant consent. A slot may include style, or route_override with the exact user instruction. Use a separate folder for each campaign. Supply brief.json with brand, category, market, language, product_kind and audience for discovery. Fill the [complete brief](../../brand-integration/references/records.md) before selection.
 
+Copy the shapes from `references/examples/` and replace every value: request.json, fresh.json (one format shown), recommendations.json, choices.json. For the brief run `python -B -X utf8 scripts/brand.py template brief` in the brand-integration folder, and `template source` for the fields of each fact.
+
 ## Obtain evidence
 
 **Saved.** Copy only the chosen local scout.json into saved.json. The existing Neuphoria snapshot under work/saved-neuphoria-1220 (local only, not in the repository) is compatible with the observation fields. Keep the actual date. A historical suggestion is not a mandatory idea. Never refresh saved data, query an office system or substitute a campaign.
 
-**Fresh.** Only when explicitly requested and browser research is permitted, record research_started with offset before collection. Use each requested platform's own results and actual players. Explain which browser is in use. If necessary offer the official login in a visible pane, then verify that same session. Never request secrets. A different background session does not inherit access. If offline or blocked, show the gap. Never present a snapshot as fresh.
+**Fresh.** For a brand with no scout yet, or one older than 30 days. Ask the user once for a yes to browse public pages. Put research_started (time with offset) in request.json before collecting. Use each requested platform's own results and actual players. Explain which browser is in use. If necessary offer the official login in a visible pane, then verify that same session. Never request secrets. A different background session does not inherit access. If offline or blocked, show the gap. Never present a snapshot as fresh.
 
 Use three distinct search areas per platform. Direct covers comparable products and audience, adjacent covers related motivations or formats, wildcard covers unrelated trends with a plausible transfer. Include strong and weak examples. Compare similar ages and measures within platform. No aggregate popularity score. Ignore wrong players, obstructed frames and ads. Record missing access honestly. Never reuse a creator's media in our own video.
 
