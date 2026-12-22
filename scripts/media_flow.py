@@ -117,7 +117,9 @@ def media(w,key,allowed):
                  concept={k:plan["idea"].get(k) for k in ("engine","pitch","stands_on","swap_breaks","delete_loses")},
                  evidence={k:run.b["facts"][k] for k in refs},ui=w.reviewed_layout(key,"marketing",verdict["input_id"],current_ui),
                  brief={k:run.b.get(k) for k in ("brand","audience","campaign_goal","market","no_go","identity","not_us")},
-                 rights={k:run.b["assets"][k] for k in plan["assets_used"]}),
+                 rights=dict({k:run.b["assets"][k] for k in plan["assets_used"]},
+                             made_here="Every picture is drawn and every note and sound effect is synthesized by this project's own code. No third-party music, footage or images beyond the assets listed here"),
+                 posting="Private test, nothing is posted. Platform labels, paid promotion included, are the account owner's setting at upload. No decision on them is recorded here"),
                  dest=key+"/records/marketing.json",native=True)
     if not check_marketing:
         return False
