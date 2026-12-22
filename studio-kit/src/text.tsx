@@ -16,7 +16,7 @@ export const Caps: React.FC<{ list: C[] }> = ({ list }) => {
   const f = useCurrentFrame(), c = list.find((x) => f >= x.a && f < x.b);
   if (!c) return null;
   const s = 0.9 + 0.1 * Math.min(1, (f - c.a) / 4);
-  return <AbsoluteFill style={{ top: 235, height: 240, textAlign: "center", padding: "0 90px", fontFamily: "BalooL", fontWeight: 800, fontSize: 96, lineHeight: 1.02, WebkitTextStroke: "17px #141414", paintOrder: "stroke fill", transform: `scale(${s})`, transformOrigin: "50% 60px", display: "block" }}>
+  return <AbsoluteFill style={{ top: 235, height: 240, textAlign: "center", padding: "0 165px", fontFamily: "BalooL", fontWeight: 800, fontSize: 96, lineHeight: 1.02, WebkitTextStroke: "17px #141414", paintOrder: "stroke fill", transform: `scale(${s})`, transformOrigin: "50% 60px", display: "block" }}>
     {c.w.map((w, i) => { const on = f >= (w[1] as number) && (i === c.w.length - 1 || f < (c.w[i + 1][1] as number)); return <span key={i} style={{ color: on ? "#FFD83F" : "#fff" }}>{w[0]} </span>; })}</AbsoluteFill>;
 };
 /** a product ending with real footage, from the earlier versions. V3 films end on the story: production.py refuses this piece. */
