@@ -99,6 +99,18 @@ class Production(Base):
         self.assertIn("not_started",line)
         core.require(read(folder/".work/inbox"/("t"*20+".json")),"session finished model provider evidence","Response")
 
+    def test_crash_frees_only_silent_readers(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import claude_reviews as driver
+        folder=self.f.parent
+        for token in ("dead","busy","spoke"):
+            put(folder/".work/readers"/(token+".json"),dict(pid=dict(dead=1,busy=2,spoke=3)[token],folder=token,model="opus"))
+        (folder/".work/inbox").mkdir(parents=True,exist_ok=True)
+        with patch.object(driver,"alive",lambda pid:pid==2), patch.object(driver,"said",lambda name:"PASS" if name=="spoke" else ""):
+            self.assertEqual(driver.release(folder,["dead","busy","spoke","unknown"]),["spoke"])
+        self.assertEqual([x.stem for x in (folder/".work/inbox").glob("*.json")],["dead"])
+        core.require(read(folder/".work/inbox/dead.json"),"session finished model provider evidence","Response")
+
     def test_ad_joke_answers_only_the_ad_question(self):
         import story
         brief=dict(brand="Rain Court",campaign_goal="traffic")

@@ -6,7 +6,7 @@ Each review is its own `claude -p` in safe mode: no CLAUDE.md, memory, connector
 only that ticket's material. The original reply is filed word for word, a negative one too. A reader that never answered is
 settled as not started. Needs limits.json with host_reviews: provider "claude-code", the reader's model and the user's approval.
 Tokens, seconds and the CLI's own cost estimate go to RUN/reader-log.jsonl."""
-import argparse, json, re, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -103,9 +103,42 @@ def pictures(run_dir, slot, role, folder, material):
     return [p.name for p in wanted]
 
 
+def alive(pid):
+    got = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"] if sys.platform == "win32" else ["ps", "-p", str(pid)], capture_output=True, text=True)
+    return "python" in got.stdout.lower()
+
+
+def said(folder):
+    """Every word a reader wrote before it was cut off, from its own transcript."""
+    words = []
+    for log in (Path.home() / ".claude/projects").glob("*" + re.sub(r"[^A-Za-z0-9]", "-", folder) + "/*.jsonl"):
+        for line in log.read_text(encoding="utf-8").splitlines():
+            try: row = json.loads(line)
+            except json.JSONDecodeError: continue
+            parts = row.get("message", {}).get("content") if row.get("type") == "assistant" else None
+            words += [x["text"] for x in parts if x.get("type") == "text"] if isinstance(parts, list) else [parts] if parts else []
+    return "\n".join(words).strip()
+
+
+def release(run_dir, pending):
+    """After a crash: free a ticket only when its driver is dead and its reader never wrote a word."""
+    stuck = []
+    for token in pending:
+        note, reply = run_dir / ".work/readers" / (token + ".json"), run_dir / ".work/inbox" / (token + ".json")
+        if reply.exists() or not note.exists(): continue
+        row = json.loads(note.read_text(encoding="utf-8"))
+        if alive(row["pid"]): continue
+        if said(row["folder"]): stuck.append(token); continue
+        reply.write_text(json.dumps(dict(id=token, session="not started " + token[:12], provider="claude-code", model=row["model"], state="not_started",
+                         evidence="The computer or the driver stopped. The reader's transcript holds no answer", finished=datetime.now(timezone.utc).isoformat())), encoding="utf-8")
+    return stuck
+
+
 def review(run, run_dir, ticket, model):
     role, token, slot = ticket["role"], ticket["id"], ticket["slot"]
     folder, t0, turns = Path(tempfile.mkdtemp(prefix="reader-")), time.time(), []
+    note = run_dir / ".work/readers" / (token + ".json"); note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text(json.dumps(dict(pid=os.getpid(), folder=folder.name, model=model)), encoding="utf-8")
     material, look, names = json.loads(json.dumps(ticket["material"])), role in VISUAL, []
     try:
         if look: names = pictures(run_dir, slot, role, folder, material)
@@ -152,6 +185,9 @@ def main():
     a = p.parse_args(); run_dir = HOME / "runs" / a.run
     while True:
         state = step(a.run, "advance")
+        if state.get("pending"):
+            stuck = release(run_dir, state["pending"]); state = step(a.run, "advance")
+            if stuck: sys.exit("A reader was cut off after it began to answer. Its words are in its transcript, settle these by hand: " + ", ".join(stuck))
         queue = json.loads((run_dir / ".work/queue.json").read_text(encoding="utf-8"))
         ready = [t for t in queue.values() if t["provider"] == "claude-code"][:a.at_most]
         if not ready: break
