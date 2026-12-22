@@ -142,6 +142,24 @@ def probe(video,frames):
           "Check duration, frame count and audio")
 
 
+def encode(picture,mix,video,frames):
+    """Join picture and sound. Browser frames are full range, phones expect limited range bt709. Nothing unchecked lands on the export path."""
+    draft=video.with_name(video.stem+".part.mp4")
+    draft.unlink(missing_ok=True)
+    call(video.parent,"ffmpeg","-nostdin","-v","error","-i",picture,"-i",mix,
+         "-vf","scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p",
+         "-color_range","tv","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",
+         "-c:v","libx264","-crf","17","-preset","fast","-profile:v","high","-level:v","4.0",
+         "-af","loudnorm=I=-14:TP=-1.5:LRA=10","-ar",48000,"-c:a","aac","-b:a","192k","-movflags","+faststart",draft)
+    try:
+        probe(draft,frames)
+    except ValueError:
+        draft.unlink()
+        raise
+    check(not video.exists(),"Existing export. Preserve it and use a new revision")
+    draft.replace(video)
+
+
 def produce(run,key,action):
     info,payload=package(run,key)
     if action=="preflight":
@@ -168,10 +186,7 @@ def produce(run,key,action):
         if payload[-1]:
             check(rough.get("pronunciation")=="PASS","Check voice and pronunciation first")
         call(folder,"node","render.mjs",key,"angle","4")
-        call(folder,"ffmpeg","-nostdin","-n","-v","error","-i",f"out/{key}/video.mp4","-i",mix,
-             "-c:v","libx264","-crf","17","-preset","fast","-pix_fmt","yuv420p","-profile:v","high","-level:v","4.0",
-             "-af","loudnorm=I=-14:TP=-1.5:LRA=10","-ar",48000,"-c:a","aac","-b:a","192k","-movflags","+faststart",video)
-        probe(video,info["frames"])
+        encode(folder/"out"/key/"video.mp4",mix,video,info["frames"])
         record=dict(media=file_id(video),build=info["build"],rough=digest(rough))
         stable(slot/"render.json",record)
         return dict(record,path=str(video))
