@@ -137,7 +137,8 @@ def review(run, run_dir, ticket, model):
     except Exception as error:
         if turns:  # it did answer: keep the reservation open and the evidence on disk
             return dict(slot=slot, role=role, stuck=str(error)[:300], folder=str(folder), said=turns[-1].get("result", "")[:600])
-        reply = dict(id=token, session="none", provider="claude-code", model=model, state="not_started", evidence="The reader never answered: " + str(error)[:200])
+        reply = dict(id=token, session="not started " + token[:12],  # the engine reads "none" as empty
+                      provider="claude-code", model=model, state="not_started", evidence="The reader never answered: " + str(error)[:200])
         line = dict(slot=slot, role=role, not_started=str(error)[:200])
     reply["finished"] = datetime.now(timezone.utc).isoformat()
     (run_dir / ".work/inbox" / (token + ".json")).write_text(json.dumps(reply, ensure_ascii=False), encoding="utf-8")

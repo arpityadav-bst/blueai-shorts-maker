@@ -87,6 +87,18 @@ class Production(Base):
         with self.assertRaisesRegex(ValueError,"Drop this film"):
             self.call("repair",kind="staging",reason="a third round")
 
+    def test_reader_that_never_starts_can_be_filed(self):
+        """One cut off reader once left a whole run stuck, its note could not be filed."""
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import claude_reviews
+        folder=self.f.parent
+        (folder/".work/inbox").mkdir(parents=True,exist_ok=True)
+        def cut(*a,**k): raise ValueError("cut off")
+        with patch.object(claude_reviews,"ask",cut):
+            line=claude_reviews.review("sim",folder,dict(id="t"*20,role="script",slot="ig-01",material={}),"opus")
+        self.assertIn("not_started",line)
+        core.require(read(folder/".work/inbox"/("t"*20+".json")),"session finished model provider evidence","Response")
+
     def test_ad_joke_answers_only_the_ad_question(self):
         import story
         brief=dict(brand="Rain Court",campaign_goal="traffic")
