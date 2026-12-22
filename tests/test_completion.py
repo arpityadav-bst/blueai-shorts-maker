@@ -250,3 +250,27 @@ class Completion(Base):
             self.assertEqual(carry("sim","again")["carried"],len(jobs))
         with self.assertRaises(ValueError):
             carry("sim","")
+
+    def test_held_opening_exercise_drops_out(self):
+        from opening import decide
+        source=dict(beats=[dict(start_s=0,end_s=4,story="original"),dict(start_s=4,end_s=10,story="ending")])
+        def play(held,seen):
+            def ask(role,packet,after,blind):
+                if role=="opening":
+                    return dict(score=7,strong_claim_or_question=False,swipe_points=[])
+                if role.endswith("critique"):
+                    return dict(verdict="HOLD" if role[8:-9] in held else "PASS",reason="looked at it")
+                if role=="opening-text":
+                    seen.extend(x[0]["story"] for x in packet["options"])
+                    return dict(scores=[5]*len(packet["options"]),swipe_points=[])
+                rows=[deepcopy(packet["opening"]) for _ in range(2)]
+                for i,x in enumerate(rows):
+                    x[0]["story"]=role[8:]+str(i)
+                return dict(options=rows)
+            return ask
+        seen=[]
+        self.assertEqual(decide(source,"local-with-critiques",play({"clever","crazy"},seen),None)["kept_or_new"],"kept")
+        self.assertCountEqual(seen,["original","smart0","smart1"])
+        seen=[]
+        self.assertEqual(decide(source,"local-with-critiques",play(set(brand.MINDS),seen),None)["current_stay"],7)
+        self.assertEqual(seen,[])
