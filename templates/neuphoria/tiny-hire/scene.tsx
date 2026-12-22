@@ -12,7 +12,7 @@ import { Board, Dust, PI } from "./reel";
  *  Every position the camera check needs comes from camAt and spots, so the declared bounds are the drawn ones. */
 export const TH_LEN = 600;
 const Z = -1.6, B = 1.45, T = 0.4;
-const SIGN: V3 = [-0.9, 0, Z - 1.1], HOME: V3 = [-1.15, 0, Z], HEAP: V3 = [0.75, 0, Z], PLOT: V3 = [2.6, 0, Z], NAME: V3 = [4.7, 1.45, Z - 0.9], TREE1: V3 = [7.5, 0, Z - 0.5], TREE2: V3 = [2.1, 0, Z - 2.0];
+const SIGN: V3 = [-0.9, 0, Z - 1.1], HOME: V3 = [-1.15, 0, Z], HEAP: V3 = [0.75, 0, Z], PLOT: V3 = [2.6, 0, Z], NAME: V3 = [4.7, 1.45, Z - 0.9], TREE1: V3 = [7.5, 0, Z - 0.5], TREE2: V3 = [2.02, 0, Z - 1.5];
 const S2 = 60, S3 = 135, PUSH = 160, S4 = 210, CRICKET = 238, KNOCK = 268, S5 = 300, GRAB = 332, RUN = 346, CHOP1 = 372, FALL = 380, S6 = 390, S7 = 495, FLIP = 510, WAKE = 552;
 const inOut = Easing.inOut(Easing.cubic), out = Easing.out(Easing.cubic), inn = Easing.in(Easing.quad), lin = Easing.linear;
 const blend = (a: Cam, b: Cam, t: number): Cam => ({ pos: mixV(a.pos, b.pos, t), at: mixV(a.at, b.at, t), fov: 40 });
@@ -26,7 +26,7 @@ export const camAt = (f: number): Cam =>
 const bobX = (f: number) => f < S2 ? HOME[0] : f < S3 ? lerp(HOME[0], 1.3, k(f, S2 + 4, S2 + 34, 0, 1, inOut)) : f < S4 ? lerp(HOME[0] + 0.3, 1.15, k(f, PUSH, PUSH + 24, 0, 1, inOut)) : f < S5 ? 1.2 : f < S6 ? 1.2 : lerp(HOME[0], -0.35, k(f, 434, 450, 0, 1, inOut));
 const heapX = (f: number) => f < S3 || f >= S6 ? HEAP[0] : lerp(HEAP[0], PLOT[0], k(f, PUSH, PUSH + 24, 0, 1, inOut));
 const hireAt = (f: number): V3 => f < S5 + 6 ? [PLOT[0], 0, Z + 0.3] : f < RUN ? mixV([PLOT[0], 0, Z + 0.3], [2.12, 0, Z + 0.75], k(f, S5 + 6, GRAB - 8, 0, 1, inOut))
-  : f < S6 ? mixV([2.12, 0, Z + 0.75], [TREE1[0] - 1.05, 0, TREE1[2] + 0.62], k(f, RUN, CHOP1, 0, 1, lin)) : [TREE2[0] - 0.92, 0, TREE2[2] + 1.0];
+  : f < S6 ? mixV([2.12, 0, Z + 0.75], [TREE1[0] - 1.05, 0, TREE1[2] + 0.62], k(f, RUN, CHOP1, 0, 1, lin)) : [TREE2[0] - 0.74, 0, TREE2[2] + 0.3];
 /** boxes [centre, width, height] of what the viewer must see, frame by frame */
 export const spots = (f: number): { id: string; kind: "action" | "face" | "product"; c: V3; w: number; h: number }[] => {
   const nap = f >= S7, r = [] as { id: string; kind: "action" | "face" | "product"; c: V3; w: number; h: number }[];
@@ -54,7 +54,7 @@ const TowerSign: React.FC<{ y: number }> = ({ y }) => <group position={[SIGN[0],
 const Bean: React.FC<{ p: V3 }> = ({ p }) => <group position={p} scale={0.15}><Part g={G.cap} c="#FFD83F" s={[0.9, 0.7, 0.3]} o={0.05} /><Part g={G.ball} c="#FF7A1A" s={[0.55, 0.35, 0.25]} p={[0, 0.62, 0.05]} o={0.05} /></group>;
 /** the small price sign behind the plot. turn 0 = first price, 1 = the next one with two workers */
 const SmallSign: React.FC<{ turn: number; hop: number }> = ({ turn, hop }) => <group position={[PLOT[0], hop, Z - 0.62]}><Part g={G.cyl} c="#7D4E30" s={[0.05, 1.1, 0.05]} p={[0, 0.55, -0.05]} />
-  <group position={[-0.3 * turn, 1.3 + 0.34 * turn, 0.1 * turn]} rotation={[0, turn * PI * 2, 0]} scale={1 + 0.65 * turn}><Part g={G.box} c="#B87442" s={[1.0, 0.56, 0.1]} />{turn < 0.5 ? <Label text={config.small} s={[0.8, 0.46]} p={[0, 0, 0.06]} color="#FFD83F" />
+  <group position={[-0.3 * turn, 1.3 + 0.34 * turn, 0.1 + 0.5 * turn]} rotation={[0, turn * PI * 2, 0]} scale={1 + 0.65 * turn}><Part g={G.box} c="#B87442" s={[1.0, 0.56, 0.1]} />{turn < 0.5 ? <Label text={config.small} s={[0.8, 0.46]} p={[0, 0, 0.06]} color="#FFD83F" />
     : <><Label text={config.next} s={[0.56, 0.4]} p={[-0.2, 0, 0.06]} color="#FFD83F" /><Bean p={[0.2, -0.02, 0.09]} /><Bean p={[0.37, -0.02, 0.09]} /></>}</group></group>;
 const Chalk: React.FC<{ glow: number }> = ({ glow }) => <group position={[PLOT[0], 0.02, Z]}>{[[0, 0.46, 0.96, 0.07], [0, -0.46, 0.96, 0.07], [0.46, 0, 0.07, 0.96], [-0.46, 0, 0.07, 0.96]].map(([x, z, w, d], i) => <Part key={i} g={G.box} c="#FFFFFF" s={[w, 0.03, d]} p={[x, 0.05 * glow, z]} o={0} rough={1} shadow={false} glow="#FFE36B" gi={glow * 1.6} />)}</group>;
 const House: React.FC<{ s: number; door: number; shiver: number }> = ({ s, door, shiver }) => s <= 0 ? null : <group position={[PLOT[0], 0, Z]} scale={[s, s, s]} rotation={[0, 0, shiver]}>
@@ -75,7 +75,7 @@ const World: React.FC<{ f: number }> = ({ f }) => {
   const heapN = f < 8 ? 9 : f < PUSH + 25 ? 10 : f < S4 ? Math.round(10 * (1 - k(f, PUSH + 25, S4 - 3, 0, 1, lin))) : f < S6 ? 0 : got, pushing = f >= PUSH && f < PUSH + 26, nap = f >= S7;
   const chopAt = (o: number): number => Math.abs(Math.sin((f - o) * 0.29));
   const hop = Math.abs(Math.sin(f * 0.21)), sad = k(f, S5 - 16, S5 - 4);
-  const own = f < S6 || f >= S6 && f < S7 ? <Axe p={[0.06, 0.1, 0.12]} r={[0.5, 0, 0.15]} /> : undefined;
+  const own = f < S6 ? <Axe p={[0.06, 0.1, 0.12]} r={[0.5, 0, 0.15]} /> : undefined;
   const pose: BobPose = f < S2 ? { step: Math.sin(f * 0.21) * 0.6, y: 0.1 * hop, mouth: 0.12, look: [0.3, 0], squash: 1 - 0.1 * bump(f, 7, 8), armR: [0, 0, 0.55], armL: [0, 0, -0.45] }
     : f < S2 + 36 ? { ...walk(f, 0.55), mouth: 0.12, look: [0.6, 0] } : f < S3 ? { lean: [0.22 * k(f, S2 + 36, S2 + 48), 0, 0], look: [0.8, -1.2], mouth: 0.1 + 0.5 * bump(f, S2 + 44, 20), armL: [0, 0, -0.5 - 1.2 * k(f, S2 + 46, S2 + 56)] }
     : f < PUSH ? { look: [1, 0.2], lean: [-0.2 * k(f, S3 + 12, S3 + 18) * (1 - k(f, PUSH - 6, PUSH - 1)), 0, 0], mouth: 0.1, squash: 1 - 0.07 * bump(f, PUSH - 8, 9), armL: [0, 0, -0.45] } : f < S4 ? (pushing ? { ...walk(f, 0.9), lean: [0.34, 0, 0], armL: [-1.5, 0, -0.1], armR: [-1.5, 0, 0.1], mouth: 0.08 } : { mouth: 0.6, look: [0.6, -0.8] })
@@ -92,8 +92,9 @@ const World: React.FC<{ f: number }> = ({ f }) => {
     <group position={[-6.2, 0, -8.5]}><Tree f={f} bare grow={0.82} /></group>
     {([[-5.4, -4.6, 1.3], [-3.6, -8.8, 1.5], [1.2, -8.6, 1.6], [5.0, -7.4, 1.5], [8.4, -4.8, 1.5], [8.1, -2.2, 1.2]] as V3[]).map(([x, z, s], i) => <Pine key={i} p={[x, 0, z]} s={s} />)}
     <group position={TREE1} rotation={[0, 0, -1.5 * fall]}><Pine p={[0, 0, 0]} s={1.35} /></group>
-    <group position={TREE2} rotation={[0, 0, f >= S6 ? 0.035 * bump((f - CHOP1) % 11, 0, 6) : 0]}><Pine p={[0, 0, 0]} s={1.35} /></group>
+    <group position={TREE2} rotation={[0, 0, f >= S6 ? 0.035 * bump((f - CHOP1) % 11, 0, 6) : 0]}><Part g={G.cyl} c="#7D4E30" s={[0.2, 1.3, 0.2]} p={[0, 0.65, 0]} rough={0.8} /><Pine p={[0, 0.95, -0.1]} s={1.05} /></group>
     <TowerSign y={0} />
+    {f >= S6 && <Axe s={1.45} p={[SIGN[0] - 1.42, 0.72, Z - 0.75]} r={[0.1, 0.3, -0.28]} />}
     {f < 8 && <Log p={[HEAP[0], lerp(3.6, 1.65, k(f, 0, 8, 0, 1, inn)), Z]} r={[0, 0.2, PI / 2 + 0.5 * (1 - f / 8)]} />}
     <Board p={NAME} w={2.15} post />
     <mesh rotation={[-PI / 2, 0, 0]} position={[1.5, 0.008, 3]} receiveShadow><circleGeometry args={[9, 48]} /><meshStandardMaterial color="#6FBF36" roughness={0.9} /></mesh>
