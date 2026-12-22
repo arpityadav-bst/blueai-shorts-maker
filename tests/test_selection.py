@@ -98,6 +98,50 @@ class Selection(Base):
         self.assertEqual(read(self.d/"picks.json")["ig-01"]["premise"],"seed0")
         self.assertEqual(self.call("forecast")["base_jobs"],8)
 
+    def test_only_the_user_clears_a_close_match(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import user_decision
+        original=output
+        def repeat(verdict):
+            def reply(role):
+                r=original(role)
+                if role=="repeat":
+                    r["alternatives"]={}
+                    r["results"]["ig-01"].update(verdict=verdict,ambiguous=False,expanded=True)
+                return r
+            return reply
+        words=dict(question="Is this idea fine?",user_decision="yes",reason="shared format only")
+        with patch.dict(vars(support),output=repeat("CLOSE")),self.assertRaisesRegex(AssertionError,"Repeat"):
+            self.seed()
+        user_decision.close(core.Run("sim"),"ig-01",words)
+        with self.assertRaises(ValueError):
+            user_decision.close(core.Run("sim"),"ig-01",words)
+        self.go()
+        self.assertEqual(self.call("direction")["premise"],"seed0")
+        self.assertEqual(read(self.d/"repeat.json")["results"]["ig-01"]["verdict"],"CLOSE")
+        row=read(self.d/"close-match.json")
+        for change in (dict(premise="seed1"),dict(input_id="0"*64),dict(user_decision="")):
+            put(self.d/"close-match.json",{"ig-01":dict(row["ig-01"],**change)})
+            self.assertTrue([m for m in self.call()["needs"] if m.startswith("HOLD")],change)
+
+    def test_a_repeat_cannot_be_cleared(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import user_decision
+        original=output
+        def reply(role):
+            r=original(role)
+            if role=="repeat":
+                r["alternatives"]={}
+                r["results"]["ig-01"]["verdict"]="REPEAT"
+            return r
+        with patch.dict(vars(support),output=reply),self.assertRaisesRegex(AssertionError,"Repeat"):
+            self.seed()
+        words=dict(question="q",user_decision="yes",reason="r")
+        with self.assertRaisesRegex(ValueError,"Only a CLOSE"):
+            user_decision.close(core.Run("sim"),"ig-01",words)
+        put(self.d/"close-match.json",{"ig-01":dict(words,premise="seed0",input_id=read(self.d/"repeat.json")["input_id"])})
+        self.assertTrue([m for m in self.call()["needs"] if m.startswith("HOLD")])
+
     def test_user_pick_never_replaced(self):
         self.start()
         self.answer(brand.MINDS)

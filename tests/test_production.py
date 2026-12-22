@@ -52,6 +52,34 @@ class Production(Base):
         with self.assertRaisesRegex(ValueError,"No mechanical"):
             self.call("repair",kind="mechanical",reason="no scene")
 
+    def test_extra_correction_needs_the_user_and_one_script(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import user_decision
+        self.through_script()
+        words=dict(question="May I make one more correction?",user_decision="yes",reason="one false detail")
+        with self.assertRaisesRegex(ValueError,"normal repairs first"):
+            user_decision.repair(core.Run("sim"),"ig-01",words)
+        put(self.f/"scene.json",{})
+        for kind in ("creative","mechanical"):
+            self.call("repair",kind=kind,reason="seen in review")
+        user_decision.repair(core.Run("sim"),"ig-01",words)
+        with self.assertRaisesRegex(ValueError,"spent"):
+            user_decision.repair(core.Run("sim"),"ig-01",words)
+        run=core.Run("sim")
+        ledger.workspace(run)
+        w=work.Work(run)
+        w.meta=selection.selection(run)
+        self.assertEqual([w.revision("ig-01",r) for r in ("script","rough")],[2,3])
+        p=read(self.f/"plan.json")
+        p["beats"][0]["story"]+=" and one more change"
+        put(self.f/"plan.json",p)
+        run=core.Run("sim")
+        ledger.workspace(run)
+        w=work.Work(run)
+        w.meta=selection.selection(run)
+        with self.assertRaisesRegex(ValueError,"one exact corrected script"):
+            w.revision("ig-01","script")
+
     def test_forged_acceptance(self):
         self.start()
         put(self.d/"acceptance.json",dict(accepted=True,bundle="guessed",user_words="yes"))

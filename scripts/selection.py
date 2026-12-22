@@ -241,9 +241,20 @@ def qualified_option(batch,results):
         if row["nearby"] or decision["verdict"]=="CLOSE" or decision.get("ambiguous") is not False:
             check(decision.get("expanded") is True,"Expand semantic comparison to full available history")
         if decision["verdict"]=="CLOSE":
-            check(row["by"]=="user","A close match needs an explicit user decision")
+            check(row["by"]=="user" or text(decision.get("user_decision")),"A close match needs an explicit user decision")
             require(decision,"user_decision",key)
         out[key] = {k:v for k,v in row.items() if k not in ("history","nearby")}
+    return out
+
+
+def user_cleared(run,review):
+    """A CLOSE verdict stays CLOSE. The user may accept it for one exact premise and one exact comparison."""
+    path=run.root/"close-match.json"
+    out={}
+    for key,row in (read(path) if path.is_file() else {}).items():
+        require(row,"premise input_id reason user_decision question","Close match decision")
+        if row["input_id"]==review["input_id"] and review["results"].get(key,{}).get("verdict")=="CLOSE":
+            out[key]=row
     return out
 
 
@@ -254,8 +265,13 @@ def cleared(run):
     check(review["input_id"]==repeat_binding(options),"Stale repeat check")
     require(review,"diversity_reason","Variety review")
     approved=[]
+    accepted=user_cleared(run,review)
     for name,batch in options.items():
         decisions=review["results"] if name=="primary" else review.get("alternatives",{}).get(name)
+        if name=="primary" and isinstance(decisions,dict):
+            decisions={k:dict(d,user_decision=accepted[k]["user_decision"])
+                       if k in accepted and accepted[k]["premise"]==batch["selected"][k]["premise"] else d
+                       for k,d in decisions.items()}
         if decisions is None and name!="primary":
             continue
         check(isinstance(decisions,dict) and set(decisions)==set(batch["selected"]),"Missing repeat decisions")
@@ -263,7 +279,8 @@ def cleared(run):
             require(d,"reason verdict",k)
             check(d["verdict"] in ("NEW","CLOSE","REPEAT"),"Unknown repeat verdict")
         delegated=all(item["by"]=="delegated" for item in batch["selected"].values())
-        if delegated and any(d["verdict"] in ("REPEAT","CLOSE") for d in decisions.values()):
+        if delegated and any(d["verdict"]=="REPEAT" or d["verdict"]=="CLOSE" and not text(d.get("user_decision"))
+                             for d in decisions.values()):
             continue
         if name!="primary" and any(d.get("ambiguous") is not False and d.get("expanded") is not True for d in decisions.values()):
             continue
