@@ -4,6 +4,14 @@ from support import *
 
 
 class Production(Base):
+    def test_opening_questions_are_about_the_opening(self):
+        from core import brand
+        asked=brand.questions("viewer")
+        for k in ("51","52","53","54","55"):
+            self.assertIn("first three seconds",asked[k])
+        for k in ("56","60","68","child","like"):
+            self.assertNotIn("first three seconds",asked[k])
+
     def test_studio_routing(self):
         self.b["brand"]=self.req["brand"]="Neuphoria"
         put(self.d/"request.json",self.req)
