@@ -251,6 +251,29 @@ class Completion(Base):
         with self.assertRaises(ValueError):
             carry("sim","")
 
+    def test_partial_beat_is_restored_in_alternatives(self):
+        from opening import decide
+        source=dict(beats=[dict(start_s=0,end_s=6,story="start"),dict(start_s=6,end_s=11,story="long",opening_excerpt="cut part"),
+                           dict(start_s=11,end_s=13,story="ending")])
+        seen=[]
+        def ask(role,packet,after,blind):
+            if role=="opening":
+                return dict(score=5,strong_claim_or_question=True,swipe_points=[])
+            if role.endswith("critique"):
+                self.assertTrue(all(o[1]["story"]=="cut part" for o in packet["exercise"]["options"]))
+                return dict(verdict="PASS",reason="looked at it")
+            if role=="opening-text":
+                seen.extend(packet["options"])
+                return dict(scores=[5]*len(packet["options"]),swipe_points=[])
+            rows=[deepcopy(packet["opening"]) for _ in range(2)]
+            for i,x in enumerate(rows):
+                x[0]["story"]=role[8:]+str(i)
+                x[1].update(story="rewritten",caption="extra")
+            return dict(options=rows)
+        self.assertEqual(decide(source,"local-with-critiques",ask,None)["kept_or_new"],"kept")
+        self.assertEqual(len(seen),7)
+        self.assertEqual({x[1]["story"] for x in seen},{"cut part"})
+
     def test_held_opening_exercise_drops_out(self):
         from opening import decide
         source=dict(beats=[dict(start_s=0,end_s=4,story="original"),dict(start_s=4,end_s=10,story="ending")])
