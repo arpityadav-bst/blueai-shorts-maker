@@ -3,7 +3,7 @@ from core import *
 from opening import beats, decide, images
 import concerns
 from ledger import close_fund, rounds, summary
-from work import Work, publish
+from work import Work, dropped, publish
 from selection import bind, bound, creative, finalists, slate, selection, units, available, repeat_options, repeat_binding
 from scout import collect, report, recommend, scout_sources, strong_formats
 from production import adaptation, seed, contract_for, group
@@ -60,6 +60,7 @@ def progress(w,args):
     batches=[run.pilots]
     remaining=set(run.slots)-set(run.pilots)
     for ids in batches:
+        ids=[k for k in ids if k not in dropped(run)]
         w.keys=ids
         if not all([isolate(w,key,script) for key in ids]):
             if w.failed and not w.waiting and all(set(keys)<=w.failed.keys() for issue,keys in w.needs.items() if issue.startswith("HOLD")):

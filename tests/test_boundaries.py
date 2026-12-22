@@ -62,6 +62,27 @@ class Boundaries(Base):
             with self.assertRaisesRegex(ValueError,"acceptance"):
                 production.group(run,"ig-02")
 
+    def test_a_dropped_video_frees_the_rest(self):
+        self.req["platforms"]["instagram"]+=["saved","saved"]
+        put(self.d/"request.json",self.req)
+        run=core.Run("sim")
+        ledger.workspace(run)
+        with self.assertRaisesRegex(ValueError,"in production"):
+            work.drop(run,"ig-02","too weak")
+        put(self.d/"groups.json",{"groups":[["ig-02","ig-03"]]})
+        with self.assertRaisesRegex(ValueError,"sets the standard"):
+            work.drop(run,"ig-01","too weak")
+        with self.assertRaisesRegex(ValueError,"Say why"):
+            work.drop(run,"ig-02","")
+        self.assertNotIn("ig-02",work.drop(run,"ig-02","two staging rounds, still unclear")["left"])
+        with self.assertRaisesRegex(ValueError,"Already"):
+            work.drop(run,"ig-02","again")
+        with patch.object(production,"bundle",return_value={"bundle":"x"}),patch.object(ledger,"verify_acceptance"):
+            self.assertEqual(production.group(run,"ig-03"),["ig-03"])
+            with self.assertRaisesRegex(ValueError,"was dropped"):
+                production.group(run,"ig-02")
+        self.assertEqual(list(work.Work(run).describe()["dropped"]),["ig-02"])
+
     def test_negative_repost_contraction(self):
         m=market()
         m["answers"]["97"]="Yes, but I wouldn't repost this before changing the logo."

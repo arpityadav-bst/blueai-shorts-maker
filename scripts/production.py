@@ -121,7 +121,10 @@ def group(run,key):
     batches = run.load("groups.json")["groups"]
     flat = [item for ids in batches for item in ids]
     check(len(flat)==len(set(flat)) and set(flat)==set(run.slots)-set(run.pilots), "Incorrect production groups")
-    return next(ids for ids in batches if key in ids)
+    from work import dropped
+    out=dropped(run)
+    check(key not in out,f"{key} was dropped")
+    return [k for k in next(ids for ids in batches if key in ids) if k not in out]
 
 
 def ready(run,key):

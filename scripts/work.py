@@ -26,6 +26,25 @@ def move_old(run,path):
         run.load.cache_clear()
 
 
+def dropped(run):
+    path=run.work/"dropped.json"
+    return read(path) if path.is_file() else {}
+
+
+def drop(run,key,why):
+    """Leave one video out for good so the rest can finish. Its evidence stays."""
+    run.folder(key)
+    check(text(why),"Say why this video is dropped")
+    check(key not in run.pilots,"The first video of a platform sets the standard for the rest. Repair it or start a new run")
+    check((run.root/"groups.json").is_file(),"Drop a video once its group is in production")
+    check(not any(j["uid"]==run.uid and j["slot"]==key and j["state"]=="pending" for j in load_ledger()["jobs"].values()),
+          "Reconcile pending jobs first")
+    rows=dropped(run)
+    check(key not in rows,"Already dropped")
+    write_json(run.work/"dropped.json",dict(rows,**{key:dict(reason=why,at=now())}),replace=True)
+    return dict(dropped=key,left=[k for k in run.slots if k not in rows and k!=key])
+
+
 def repair_idea(run,key,lens,why):
     from selection import bound
     from creative import corrected
@@ -247,6 +266,6 @@ class Work:
         for token,(task,_) in self.tasks.items():
             slots[task["role"]].append((task["slot"],token))
         return dict(state="WAIT" if self.waiting or self.tasks or self.needs else "DONE",
-                    requested=self.intent,completed=self.done,needs=dict(self.needs),
+                    requested=self.intent,completed=self.done,needs=dict(self.needs),**({"dropped":out} if (out:=dropped(self.run)) else {}),
                     ready={k:dict(count=len(v),first=v[0]) for k,v in slots.items()},
                     pending=self.waiting,queue=".work/queue.json")

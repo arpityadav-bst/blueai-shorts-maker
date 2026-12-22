@@ -61,6 +61,9 @@ def run_command(a,run):
                 from work import repair_idea
                 return repair_idea(run,a.slot,a.lens,a.reason)
             return record_repair(run,a.slot,a.kind,a.reason)
+        if a.action=="drop":
+            from work import drop
+            return drop(run,a.slot,a.reason)
         if a.action=="reconcile":
             from media_flow import reconcile
             return reconcile(run,a.slot,a.operation,a.reason)
@@ -139,7 +142,7 @@ def inspect_step(a,run):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
-        "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair status reconcile extend").split())
+        "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
     parser.add_argument("--lens",choices=brand.MINDS)
