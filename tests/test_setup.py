@@ -71,3 +71,13 @@ class Setup(unittest.TestCase):
             with self.assertRaises(ValueError):
                 media_flow.attempt(None,"ig-01","sample",op)
         self.assertTrue(op.exists())
+
+    def test_build_is_its_own_project(self):
+        modules=self.root/"node_modules"
+        for file in (modules/"typescript/bin/tsc",studio.browser_path(modules)):
+            file.parent.mkdir(parents=True)
+            file.write_text("",encoding="utf-8")
+        with patch.object(studio,"RUNTIME",self.root):
+            folder,_=studio.stage(NS(brief=self.root/"brief.json"),"yt-01",dict(build="b",frames=30),({},"export default 1",{},{},None))
+        self.assertTrue((folder/"package.json").is_file())
+        self.assertTrue((folder/"public/baloo-latin-800.woff2").is_file())

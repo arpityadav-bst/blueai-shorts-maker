@@ -98,6 +98,8 @@ def stage(run,key,info,payload):
     for sub in ("src","public","out"):
         (folder/sub).mkdir(exist_ok=True,parents=True)
     base=KIT/"studio-kit"
+    # Remotion takes the nearest package.json as the project, and looks for public/ beside it.
+    write_json(folder/"package.json",dict(name="local-build",private=True),replace=True)
     for name in ("render.mjs","stills.mjs","sound.py","public/baloo-latin-800.woff2"):
         if name.endswith(".mjs"):
             (folder/name).write_text(local_launcher((base/name).read_text(encoding="utf-8"),modules),encoding="utf-8")
