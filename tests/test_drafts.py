@@ -123,6 +123,33 @@ class Drafts(Base):
             with self.assertRaisesRegex(ValueError,"objection"):
                 ranking.decide(other)
 
+    def test_scouts_choose_the_format(self):
+        import scout
+        def view(hook,*makers,seen=None):
+            seen=seen or datetime.now().date().isoformat()
+            return dict(formats={"T1":dict(observed=seen,proposed=dict(hook=hook),examples=[dict(creator=m,url="u/"+m) for m in makers])})
+        run=lambda **kw:NS(root=self.d,req=dict(self.req,**kw))
+        only={"youtube":{"campaign":dict(formats={"C":{}})}}
+        with self.assertRaisesRegex(ValueError,"Campaign results alone"):
+            scout.scout_first(run(),only,{})
+        scout.scout_first(run(campaign_only="Yes, only from our results"),only,{})
+        # three creators are remembered, the same run passes again, two creators or one creator twice are not
+        for name,makers in (("How X becomes Y","abc"),("A weak one","ab"),("One maker","aaa")):
+            for _ in range(2):
+                scout.scout_first(run(),{"youtube":{"saved":view(name,*makers)}},
+                                  dict(strong_formats=dict(youtube={"how x becomes y":"used in slot 2"})))
+        path,shelf=scout.remembered(run())
+        self.assertEqual([v["name"] for v in shelf["formats"]["youtube"].values()],["How X becomes Y"])
+        # another run may not drop it in silence, not even with the user's campaign request
+        for raw,extra in ((dict(youtube=dict(saved=view("Tiny house","x"))),{}),(only,dict(campaign_only="Yes"))):
+            with self.assertRaisesRegex(ValueError,"How X becomes Y"):
+                scout.scout_first(run(**extra),raw,{})
+        scout.scout_first(run(),{"instagram":{"saved":view("Tiny house","x")}},{})
+        # an old trend asks for nothing
+        for v in shelf["formats"]["youtube"].values(): v["seen"]="2020-01-01"
+        put(path,shelf)
+        scout.scout_first(run(),{"youtube":{"saved":view("Tiny house","x")}},{})
+
     def test_script_review_budgets(self):
         self.req.update(method="local-with-critiques",platforms={"youtube":["fresh"],"instagram":["saved"]})
         put(self.d/"request.json",self.req)

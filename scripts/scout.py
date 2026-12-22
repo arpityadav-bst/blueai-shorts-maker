@@ -201,6 +201,39 @@ def direction(run, key, observed):
     return slot
 
 
+STRONG = 3  # separate creators
+RECENT = 30  # days a trend stays worth an answer
+
+
+def remembered(run):
+    """Formats that worked for several separate creators in any earlier scout of this brand. Local, never committed."""
+    path = run.root.parents[1] / "state/formats" / (digest(norm(run.req["brand"]))[:16] + ".json")
+    return path, read(path) if path.is_file() else dict(brand=run.req["brand"], formats={})
+
+
+def scout_first(run, raw, rec):
+    """Before a run is bound: scouts choose the format, and no strong recent one is left out in silence."""
+    path, shelf = remembered(run)
+    today = datetime.now().astimezone().date()
+    for platform, sources in raw.items():
+        check(set(sources) != {"campaign"} or text(run.req.get("campaign_only")),
+              "Campaign results alone cannot choose the format. Add a saved or fresh scout, or put the user's own words in campaign_only in request.json")
+        known = shelf["formats"].setdefault(platform, {})
+        rows = [r for src, view in sources.items() if src != "campaign" for r in view["formats"].values()]
+        here = {norm(r["proposed"]["hook"]) for r in rows}
+        told = rec.get("strong_formats", {}).get(platform, {})
+        silent = [k for k, v in known.items() if k not in here and not text(told.get(k)) and (today - day(v["seen"])).days <= RECENT]
+        check(not silent, "Strong formats from earlier scouts are missing on " + platform + ": "
+              + "; ".join(known[k]["name"] for k in silent) + ". In recommendations.json put strong_formats."
+              + platform + " with these keys and where each is used or why not: " + "; ".join(silent))
+        for r in rows:
+            makers = {norm(e["creator"]) for e in r["examples"]}
+            key = norm(r["proposed"]["hook"])
+            if len(makers) >= STRONG and day(r["observed"]) >= day(known.get(key, r)[("seen" if key in known else "observed")]):
+                known[key] = dict(name=r["proposed"]["hook"], creators=len(makers), seen=r["observed"], links=[e["url"] for e in r["examples"]])
+    write_json(path, shelf, replace=True)
+
+
 @lru_cache(maxsize=1)
 def recommend(run):
     """Keep editorial rankings transparent and separate from the measured observations."""
@@ -208,6 +241,8 @@ def recommend(run):
     check(digest(raw)==digest(run.load("observations.json")), "Observations changed since report")
     rec=run.load("recommendations.json")
     check(rec["evidence_id"]==digest(raw),"Recommendations refer to a different scout")
+    if not (run.root/"binding.json").exists():
+        scout_first(run,raw,rec)
     results={}
     for platform, sources in raw.items():
         results[platform]={}
@@ -228,4 +263,5 @@ def recommend(run):
                                  support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
             check(len({x["recommendation"]["rank"] for x in ordered})==len(ordered),"Resolve tied suggestions")
             results[platform][src]=sorted(ordered,key=lambda r:r["recommendation"]["rank"])
-    return dict(platforms=results,recommendation_id=digest(rec))
+    told={"strong_formats":rec["strong_formats"]} if rec.get("strong_formats") else {}
+    return dict(platforms=results,recommendation_id=digest(rec),**told)
