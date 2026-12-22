@@ -30,9 +30,9 @@ SHAPES = {
     "repeat": '{"diversity_reason":"...","results":{"slot":{"verdict":"NEW, CLOSE or REPEAT","reason":"...","ambiguous":false,"expanded":true}},'
               '"alternatives":{"backup ID, only if given":{"slot":{"verdict":"","reason":"","ambiguous":false,"expanded":true}}}}',
     "opening": '{"score":1-10,"strong_claim_or_question":true,"swipe_points":["short quote with its second and why"]}',
-    "opening-text": '{"scores":[one per option, in order],"swipe_points":[]}',
+    "opening-text": '{"scores":[one per option, in order],"swipe_points":["short plain quote with its second"]}',
     "opening-memory": '{"pick":1,"reason":"..."} (pick may be "TIE")',
-    "opening-stills-1": '{"scores":[2 numbers],"swipe_points":[]}', "opening-stills-2": '{"scores":[2 numbers],"swipe_points":[]}',
+    "opening-stills-1": '{"scores":[2 numbers],"swipe_points":["short plain quote with its second"]}', "opening-stills-2": '{"scores":[2 numbers],"swipe_points":["short plain quote with its second"]}',
     "script": '{"hook":"PASS or HOLD","progression":"","retell":"","curiosity":"","perceived_promise":"...","interest_reason":"..."}',
     "rough": "{" + ",".join(f'"{k}":"PASS or HOLD"' for k in CHECKS) + ',"pronunciation":"PASS or HOLD, only if there is a voice","evidence":"what you saw, with frame numbers"}',
     "marketing": '{"answers":{"76":"...","every number to 100":"..."},"interest_reason":"...","category":"PASS, UNCERTAIN or HOLD","conflicts":[],'
