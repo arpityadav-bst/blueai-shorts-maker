@@ -221,6 +221,32 @@ def scout_sources(run):
               "or put the user's own words asking for it in campaign_only")
 
 
+STUDY = "goal engine why_a_child_follows best_moment ending must_not_be_dropped voice music look"
+
+
+def studied(run, raw):
+    """At binding: a scouted format is used only after its clips were really watched. Returns how each one works, for the writers."""
+    choices, out = run.load("choices.json")["slots"], {}
+    for key, row in run.slots.items():
+        for src in row["source"].split("+"):
+            if src == "campaign":
+                continue
+            clips = raw[row["platform"]][src]["formats"][choices[key][src]]["examples"]
+            seen, missing = [], []
+            for e in clips:
+                path = run.root.parents[1] / "state/watched" / (url_id(row["platform"], e["url"]) + ".json")
+                doc = read(path) if path.is_file() else {}
+                if doc.get("scenes") and doc.get("speech") and all(text(doc.get(k)) for k in STUDY.split()):
+                    seen.append(dict({k: doc[k] for k in STUDY.split()}, url=e["url"], seconds=doc["seconds"],
+                                     scenes=[" | ".join(str(s.get(k) or "") for k in ("start", "picture", "spoken")) for s in doc["scenes"]]))
+                else:
+                    missing.append(e["url"])
+            check(len(seen) >= min(2, len(clips)), f"{key}: watch this format before using it, picture and words. "
+                  "Run python -B -X utf8 adapters/watch.py " + " ".join(missing[:2 - len(seen)]))
+            out.setdefault(key, {})[src] = seen[:3]
+    return out
+
+
 def format_name(row):
     return row.get("name") or row["proposed"]["hook"]
 

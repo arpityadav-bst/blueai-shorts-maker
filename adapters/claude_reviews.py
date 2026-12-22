@@ -33,7 +33,7 @@ SHAPES = {
     "opening-text": '{"scores":[one per option, in order],"swipe_points":["short plain quote with its second"]}',
     "opening-memory": '{"pick":1,"reason":"..."} (pick may be "TIE")',
     "opening-stills-1": '{"scores":[2 numbers],"swipe_points":["short plain quote with its second"]}', "opening-stills-2": '{"scores":[2 numbers],"swipe_points":["short plain quote with its second"]}',
-    "script": '{"hook":"PASS or HOLD","progression":"","retell":"","curiosity":"","perceived_promise":"...","interest_reason":"..."}',
+    "script": '{"hook":"PASS or HOLD","progression":"","retell":"","curiosity":"","child":"","like":"","child_retell":"...","perceived_promise":"...","interest_reason":"..."}',
     "rough": "{" + ",".join(f'"{k}":"PASS or HOLD"' for k in CHECKS) + ',"pronunciation":"PASS or HOLD, only if there is a voice","evidence":"what you saw, with frame numbers"}',
     "marketing": '{"answers":{"76":"...","every number to 100":"..."},"interest_reason":"...","category":"PASS, UNCERTAIN or HOLD","conflicts":[],'
                  '"findings":{"recall":{"verdict":"PASS or HOLD","evidence":""},"natural":{},"interpretation":{},"payoff":{},"claims":{},"repost":{},"ui":{},"identity":{},"rights":{},"disclosure":{}}}'}

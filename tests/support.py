@@ -90,7 +90,7 @@ def finish_plan(p):
 def viewer():
     ans={q:"answer "+q for q in questions("viewer")}
     ans.update({"54":"No, just rain","60":"No, the camera kept moving","68":"No, it made sense","72":"Rain Court",
-                "73":"Sit under shelter","73b":"A resort","74":"No, not right now"})
+                "73":"Sit under shelter","73b":"A resort","74":"No, not right now","child":"Yes, nowhere to get lost","like":"Yes, it is calm"})
     return dict(recap="Rain fell next to a dry seat",answers=ans)
 
 
@@ -125,7 +125,7 @@ def output(role):
     if role=="opening":
         return dict(score=8,strong_claim_or_question=True,swipe_points=[])
     if role=="script":
-        return dict(hook="PASS",progression="PASS",retell="PASS",curiosity="PASS",
+        return dict(hook="PASS",progression="PASS",retell="PASS",curiosity="PASS",child="PASS",like="PASS",child_retell="It rained and he found a dry seat",
                     perceived_promise="dry seat",interest_reason="the change")
     if role=="rough":
         return dict(evidence="synthetic",**{k:"PASS" for k in "action consequence contacts safe_area identity truth copy timing sound".split()})
@@ -146,6 +146,7 @@ def output(role):
 
 
 class Base(unittest.TestCase):
+    watch=True
     def setUp(self):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -174,7 +175,16 @@ class Base(unittest.TestCase):
                 ending="bench",audio="quiet",metric="100 views",seconds=10,viewed=True)])
         put(self.d/"saved.json",dict(brand=self.b["brand"],formats=dict(instagram={"test":row})))
 
+    def watched(self):
+        for rows in read(self.d/"saved.json")["formats"].values():
+            for e in [e for r in rows.values() for e in r["examples"]]:
+                ident=e["url"].rstrip("/").split("/")[-1].split("=")[-1]
+                put(self.d.parents[1]/"state/watched"/(ident+".json"),dict(seconds=e["seconds"],speech="captions",scenes=[dict(start="0:00",picture="rain",spoken="so")],
+                    **{k:k+" of "+ident for k in scout.STUDY.split()}))
+
     def call(self,action="advance",**kw):
+        if self.watch and (self.d/"saved.json").exists():
+            self.watched()
         a=NS(**dict(dict(action=action,run="sim",media=False,slot="ig-01",ticket=None,lens=None),**kw))
         return shorts.run_command(a,core.Run(a.run))
 

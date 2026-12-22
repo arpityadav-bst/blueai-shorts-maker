@@ -162,6 +162,21 @@ class Drafts(Base):
         shelf=next((self.d.parents[1]/"state/formats").glob("*.json"))
         self.assertEqual(read(shelf)["formats"]["instagram"]["how a x becomes a y"]["seconds"],[31,40,35,38])
 
+    def test_a_format_is_watched_before_it_is_used(self):
+        clips={"X":("How a X becomes a Y","abc",(31,40,35))}
+        self.watch=False
+        with self.assertRaisesRegex(ValueError,"watch this format before using it.*X0/ https.*X1/"):
+            self.scouted(["saved"],clips)
+        self.watched()
+        half=self.d.parents[1]/"state/watched/X1.json"
+        put(half,dict(read(half),engine=""))
+        (half.parent/"X2.json").unlink()
+        with self.assertRaisesRegex(ValueError,"X1/$"):
+            self.scouted(["saved"],clips)
+        self.watched()
+        self.scouted(["saved"],clips)
+        self.assertEqual(read(self.d/"binding.json")["studied"]["ig-01"]["saved"][0]["engine"],"engine of X0")
+
     def test_scout_length_is_not_cut_in_silence(self):
         clips={"X":("How a X becomes a Y","abcde",(31,40,35,38,12))}
         for source in ("saved","campaign+saved"):

@@ -22,6 +22,8 @@ def inventory(production=False, codex=False):
         result["reviewer"] = "Codex CLI, only with permission for this run"
         if not shutil.which("codex"):
             gaps.append("Codex CLI for the requested review option")
+    gaps.extend(f"{tool}, needed to watch reference videos ({how})" for tool, how in
+                (("ffmpeg", "ffmpeg.org"), ("yt-dlp", "pip install -U yt-dlp"), ("claude", "Claude Code")) if not shutil.which(tool))
     sys.path.insert(0, str(ROOT / "scripts"))
     try:
         import paths

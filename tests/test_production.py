@@ -174,8 +174,10 @@ class Production(Base):
             if not folder.exists():
                 self.skipTest("Saved first-cut feedback unavailable")
             with self.subTest(slot=slot):
+                old=read(folder/"review_viewer.json")
+                old["answers"].update(child="Yes, clear",like="Yes, funny")
                 with self.assertRaisesRegex(ValueError,"Viewer objection"):
-                    story.viewer(read(folder/"review_viewer.json"),dict(self.b,brand="Neuphoria"),[],dict(beats=[]))
+                    story.viewer(old,dict(self.b,brand="Neuphoria"),[],dict(beats=[]))
                 with self.assertRaisesRegex(ValueError,"Marketing objection at 97"):
                     story.marketing(read(folder/"review_marketing.json"),self.b)
 
@@ -190,6 +192,15 @@ class Production(Base):
                     self.assertEqual([e["seconds"] for e in result["examples"]],[e["seconds"] for e in row["examples"]])
                     self.assertNotIn("adapt",result)
                     self.assertNotIn("action_id",result)
+
+    def test_a_child_follows_it_and_someone_likes_it(self):
+        for k,answer in (("child","No, why does he hate door 3?"),("like","Not really, one watch is enough")):
+            doc=support.viewer()
+            doc["answers"][k]=answer
+            with self.assertRaisesRegex(ValueError,"Viewer says .*"+answer[:3]):
+                story.viewer(doc,self.b,[],dict(beats=[]))
+            with self.assertRaisesRegex(ValueError,"script issue: "+k):
+                brand.script_perception(dict(output("script"),**{k:"HOLD"}),"cut",dict(beats=[]),self.b)
 
     def test_travel_quiet_pass(self):
         notes=[]
