@@ -4,6 +4,7 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -49,8 +50,13 @@ def inventory(production=False, codex=False):
                     gaps.append(package)
             if not (studio.RUNTIME / "node_modules").is_dir():
                 gaps.append("Renderer not set up. See renderer/README.md")
-            if importlib.util.find_spec("numpy") is None:
-                gaps.append("NumPy for local sound")
+            for module, name in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster-whisper")):
+                if importlib.util.find_spec(module) is None:
+                    gaps.append(f"{name}: python -m pip install {name}")
+            if not all((paths.VOICE_MODELS / name).is_file() for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin")):
+                gaps.append(f"The free narrator voice in {paths.VOICE_MODELS}. See renderer/README.md")
+            if subprocess.run([str(paths.VOICE_PYTHON), "-c", "import kokoro_onnx"], capture_output=True).returncode:
+                gaps.append("kokoro-onnx: python -m pip install kokoro-onnx")
             if sys.platform != "win32":
                 gaps.append("This preview's local renderer is configured for Windows")
     except (ImportError, OSError, ValueError, KeyError, TypeError) as error:

@@ -1,9 +1,10 @@
 """Where the pieces outside this folder live. settings.json is optional, local and never committed."""
 import json
+import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parents[1]
-KEYS = ("brand_integration", "renderer", "heavy_lock")
+KEYS = ("brand_integration", "renderer", "heavy_lock", "voice_python", "voice_models")
 
 
 def load(path):
@@ -23,3 +24,5 @@ _set = load(HOME / "settings.json")
 BI = _set.get("brand_integration", HOME.parent / "brand-integration")
 RENDERER = _set.get("renderer", HOME / "renderer")
 HEAVY_LOCK = _set.get("heavy_lock")
+VOICE_PYTHON = _set.get("voice_python", Path(sys.executable))
+VOICE_MODELS = _set.get("voice_models", RENDERER / "voice")

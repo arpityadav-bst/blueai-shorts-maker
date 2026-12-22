@@ -177,6 +177,22 @@ class Drafts(Base):
         self.scouted(["saved"],clips)
         self.assertEqual(read(self.d/"binding.json")["studied"]["ig-01"]["saved"][0]["engine"],"engine of X0")
 
+    def test_the_script_keeps_the_watched_format(self):
+        self.rounds=5
+        self.seed()
+        p=finish_plan(read(self.f/"plan.json"))
+        run=core.Run("sim")
+        self.assertEqual([r["what"].split()[0] for r in p["scout"]["locked"]],list(production.KEEP))
+        with self.assertRaisesRegex(ValueError,"shows 0 rounds and needs 3"):
+            production.keeps_format(run,"ig-01",p)
+        p["scout"]["rounds"]=[dict(what="fix "+str(n),beats=[n]) for n in (1,2,3)]
+        production.keeps_format(run,"ig-01",p)
+        for spoil in (lambda s:s["locked"][1].update(kept="yes"),lambda s:s["locked"][1].update(what="something else entirely"),
+                      lambda s:s["locked"][2].update(beats=[99]),lambda s:s["rounds"][2].update(beats=[1])):
+            bad=deepcopy(p); spoil(bad["scout"])
+            with self.assertRaises(ValueError):
+                production.keeps_format(run,"ig-01",bad)
+
     def test_scout_length_is_not_cut_in_silence(self):
         clips={"X":("How a X becomes a Y","abcde",(31,40,35,38,12))}
         for source in ("saved","campaign+saved"):

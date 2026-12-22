@@ -80,7 +80,7 @@ def finish_plan(p):
     if p["scout"]:
         p["scout"]["engine"]="Find the dry spot through the rain"
         for lock in p["scout"]["locked"]:
-            lock["kept"]="Preserve the observed rhythm"
+            lock.update(kept="Preserve the observed rhythm",beats=[1,2])
     p["beats"]=[dict(start_s=a,end_s=z,story=s,shot_note="fixed camera",brand="bench",brand_focus=False,
               story_moves=True,spoken="",caption="",facts=["0"],inference="visible seat",changes_s=[a],hold="")
               for a,z,s in [(0,2,"first drop"),(2,5,"cloud gathers"),(5,8,"rain falls"),(8,10,"dry seat")]]
@@ -147,6 +147,7 @@ def output(role):
 
 class Base(unittest.TestCase):
     watch=True
+    rounds=0
     def setUp(self):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -179,7 +180,7 @@ class Base(unittest.TestCase):
         for rows in read(self.d/"saved.json")["formats"].values():
             for e in [e for r in rows.values() for e in r["examples"]]:
                 ident=e["url"].rstrip("/").split("/")[-1].split("=")[-1]
-                put(self.d.parents[1]/"state/watched"/(ident+".json"),dict(seconds=e["seconds"],speech="captions",scenes=[dict(start="0:00",picture="rain",spoken="so")],
+                put(self.d.parents[1]/"state/watched"/(ident+".json"),dict(seconds=e["seconds"],rounds=self.rounds,speech="captions",scenes=[dict(start="0:00",picture="rain",spoken="so")],
                     **{k:k+" of "+ident for k in scout.STUDY.split()}))
 
     def call(self,action="advance",**kw):

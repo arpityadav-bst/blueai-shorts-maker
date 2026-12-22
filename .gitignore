@@ -25,3 +25,7 @@ node_modules/
 
 __pycache__/
 *.pyc
+
+# Downloaded voice models
+*.onnx
+/renderer/voice/

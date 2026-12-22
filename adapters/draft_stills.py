@@ -24,11 +24,12 @@ def main():
     config = {**core.read(path / "defaults.json"), **core.read(a.config)}
     src = (path / "scene.tsx").read_text(encoding="utf-8").replace("__CONFIG__", json.dumps(config, ensure_ascii=False)) + f"\nexport default {spec['symbol']}\n"
     build = "draft-" + core.digest([a.run, a.slot, src])[:20]
+    voice = run.folder(a.slot) / "voice.wav"
     info = dict(build=build, frames=spec["frames"], id=a.slot)
     a.out.mkdir(parents=True, exist_ok=True)
     for old in [*a.out.glob("f[0-9]*.jpg"), a.out / "sheet.jpg"]: old.unlink(missing_ok=True)  # never mix two films in one folder
     with studio.heavy(f"blueai-shorts/{a.run}/draft, stills"):
-        folder, tsc = studio.stage(NS(brief=run.brief), a.slot, info, (files, src, core.read(path / "cues.json"), {}, None))
+        folder, tsc = studio.stage(NS(brief=run.brief), a.slot, info, (files, src, core.read(path / "cues.json"), {}, voice if voice.is_file() else None))
         try:
             check = studio.subprocess.run(["node", str(tsc), "--noEmit", "--jsx", "react-jsx", "--skipLibCheck", "--esModuleInterop", "--resolveJsonModule", "--module", "esnext",
                                            "--moduleResolution", "bundler", "--target", "es2022", "src/index.tsx"], cwd=folder, capture_output=True, text=True)

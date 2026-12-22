@@ -1,4 +1,5 @@
 """Selection to local Three.js source, then exact-artifact review. No delivery code."""
+from math import ceil
 from core import *
 from layouts import box, resolve
 from selection import bound, selection
@@ -25,10 +26,37 @@ def seed(run,key):
     if slot["source_mode"]=="campaign":
         p.update(origin="script",story_source=slot["campaign_source"])
     else:
-        p.update(origin="scouted",scout=dict(models=slot["evidence"],recipe=slot["recipe"],engine="",
-                 locked=[dict(what=c[k],kept="") for k in ("hook","progression","payoff")],rhythm_s=None))
+        how=watched(run,key)
+        p.update(origin="scouted",scout=dict(models=slot["evidence"],recipe=slot["recipe"],engine=how[0]["engine"] if how else "",
+                 locked=[dict(what=how[0][k],kept="",beats=[]) for k in KEEP] if how else
+                        [dict(what=c[k],kept="") for k in ("hook","progression","payoff")],rounds=[],rhythm_s=None))
     stable(path,p)
     return dict(plan=str(path),direction=contract_for(slot,item),required_fact=item["fact"])
+
+
+KEEP=("goal","engine","must_not_be_dropped")
+
+
+def watched(run,key):
+    """How the chosen format works, from the clips that were really watched before binding."""
+    return [x for rows in run.load("binding.json").get("studied",{}).get(key,{}).values() for x in rows]
+
+
+def keeps_format(run,key,p):
+    """The title alone is not the format. The plan names the beats that keep each part of it, and enough of its rounds."""
+    how=watched(run,key)
+    if not how or p["origin"]!="scouted":
+        return
+    beats=range(1,len(p["beats"])+1)
+    points=lambda row: isinstance(row.get("beats"),list) and row["beats"] and all(type(n) is int and n in beats for n in row["beats"])
+    rows={r.get("what"):r for r in p["scout"]["locked"]}
+    for k in KEEP:
+        row=rows.get(how[0][k],{})
+        check(text(row.get("kept")) and len(row["kept"].split())>3 and points(row),
+              f"{key}: plan.scout.locked must keep the watched format's {k}. Say how in kept and name its beats: {how[0][k][:160]}")
+    need=ceil(.6*min(x["rounds"] for x in how))
+    rounds=[r for r in p["scout"].get("rounds",[]) if text(r.get("what")) and points(r)]
+    check(len({r["beats"][0] for r in rounds})>=need,f"{key}: the watched format repeats its core step, this script shows {len(rounds)} rounds and needs {need}. List them in plan.scout.rounds")
 
 
 def contract_for(slot,item):
@@ -50,6 +78,7 @@ def adaptation(run,key,contest=False):
     check(p["duration_s"]==c["seconds"] and p["timing_basis"]==c["timing_basis"], "Explain timing before binding")
     check(p["discovery"]["audience_question"]==c["audience_question"] and
           p["discovery"]["visible_outcome"]==item["outcome"], "Wrong audience question or result")
+    keeps_format(run,key,p)
     check(item["fact"] in {f for beat in p["beats"] for f in beat["facts"]}, "Losing the selected brand fact")
     contract = contract_for(slot,item)
     if not contest:
@@ -221,6 +250,17 @@ def geometry(run,key,j,p):
     return sorted(frames),digest(profile)
 
 
+def narration(run,key,p):
+    """The voice file and its word times, only while they still say this script at these seconds."""
+    lines=[[b["start_s"],b["end_s"],b["spoken"]] for b in p["beats"] if text(b.get("spoken"))]
+    if not lines:
+        return None,None
+    voice=local(run.folder(key),"voice.wav")
+    words=run.load(key+"/voice.json")
+    check(words["wav"]==file_id(voice) and words["lines"]==lines,"The voice is not this script. Run adapters/voice.py make again")
+    return voice,words["caps"]
+
+
 def package(run,key):
     ready(run,key)
     mode=route(run,key)
@@ -250,9 +290,8 @@ def package(run,key):
     for name in ("src/index.tsx","render.mjs","stills.mjs","sound.py","public/baloo-latin-800.woff2"):
         resources[name]=file_id(studio/name)
     assets={k:run.b["assets"][k] for k in p["assets_used"]}
-    spoken=any(beat.get("spoken") for beat in p["beats"])
-    voice=local(folder,"voice.wav") if spoken else None
-    identity=digest([key,j,src,cues,resources,assets,file_id(voice) if voice else None,
+    voice,caps=narration(run,key,p)
+    identity=digest([key,j,src,cues,resources,assets,[file_id(voice),caps] if voice else None,
                      {k:v for k,v in p.items() if k not in ("title","description","voice_check")}])
     return dict(build=identity,ui=ui,route=mode,samples=samples,frames=j["frames"],id=key), (files,src,cues,assets,voice)
 

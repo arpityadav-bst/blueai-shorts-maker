@@ -112,6 +112,7 @@ def stage(run,key,info,payload):
         shutil.copyfile(src_asset,folder/"public"/(identifier(asset)+src_asset.suffix))
     if voice:
         shutil.copyfile(voice,folder/"out"/(key+"_vo.wav"))
+        shutil.copyfile(voice.with_name("voice.json"),folder/"src/voice.json")
     stable(folder/"cues.json",cues)
     (folder/"src"/(key+".tsx")).write_text(src,encoding="utf-8")
     index=(base/"src/index.tsx").read_text(encoding="utf-8-sig")
