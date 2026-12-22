@@ -1,0 +1,9 @@
+{
+ "frames": 390,
+ "pieces": ["Bob", "Logs", "Pine", "Label", "Board", "YS", "House", "Hire"],
+ "mechanics": ["tiny-house-hire", "three-offers", "hidden-choice"],
+ "settings": {"tail": 3, "price": 4, "l1": 40, "l2": 40, "l3": 40, "l4": 40, "l5": 40},
+ "fixed_copy": [],
+ "copy_fields": ["l1", "l2", "l3", "l4", "l5"],
+ "symbol": "DragonJob"
+}
