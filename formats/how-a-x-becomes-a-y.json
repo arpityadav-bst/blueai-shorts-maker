@@ -1,0 +1,485 @@
+{
+ "name": "How a X becomes a Y",
+ "platform": "youtube",
+ "seen": "2026-12-22",
+ "clips": [
+  {
+   "url": "https://www.youtube.com/watch?v=PaGTIxUOijQ",
+   "creator": "@itsKarl3d",
+   "posted": "20261210",
+   "views": 4481355,
+   "seconds": 49.0
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=fOtQZZeyxfw",
+   "creator": "@AbsurdUpgrades",
+   "posted": "20261214",
+   "views": 593843,
+   "seconds": 52.5
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=DAK2se3JqGs",
+   "creator": "@mania-0-1",
+   "posted": "20261215",
+   "views": 225694,
+   "seconds": 53.5
+  },
+  {
+   "url": "https://www.youtube.com/watch?v=6FZI4w8NhlY",
+   "creator": "@itsKarl3d",
+   "posted": "20261216",
+   "views": 482721,
+   "seconds": 52.0
+  }
+ ],
+ "watched": {
+  "PaGTIxUOijQ": {
+   "goal": "The viewer wants the house and the boy to finally be safe from the zombies. This is clear from the first line ('defend it from the zombie apocalypse'). Every fix gets beaten, so the question 'what finally works?' stays open until the steel dome at 43.5s, and the boy sleeping peacefully at 47.5s confirms it.",
+   "engine": "It is a 'So you... But they...' loop. Each round has a defence ('So you...'), then the zombies beat it ('But they...'), and that failure decides what the next defence must handle. There are 9 defences: spikes, more spikes, a tall wall, deep concrete, a water ditch, a lava ditch, a catapult, and finally the steel dome. There are 8 counters: too many zombies, climbing on each other, digging, piling up until the wall leans, walking underwater, the giant zombie, and the noise bringing the whole city. Each round escalates in scale and absurdity (water to lava, one giant zombie, the whole city). One twist: the catapult works, but its noise causes a bigger problem. The loop ends when one defence finally holds.",
+   "why_a_child_follows": "There is one simple goal (keep the zombies out) and a clear hero (the boy in yellow). Every step is shown as well as told, and each new idea appears instantly on screen. The zombies' tricks are funny and easy to picture (stacking up, digging, walking along the bottom of the water, a giant one stepping over). The pattern repeats, so a child can guess what comes next. Single-word captions match the speech, and the stakes keep rising to lava, a giant and the whole city.",
+   "best_moment": "From 0:31.5 to 0:38.5: one giant zombie towers over the crowd and simply steps over the lava and the wall, then gets launched by a roof catapult flying past the city skyline. This is the biggest scale jump and the loudest stretch of the video.",
+   "ending": "The steel dome covers the whole house while the entire horde presses against it as night falls. Then the video cuts to the boy asleep in bed ('you sleep peacefully'), and the sound fades out by 49s. The ending is calm, and the threat is still outside but harmless.",
+   "must_not_be_dropped": "The failure after every fix, where each 'But' must show exactly how the zombies beat the last defence. The escalation (each fix bigger and sillier than the one before). The second-person 'you' framing with the visible hero character. Showing each defence and each counter on screen at the moment it is said. The twist where a fix that works creates a bigger problem (the noise). A final fix that truly holds, followed by a calm payoff that contrasts with the chaos (sleeping peacefully). Cutting the failures, or letting an early defence succeed, would remove the reason to keep watching.",
+   "voice": "One narrator speaks to the viewer as 'you' (second person: 'you build', 'you put') and tells a chain of cause and effect. The pace is fast: about 140 words in about 48 seconds, roughly 3 words a second, with only short pauses where loudness drops before each 'But' or 'So'. The narrator's tone, gender and age cannot be judged because the audio cannot be heard.",
+   "music": "The transcript marks [music] at 13.8s, which fits loudness rising from -22 to -16 dB around 14.0 to 14.5s, so a music bed may start or swell there. Loudness stays fairly even (-15 to -20 dB) through the middle. The loudest points (-15 dB) are at 34.0s (the giant steps over the wall), 35.5s (the catapult appears), 39.0s (after the launch) and 47.0s (zombies at the dome at night). Everything fades out from 48.0s to 49.0s. The genre, instruments and any specific sound effects cannot be identified.",
+   "look": "A bright, simple low-poly 3D cartoon world (game-engine style): green grass, round trees, white houses with blue roofs, blue sky with puffy clouds. The hero is a small boy in a yellow shirt. The enemies are many identical blocky green zombies with their arms stretched forward. The camera moves all the time: sweeping, following behind the zombie crowd, then cutting to high wide shots when a new defence appears. Each new defence pops into the scene instantly. Captions show one word at a time in white bold letters with a dark outline in the middle of the frame, with key words in capitals (TRAP!, MANY, ACTUALLY, TALL., LITERALLY, LAVA., GIANT, EVERY). The lighting turns to night near the end, and the final shot is a cosy bedroom.",
+   "seconds": 49.0,
+   "rounds": 7,
+   "speech": "captions",
+   "watched": "2026-12-22",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:02",
+     "picture": "Low-poly 3D cartoon suburb. In the foreground, green-skinned blocky zombies walk toward a small white house with a dark blue roof and a blue door. A boy in a yellow shirt and blue shorts (the 'you' character) stands beside the house. The camera sweeps forward over the path. From 0:00.5 a row of blue-grey spike barricades (crossed spiked bars, like razor-wire hedgehogs) appears and spreads around the house. Three zombies walk up the path toward it."
+    },
+    {
+     "start": "0:02",
+     "end": "0:05",
+     "picture": "The zombies reach the spike barricade. The camera moves behind a group of zombies as they press against it, and the boy watches from beside the house. At 4.0s small yellow sparkle dots pop above the barricade where the zombies touch it."
+    },
+    {
+     "start": "0:05",
+     "end": "0:08",
+     "picture": "Many more zombies crowd in and pack tightly against the barricade near the house. At 7.5s the barricade bursts and grey debris flies, while the boy in yellow stands behind it."
+    },
+    {
+     "start": "0:08",
+     "end": "0:10",
+     "picture": "Wide high shot of the house. Several rows of spike barricades now surround it, and the rows multiply as the camera moves. Zombies walk up from the bottom of the frame toward the rows."
+    },
+    {
+     "start": "0:10",
+     "end": "0:13.5",
+     "picture": "Closer shots of the thick band of spikes. Zombies walk up, then climb on top of each other. One zombie is blurred in mid-air at 11.0s, and zombies stand on top of the spikes by 12.0s. A pile of zombies crosses over the rows toward the boy in yellow."
+    },
+    {
+     "start": "0:13.5",
+     "end": "0:15.5",
+     "picture": "A low shot shows zombies at the spike rows next to the house. At 14.5s the rows are replaced by a tall dark grey wall covered in spikes, with spikes along the top. A few zombies stand small at its base."
+    },
+    {
+     "start": "0:15.5",
+     "end": "0:17",
+     "picture": "Zombies at the wall. Round dark holes open in the grass at the base of the wall, with brown dirt flying out, which means the zombies are digging under it."
+    },
+    {
+     "start": "0:17",
+     "end": "0:19.5",
+     "picture": "Zombies walk up to the wall again. A grey concrete strip now runs along the base of the wall. Zombies stand at it, and small yellow sparkle dots appear where they touch the wall (18.5 to 19.0s)."
+    },
+    {
+     "start": "0:19.5",
+     "end": "0:22",
+     "picture": "A huge crowd of zombies rushes in and stacks up against the wall, climbing on each other into a tall pile. The wall behind them tilts."
+    },
+    {
+     "start": "0:22",
+     "end": "0:25",
+     "picture": "High wide shot: the square spiked wall surrounds the house, with zombies at the bottom left. A brown ditch is dug around the outside of the wall, and the ditch then fills with blue water (24.0 to 24.5s). One zombie stands at the edge of the water with its arms out."
+    },
+    {
+     "start": "0:25",
+     "end": "0:29.5",
+     "picture": "Zombies walk straight into the blue water beside the wall and sink. A view of the water then shows their heads and hats resting on the bottom, with small white bubbles."
+    },
+    {
+     "start": "0:29.5",
+     "end": "0:31.5",
+     "picture": "The ditch turns pink with white blobs (30.0s), then becomes yellow-orange lava. Zombies at the edge are blown upward: one is tossed into the air with white puffs at 30.5s. A crowd of zombies stands at the lava edge, and yellow sparkle dots appear at 31.0s."
+    },
+    {
+     "start": "0:31.5",
+     "end": "0:35",
+     "picture": "On the street, one giant zombie (red-brown shirt, black shorts) towers over the crowd of normal-sized zombies. The camera looks up at it as it strides forward, then shows it stepping right over the lava moat and the spiked wall."
+    },
+    {
+     "start": "0:35",
+     "end": "0:37",
+     "picture": "On the dark blue roof of the house, the boy in yellow stands while a wooden catapult (a plank base, an A-frame and a throwing arm with a dark block) appears next to him. It is built up from 35.5s to 36.5s."
+    },
+    {
+     "start": "0:37",
+     "end": "0:38.5",
+     "picture": "The giant zombie stands at the roof beside the catapult and the boy, with a city skyline in the background. The giant is launched and flies through the sky with its arms up, past tall grey skyscrapers."
+    },
+    {
+     "start": "0:38.5",
+     "end": "0:40",
+     "picture": "Wide view of the city skyline, with the tiny giant falling in among the towers at 38.5s. Below, a big horde of zombies fills the road. The camera pulls up to a top-down view showing the house inside the spiked wall, with the catapult on the roof and the lava moat."
+    },
+    {
+     "start": "0:40",
+     "end": "0:43.5",
+     "picture": "Top-down and angled views of the fortress (house, catapult, spiked wall, lava moat). Huge numbers of zombies stream along the road and gather around it, and the camera tilts down toward the walled house."
+    },
+    {
+     "start": "0:43.5",
+     "end": "0:47.5",
+     "picture": "A huge shiny steel dome now covers everything, with a bright reflection on it. A dense crowd of zombies presses against its base and pushes forward with outstretched arms. The sky darkens to night as the camera moves closer into the crowd."
+    },
+    {
+     "start": "0:47.5",
+     "end": "0:49",
+     "picture": "Indoors: the boy lies asleep in a bed with a blue blanket and a wooden headboard, in a softly lit room with a blue door and windows."
+    }
+   ]
+  },
+  "fOtQZZeyxfw": {
+   "goal": "The viewer wants to see the boy turn a wet, empty storm drain into a perfect, livable secret base, getting past every problem it throws at him. That is clear by about 0:05, when the first rain wrecks the new room right after he moves in. Seeing him declare the base 'perfect' at 0:45 is the payoff, and the final twist then flips it.",
+   "engine": "Every fix creates or exposes the next problem: the room floods, so he raises the floor, but the open pipe lets rats in; the mesh keeps rats out, but it's dark; the water wheel makes light, but the light gives him away to the neighbor; the black panel hides him, but now there's no air; the hydrant vent brings air, but a dog finds the hydrant; the roof fixes that. Each beat is spoken as 'But [problem]... So you [clever fix]', and the picture shows the disaster, then the build.",
+   "why_a_child_follows": "It's a secret hideout fantasy told as 'you', so the child is the builder. Each problem is simple and physical, and easy to see (a floating bed, a swarm of rats, a blackout, a green face, a dog at a hydrant). Each fix is a satisfying, clever gadget that's shown working right away. The constant 'but... so...' rhythm means there's always a new problem to solve within a few seconds. Repeat elements like the duck, the water wheel and the string lights let a child watch the base grow piece by piece.",
+   "best_moment": "0:48 to 0:52: the boy smashes through his own wall and finds the old neighbor, who had been peering suspiciously into the drain, already living in a fancier secret base with an arcade machine, a couch and a neon crown. It turns the earlier neighbor threat into a funny reveal. The loudness peak of the whole video lands right on the smash.",
+   "ending": "Right after the base is called 'perfect', a new 'But' brings knocking at night. Instead of being fixed, it ends in a twist: the neighbor has his own secret base next door. The video stops on that reveal with no further narration and fades out. It leaves the boy staring, which works as a punchline and could also hook a sequel.",
+   "must_not_be_dropped": "The strict problem-then-fix chain, where each fix causes or reveals the next problem; second-person 'you' narration in the 'But... So you...' pattern; a visible cause-and-effect payoff for every fix (the water flows under, the rats are stopped, the lights come on, the beam is blocked, the haze clears); the cutaway view that shows above and below ground at once, so secrecy from the street is readable; the neighbor being set up mid-video (0:27) so the final reveal pays off; the false 'finally... perfect' line right before the twist; fast pacing with no dead air; and big synced captions with highlighted key words.",
+   "voice": "A single narrator speaking to the viewer in the second person ('you find', 'you move in'). It is fast and even, about 3 words per second, in a plain storytelling tone with no pauses between beats. The words follow a strict 'But [problem]. So you [fix]' pattern. Captions show the exact words. Pitch, accent and emotion can't be heard.",
+   "music": "Can't be heard. Loudness stays fairly steady from start to end (about -15 to -29 dB), which fits continuous narration over a bed of background music, but whether music is there, and what it sounds like, is unknown. The clearest spikes are at 48.5 to 49.0s (wall smash) and around 21.5 to 23.0s (water wheel). There are quick dips at 10.5s, 19.5s and 33.0s on cuts into new problems. Everything fades out after 52.0s.",
+   "look": "Bright, smooth 3D cartoon with toy-like rounded characters: a boy in a blue hoodie and yellow beanie, and an old bald neighbor in a red robe. Mostly side-on cutaway views of a suburban street above and an underground concrete room below, with the soil and rocks visible in between. Lighting changes tell the story: sunny day, grey rain, dark blue blackout, warm string lights, night, green bad-air haze. Short shots, many quick close-ups, roughly a new picture every 1 to 2 seconds. Big bold white captions in the lower middle, two to four words at a time, with key words in yellow.",
+   "seconds": 52.5,
+   "rounds": 6,
+   "speech": "captions",
+   "watched": "2026-12-22",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:03",
+     "picture": "A cartoon 3D boy in a blue hoodie and yellow beanie hops off a sunny suburban sidewalk next to a red fire hydrant and down into a storm drain, shown in cutaway. He lands in an empty grey concrete room with a round pipe opening in the wall, looks around and spreads his arms. At 3.0s the room is suddenly furnished with a bed, desk, monitor, lamp, rug, shelf and purple pouf, and he cheers."
+    },
+    {
+     "start": "0:03",
+     "end": "0:05",
+     "picture": "Cut to the street in grey rain. Water runs along the gutter and pours down through the drain grate in a waterfall."
+    },
+    {
+     "start": "0:05",
+     "end": "0:06",
+     "picture": "Inside, the room floods. The boy sits on his bed as it floats and tilts on the water, his arms out and his mouth open. A rubber duck and the purple pouf float nearby."
+    },
+    {
+     "start": "0:06",
+     "end": "0:10",
+     "picture": "The boy stands on a wooden platform. Close-ups show the floor with the bed rising on a steel jack out of the water. Then the boy sits at the edge of the raised deck, swinging his legs and smiling, while the water flows beneath and the duck bobs by."
+    },
+    {
+     "start": "0:10",
+     "end": "0:13",
+     "picture": "Close-up of the dark pipe opening. Grey rats pour out in a stream, climb onto the wooden deck and swarm across the boy's bed. He sits on the bed looking shocked."
+    },
+    {
+     "start": "0:14",
+     "end": "0:18",
+     "picture": "The boy crouches on the deck edge and fixes a steel mesh cage with red bolt caps over the pipe. Close-ups show water gushing through the mesh while the rats stay trapped behind it, peering out."
+    },
+    {
+     "start": "0:18",
+     "end": "0:20",
+     "picture": "The room is dark blue. The boy stands holding a phone and looks worried. At 20.5s everything goes nearly black and only his white eyes and open mouth show."
+    },
+    {
+     "start": "0:21",
+     "end": "0:25",
+     "picture": "The boy lowers a red water wheel through the floor into the flowing water. It spins with splashes, and a yellow generator box lights up. Wide shot: string lights glow across the ceiling, the room brightens and the boy throws his arms up in celebration."
+    },
+    {
+     "start": "0:25",
+     "end": "0:28",
+     "picture": "Night. The boy is at his desk in the lit room. A bright beam of light shoots up through the street grate into the dark sky. An old bald man with a moustache, in a red robe, walks past on the sidewalk, notices it and bends over to peer down into the drain."
+    },
+    {
+     "start": "0:29",
+     "end": "0:33",
+     "picture": "The boy climbs a ladder and slides a black panel under the grate. The light beam is cut off. Above, the neighbor stands staring down, then straightens up and shrugs with his palms open, puzzled."
+    },
+    {
+     "start": "0:33",
+     "end": "0:35",
+     "picture": "Back in the lit room, green haze fills the air. The boy's face turns green and he holds his hands up, gasping, mouth open, in close-up."
+    },
+    {
+     "start": "0:36",
+     "end": "0:39",
+     "picture": "Daytime on the sidewalk. The boy sets down a red fire hydrant, which looks fake, and smiles beside it. In cutaway, a clear pipe runs from the hydrant down through the dirt into his room, air bubbles flow down it, the green haze clears and he stretches his arms, relieved."
+    },
+    {
+     "start": "0:40",
+     "end": "0:41",
+     "picture": "A brown dog with a red collar walks up to the hydrant and sniffs around it. A cutaway shows the dog at the hydrant above the boy's room below."
+    },
+    {
+     "start": "0:41",
+     "end": "0:45",
+     "picture": "The boy places a small wooden peaked roof, like a little doghouse frame, over the hydrant. The dog stands beside it looking at it, and the boy smiles. Wide cutaway: the whole base with the roofed hydrant above, the lit room, the water wheel and the duck. The boy jumps and cheers with his arms up."
+    },
+    {
+     "start": "0:45",
+     "end": "0:47",
+     "picture": "Night. The boy lies asleep in bed under the string lights. He sits up and turns his head toward the right-hand wall, startled."
+    },
+    {
+     "start": "0:48",
+     "end": "0:52",
+     "picture": "The boy swings a sledgehammer into the side wall. It bursts in a cloud of rubble and reveals a hidden purple room with an arcade machine, a pink couch and a neon crown sign. The old neighbor in the red robe stands inside, smiling, gesturing toward the sign and holding a drink. The boy stands in the rubble, staring. The shot holds to the end."
+    }
+   ]
+  },
+  "DAK2se3JqGs": {
+   "goal": "The viewer wants the hiding man to stay hidden from the soldiers to the end. This is clear from the first line, \"You hide from soldiers in a haystack.\" It is resolved when the search fails at 42 to 46s, and the hideout is finished in the closing wide shot.",
+   "engine": "Problem and fix. Each new threat is introduced with \"But they...\", and the cutaway shows it nearly reaching him. A \"So you...\" fix follows straight away with a physical build or trick, and the fix itself causes or comes before the next threat. The soldiers escalate from pitchforks to dogs, fire, listening at night, waiting outside, and a full search, while the hideout grows from a hollow to a box, reed, shaft, tunnel and pigsty exit.",
+   "why_a_child_follows": "The cutaway always shows where the man is and how close the danger gets. Each threat is one simple thing (fork, dog, fire, noise) with one clever fix that is easy to picture. The \"but... so you...\" pattern is predictable, so children can guess along. Hidden dens, sneezing dogs and pig muck are fun on their own.",
+   "best_moment": "0:17 to 0:21. He sprinkles pepper up the breathing reed, the dog sneezes, and the soldiers walk away. It is a funny, clever twist that reuses an earlier fix (the reed) to beat a new threat.",
+   "ending": "After the search fails, he settles in the box with a blanket, candle, sheep and bread. The camera pulls out to the whole farm cutaway while the narrator says \"Congratulations, you've built a secret hay hideout.\" A cozy, finished-base payoff with no cliffhanger.",
+   "must_not_be_dropped": "The cross-section view that shows the hider and the threat at once. The second-person \"But they... / So you...\" rhythm with each threat answered right away. Steadily rising threats paired with a hideout that keeps growing. Each fix being a concrete, easy-to-see object or trick. The pull-out at the end showing the whole finished hideout.",
+   "voice": "One unseen narrator, speaking in second person (\"you\") the whole time. Fast and even, about 3 to 4 words per second with almost no pauses. Calm, matter-of-fact storytelling tone, built from repeated \"But...\" and \"So you...\" lines.",
+   "music": "Captions mark music at about 12.4s and 18s, and a steady background bed seems to run under the voice. Its style, tempo and any changes can't be heard. Loudness stays flat at about -14 to -22 dB, with short dips at 17.5s, 21.0s and 35.0s that match sentence breaks rather than clear hits.",
+   "look": "Vertical 3D-rendered cutaway in game style. The top of the frame is the world above ground (haystack, farmyard, barn, pigsty, sky) and the bottom is a slice of red-brown soil, so the hiding man and his tunnels are always visible underneath. One young man in a dark t-shirt and jeans is the hero. Soldiers in khaki with dogs are the threat. Bold word-by-word captions in mixed bright colors sit mid-frame, with a small watermark in the corner. Cuts are quick, often with whip moves between inside and outside. Lighting changes with the story: orange for the fire, dark for night, rain, then bright day.",
+   "seconds": 53.5,
+   "rounds": 6,
+   "speech": "captions",
+   "watched": "2026-12-22",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:01",
+     "picture": "3D render shown as a cross-section, with grass and the haystack above and red-brown soil below. A man in a dark t-shirt and jeans runs to a big haystack, dives in and crawls into it on his stomach."
+    },
+    {
+     "start": "0:01",
+     "end": "0:03",
+     "picture": "The camera moves inside the stack. On his knees, the man scoops hay away, and a rounded hollow grows around him."
+    },
+    {
+     "start": "0:03",
+     "end": "0:05",
+     "picture": "He sits hugging his knees in the hollow. Cut outside: long pitchforks are pushed into the stack from the side, one reaching his hollow while he crouches beside it."
+    },
+    {
+     "start": "0:05",
+     "end": "0:08",
+     "picture": "A pitchfork handle swings past him as he flinches. Next he is on his knees inside a box of wooden planks set into the hay, fitting boards into the walls."
+    },
+    {
+     "start": "0:08",
+     "end": "0:09",
+     "picture": "Outside again: pitchforks drive into the stack and stop against the hidden box, with motion blur. The man sits safe in the box."
+    },
+    {
+     "start": "0:09",
+     "end": "0:12",
+     "picture": "Inside the closed plank box, the man sits cross-legged holding his head. The box looks hazy or dusty."
+    },
+    {
+     "start": "0:12",
+     "end": "0:15",
+     "picture": "He pushes a long thin reed up through the box roof. The camera pulls out and up until the reed pokes out of the top of the haystack under the sky. He breathes through it."
+    },
+    {
+     "start": "0:15",
+     "end": "0:17",
+     "picture": "Fast whip move to the farmyard. Soldiers stand by a barn, and a soldier brings a dog on a leash that sniffs toward the haystack."
+    },
+    {
+     "start": "0:17",
+     "end": "0:21",
+     "picture": "Inside the box he holds a red pepper shaker up to the reed. Outside, the reed sticks out of the stack. The dog by the stack sneezes, and the soldiers and dog walk off past the barn."
+    },
+    {
+     "start": "0:21",
+     "end": "0:23",
+     "picture": "A soldier walks up holding a flaming torch. The haystack catches fire, with flames climbing one side. In the cutaway the man crouches in the box, covering his head."
+    },
+    {
+     "start": "0:23",
+     "end": "0:25",
+     "picture": "Everything is tinted orange. He scratches a hole in the box floor and digs a vertical shaft down into the soil, standing in it as it deepens."
+    },
+    {
+     "start": "0:25",
+     "end": "0:28",
+     "picture": "Standing in the shaft with a lantern at his feet, he reaches up and pulls a brown sack over the hole above him, then crouches down. Smoke haze fills the box above."
+    },
+    {
+     "start": "0:28",
+     "end": "0:31",
+     "picture": "Dark evening cross-section. The burning stack is on the left. Inside a barn cutaway, soldiers and a dog lie asleep on the floor. Underground, the man digs a sideways tunnel."
+    },
+    {
+     "start": "0:31",
+     "end": "0:35",
+     "picture": "He digs in the tunnel. Rain begins to pour on the barn, with soldiers and dog asleep inside. The view cuts between the rainy barn and him digging below it."
+    },
+    {
+     "start": "0:35",
+     "end": "0:37",
+     "picture": "Daytime. The haystack is half charred, with the reed still sticking up. A soldier stands guard by the barn. The shaft and tunnel are visible underground."
+    },
+    {
+     "start": "0:37",
+     "end": "0:40",
+     "picture": "He crawls along the tunnel, extending it, as the camera tracks sideways past the barn to a pen of pink pigs above him."
+    },
+    {
+     "start": "0:40",
+     "end": "0:42",
+     "picture": "A soldier jabs a long pole into the haystack. Another soldier with a dog searches the barn. A soldier stands at the door of a white house."
+    },
+    {
+     "start": "0:42",
+     "end": "0:46",
+     "picture": "At the pigsty, a soldier and dog stand by the barn while pigs walk above. The man stands upright in a round chamber under the sty with a small light on the floor. The soldier and dog then walk away."
+    },
+    {
+     "start": "0:46",
+     "end": "0:50",
+     "picture": "Back in the plank box, he crawls in, then sits under a red plaid blanket. Candlelight glows, a white sheep appears beside him, and he holds out bread toward it."
+    },
+    {
+     "start": "0:50",
+     "end": "0:53",
+     "picture": "He sits cozy with the sheep and bread. The camera pulls back out of the stack to a wide cross-section of the whole farm: haystack with reed, box, shaft and tunnel, barn with soldiers, and pigs."
+    }
+   ]
+  },
+  "6FZI4w8NhlY": {
+   "goal": "The viewer wants to see the homeowner finally keep the ex out. The setup ('keep your ex away') makes that clear in the first 3 seconds, and it is answered at the end when the moat sinks her bulldozer and she swims home.",
+   "engine": "A strict 'So, you [add a defence]... But she [beats it]' loop. Each fix answers the last trick, and each trick gets past the newest fix. There are 8 rounds: wall vs ladder, taller wall vs shovel, foundation vs front gate, steel door and locks vs sledgehammer, steel plates vs rope swing, cut trees and barbed wire vs trampoline, steel net vs bulldozer, and finally the moat beats the bulldozer. Her tools escalate from ladder to bulldozer, and the defences escalate from wall to moat.",
+   "why_a_child_follows": "Every step is one simple, visible cause and effect, shown the moment it is said. The repeated 'So... But she...' rhythm lets a child guess what comes next. The tools are familiar (ladder, shovel, trampoline, bulldozer), and the escalation gets sillier each round.",
+   "best_moment": "The ending (0:47 to 0:52), when the bulldozer rolls into the new moat and sinks and she swims home soaking wet. The biggest attack finally fails in a funny, harmless way. The trampoline launch over the barbed wire (0:35 to 0:37) is a close second.",
+   "ending": "The moat wins: the bulldozer sinks, she swims back and climbs out wet, and the video stops right after 'soaking wet' with no extra beat or call to action.",
+   "must_not_be_dropped": "The goal set clearly at the start. The two-part 'So you / But she' loop with every counter shown on the matching word. Each answer has to make sense and get bigger than the last. The final defence must win by turning her biggest move against her, ending in a harmless, funny failure. Without a clear win at the end, or with the picture out of sync with the words, it falls apart.",
+   "voice": "One narrator talking straight to the viewer in the second person ('you'). The ex is always 'she'. The pace is fast and steady with no real pauses, about 52 seconds of nonstop talk. The tone reads as calm and matter-of-fact from the wording, but the actual tone of voice cannot be heard.",
+   "music": "The captions mark [music] around 15 seconds, so there is likely a background track, but its style, start and changes cannot be heard. The loudness stays flat at about -15 to -25 dB the whole way and only drops to silence at the very end.",
+   "look": "Bright, simple low-poly 3D cartoon in a vertical frame: green lawn, blocky trees, small houses, blue sky with puffy clouds. Two figures: the red-haired ex in a pink top, and the homeowner in a yellow shirt inside the yard. The camera keeps moving and cuts on almost every word. Each new defence appears on the narrator's word and each trick happens as it is said. Captions show one word at a time, white with a dark outline in the middle of the screen, with key words in capitals (GIANT, YOU, HAVE, DEFENSIVE, FORTRESS, JUST, BUT, ACTUALLY, LITERALLY).",
+   "seconds": 52.0,
+   "rounds": 7,
+   "speech": "captions",
+   "watched": "2026-12-22",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:01",
+     "picture": "Low-poly 3D cartoon backyard with green lawn, wooden fence, trees and houses. A red-haired woman in a pink top and black shorts (the ex) walks across the grass. At 0.5s a big grey block drops in, blurred, from the top of the frame, with a tree trunk in the foreground."
+    },
+    {
+     "start": "0:01",
+     "end": "0:02",
+     "picture": "A tall grey stone wall with a wooden gate now stands in front of her. A dark round object is beside her at the wall. Yellow stars circle her head, so she looks dazed."
+    },
+    {
+     "start": "0:02",
+     "end": "0:05",
+     "picture": "She stands at the wall with stars still over her head, then stands still. The camera rises to show the wall closing in a white house with a blue roof. A figure in a yellow shirt (the 'you') stands in the yard inside."
+    },
+    {
+     "start": "0:05",
+     "end": "0:08",
+     "picture": "She walks up to the wall, and a wooden ladder appears leaning against it. She climbs it, stands on top, then jumps down into the yard next to the yellow-shirted man, who holds his head."
+    },
+    {
+     "start": "0:08",
+     "end": "0:10",
+     "picture": "Back outside, the ladder leans on the wall. The wall shoots up to about twice its height, so the ladder now reaches only partway. She stands at the top of the ladder against the much taller wall."
+    },
+    {
+     "start": "0:10",
+     "end": "0:12",
+     "picture": "She stands at the base of the tall wall, then digs with a shovel. A brown hole opens and runs under the wall, and she comes up on the inside."
+    },
+    {
+     "start": "0:12",
+     "end": "0:16",
+     "picture": "Outside the wall again, she holds her hand to her head. Something blue-grey is poured at the base of the wall (the foundation). She swings the shovel and digs into a hole, and at 15.5s yellow stars circle her head, as if she has hit the concrete."
+    },
+    {
+     "start": "0:16",
+     "end": "0:18",
+     "picture": "She walks through the open gateway in the wall, and the wooden gate seems to be out of the way. A top-down view shows her inside the yard on the path."
+    },
+    {
+     "start": "0:18",
+     "end": "0:20",
+     "picture": "She stands outside next to the empty gateway."
+    },
+    {
+     "start": "0:20",
+     "end": "0:22",
+     "picture": "A riveted steel door now fills the gateway. She walks up and reaches toward it, and three yellow padlocks appear on it."
+    },
+    {
+     "start": "0:22",
+     "end": "0:25",
+     "picture": "She swings a big sledgehammer at the wall next to the locked door. Black crack lines spread and dark chunks fly off."
+    },
+    {
+     "start": "0:25",
+     "end": "0:28",
+     "picture": "Wide shot of the cracked wall. Grey steel plates slide over it panel by panel until the whole wall is covered. She stands small at its foot, with little yellow dots near her."
+    },
+    {
+     "start": "0:28",
+     "end": "0:31",
+     "picture": "She stands by a tall tree that has a wooden branch sticking out with a rope tied to it. She grabs the rope, climbs, swings over the top of the steel wall, and lands on the path inside next to the yellow-shirted man."
+    },
+    {
+     "start": "0:31",
+     "end": "0:33",
+     "picture": "The tree topples and lies flat on the ground beside a grey boulder. She stands outside the wall."
+    },
+    {
+     "start": "0:33",
+     "end": "0:35",
+     "picture": "Coils of barbed wire run along the top edge of the steel wall."
+    },
+    {
+     "start": "0:35",
+     "end": "0:38",
+     "picture": "A blue trampoline appears near the wall next to a tree stump. She runs at it, bounces high, flies over the wire, and lands inside next to the yellow-shirted man."
+    },
+    {
+     "start": "0:38",
+     "end": "0:41",
+     "picture": "Overhead view of the yard with the yellow-shirted man. A steel grid net stretches over the whole yard. She bounces up above the net and then ends up back outside on the grass near the trampoline."
+    },
+    {
+     "start": "0:41",
+     "end": "0:44",
+     "picture": "After a quick blurred camera move, a yellow bulldozer rolls in across the lawn with her riding on top and waving an arm. It heads toward the wall."
+    },
+    {
+     "start": "0:44",
+     "end": "0:47",
+     "picture": "A long trench is dug into the grass in front of the wall and then fills with blue water, making a moat."
+    },
+    {
+     "start": "0:47",
+     "end": "0:49",
+     "picture": "The bulldozer, with her on it, rolls to the edge of the moat, tips in and sinks as she flails her arms."
+    },
+    {
+     "start": "0:49",
+     "end": "0:52",
+     "picture": "Splashes, then she swims along the moat with only her head showing. She climbs out onto the grass and walks away from the wall, wet."
+    }
+   ]
+  }
+ }
+}

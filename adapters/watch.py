@@ -17,7 +17,9 @@ OUT = ROOT / "state" / "watched"
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "adapters")]
 MODELS = ("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash")
+from links import video
 TURN = threading.Lock()  # one local job at a time, the readers run side by side
+LONGEST = 240  # seconds, a Short is at most 180
 TEXT = {"type": "string"}
 SHAPE = {"type": "object", "properties": {
     "seconds": {"type": "number"},
@@ -49,15 +51,10 @@ def key():
 
 
 def name(source):
-    hit = re.search(r"(?:shorts/|v=|youtu\.be/)([\w-]{11})", source)
-    if hit:
-        return hit[1]
-    hit = re.search(r"(?:instagram\.com/(?:[\w.]+/)?reels?|tiktok\.com/@[\w.]+/video)/([\w-]+)", source)
-    if hit:
-        return hit[1]
-    if not Path(source).is_file():
-        raise ValueError("Not a Short, Reel, TikTok or a local file: " + source)
-    return "file-" + hashlib.sha256(Path(source).read_bytes()).hexdigest()[:16]
+    link, _, own = source.partition("::")
+    if not own and Path(source).is_file():
+        return "file-" + hashlib.sha256(Path(source).read_bytes()).hexdigest()[:16]
+    return video(link)[1]
 
 
 def copy(source, folder):
@@ -90,6 +87,10 @@ def words(folder, wav):
 def prepare(source, folder):
     import media_sheets, studio
     clip = copy(source, folder)
+    long = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)],
+                                capture_output=True, text=True, check=True).stdout)
+    if long > LONGEST:
+        raise ValueError(f"{long:.0f} s long, this reads up to {LONGEST} s. Cut out the part you mean and give LINK::FILE")
     with studio.heavy("blueai-shorts/watch, " + name(source)):
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-vf", "fps=2:round=down:start_time=0,scale=540:-2", str(folder / "%04d.jpg")], check=True)
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-ac", "1", "-ar", "16000", str(folder / "a.wav")], check=True)

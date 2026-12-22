@@ -28,11 +28,25 @@ Start a new session and say, for example:
 
 > Use blueai-shorts-maker. Make 2 YouTube Shorts for BRAND. Stop at the ideas.
 
-It asks for what it needs, looks for formats, shows what it found and stops where you said. To go on, say so. You see the script before a voice is made, and the film before anything counts as finished.
+It tells you what it already has, asks what you left open with real options, shows a short plan and waits for your yes (say "you decide" and it goes on by itself). Then it keeps to that plan. To go on after a stop, say so. You see the script before a voice is made, and the film before anything counts as finished.
 
 What it needs from you is the product's public page and anything you may use freely. It works from public sources otherwise, and no recordings are required.
 
+Other ways to ask, all fine:
+
+> Make 1 YouTube Short and 1 Reel for Audi's latest car.
+
+> Make 2 YouTube videos for Neuphoria like this one: LINK
+
+> Fresh scout, make 100 videos for Neuphoria.
+
+> Make 5 Reels for BRAND, you decide everything.
+
+A new brand is scouted first. A link becomes the format, no scouting. For more than 10 films you choose where formats come from and how many, then each format is its own small run: you approve its first film before the rest, and a stuck film never stops another format. A hundred films still means many sessions, because every scene is built one at a time.
+
 ## Good to know
+
+- `formats/` holds formats we already watched, with dates, so nobody starts from zero. One so far.
 
 - Neuphoria, a game, has ready characters and scenes in `brands/` and `templates/`. A new brand starts with its own simple shapes, and every piece made is kept for the next film.
 - Food, clothes, home goods and similar products use the category `general`. Health, money, alcohol and gambling stop until a person clears them.
@@ -44,5 +58,5 @@ How it works inside: [the skill](SKILL.md), [scouting](references/scouting.md), 
 ## Tests
 
 ```sh
-cd tests && python -B -X utf8 -m unittest
+python -B -X utf8 tests/offline.py
 ```

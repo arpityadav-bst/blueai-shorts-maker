@@ -11,6 +11,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))
+import order, links, wishes
 import core, shorts, ledger, production, scout, selection, studio, media_flow, work
 from core import brand, read, file_id, digest, write_json, KIT
 from policy import brief, questions, BASE
@@ -24,6 +25,8 @@ SAVED=ROOT/"work/saved-neuphoria-1220/scout.json"
 
 
 def offline(event,args):
+    if getattr(sys,"local_tools",False):  # only test_export, for ffmpeg on six local frames
+        return
     if event.startswith(("socket.connect","socket.getaddrinfo","subprocess.Popen","os.system")):
         raise AssertionError("External action blocked: "+event)
     if event=="open" and isinstance(args[0],str) and args[0].lower().endswith((".mp4",".mov",".webm")):
@@ -152,7 +155,7 @@ class Base(unittest.TestCase):
         tmp=TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root=Path(tmp.name)
-        for module,key,val in [(core,"HOME",root),(ledger,"STATE",root/"state")]:
+        for module,key,val in [(core,"HOME",root),(shorts,"HOME",root),(ledger,"STATE",root/"state"),(order,"REQUIRED",False),(wishes,"lacking",lambda:[])]:
             p=patch.object(module,key,val)
             p.start()
             self.addCleanup(p.stop)

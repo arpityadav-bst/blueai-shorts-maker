@@ -1,0 +1,25 @@
+# The order
+
+`runs/RUN/order.json` holds what the user said. Copy `references/examples/order.json`. Write only what they said, leave everything else out: `order RUN` asks for it. `brand` and `said` are always needed.
+
+| Field | Value |
+|---|---|
+| `brand` | The brand or game |
+| `said` | The user's sentence, word for word |
+| `videos` | `{"youtube": 2, "instagram": 1}`, also `tiktok`. No platform named: `{"any": 100}`. No number named: `{}` |
+| `references` | `[{"link": "..."}]` or `[{"style": "their name for it"}]`. Link and style may both be given. `means` holds the answer about an unknown style |
+| `formats_from` | `fresh`, `known` (already watched), `known+fresh`, `campaign` (their own past results), `fresh+campaign`, `known+campaign`, `reference`, `reference+fresh`. "Fresh scout" said by the user is `fresh` |
+| `formats` | How many different formats |
+| `split` | How many films from each source, when the user said it: `{"reference": 1, "fresh": 3}`. With two platforms `{"youtube": {...}, "instagram": {...}}`. Left out, they are shared evenly and the plan says how |
+| `product`, `product_source` | The exact product, and the page that proves the name, best the brand's own. "Latest car" goes in as said, the order asks for the real name |
+| `market` | Country and language |
+| `look` | How the product appears, asked for a new brand |
+| `stop` | `scout`, `ideas` or `films`. "Make" means `films` |
+| `same_story` | `true` for one story made for two platforms, each in a format of its own |
+| `decide` | The user's words when they leave the choices to you |
+| `campaign` | A name for this set, only when the user has one |
+| `agreed` | `{"plan": "the id shown", "words": "their yes"}`. Only words the user really typed after seeing the plan. Left out when `decide` is set |
+
+**Changing it.** Before the direction is bound, change a field and run `order RUN` again: it shows the new plan and asks for a new yes. After that this run stays as agreed, and a new wish is a new run. A large order may still grow: raise `videos` and `formats`, get the yes, and it offers what is left from the scout, or says that more must be scouted.
+
+**Large orders.** Over 10 films, the main run only scouts. Then `order RUN` offers the formats. Write the user's picks in formats.json as it shows. It makes one run per format, `RUN-f01` and so on, each with its evidence, brief and advice ready. Work on each like any run. `order RUN` always shows all parts, what each waits for and which is next. The user leaves a format out with `"skip": "their words"` in its pick. Films move by changing `videos` in the picks. Films without a format are always named, with the ways to place them: a new format, more of a chosen one, or fewer films. A part whose direction is bound keeps its films, extra ones become a second part of that format. Stopped at ideas and they want films: `extend` each part.

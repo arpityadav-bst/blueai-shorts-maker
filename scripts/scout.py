@@ -1,13 +1,13 @@
 """Evidence intake is local. Discovery and editorial interpretation are separate."""
 from datetime import date, datetime, timezone
-from urllib.parse import urlsplit
 from html import escape
 from statistics import median
+import core
 from core import *
+from links import video
 
 
 AREAS = ("direct", "adjacent", "wildcard")
-HOST = {"youtube": "youtube.com", "instagram": "instagram.com", "tiktok": "tiktok.com"}
 
 
 def day(value):
@@ -17,14 +17,9 @@ def day(value):
 
 
 def url_id(platform, url):
-    u = urlsplit(url)
-    host = u.hostname or ""
-    check(u.scheme == "https" and (host == HOST[platform] or host.endswith("." + HOST[platform])),
-          f"Need the actual {platform} player URL")
-    bits = u.path.strip("/").split("/")
-    check(len(bits) >= 2 and bits[-2] in {"youtube": ["shorts"], "instagram": ["reel", "reels"],
-          "tiktok": ["video"]}[platform] and bits[-1], "A search page is only a lead")
-    return bits[-1]
+    home, ident, _ = video(url)
+    check(home == platform, f"Need the actual {platform} player URL")
+    return ident
 
 
 def coverage(run, platform, data):
@@ -54,7 +49,7 @@ def trend(run, platform, source, code, row, start):
     examples, seen, creators = [], set(), set()
     for e in row["examples"]:
         require(e, "url creator opening middle ending metric audio", code)
-        uid = url_id(platform, e["url"])
+        uid = video(e["url"])[1] if source == "reference" else url_id(platform, e["url"])
         check(e.get("viewed") is True and uid not in seen, "Require distinct inspected players")
         seen.add(uid)
         creators.add(norm(e["creator"]))
@@ -225,6 +220,22 @@ def scout_sources(run):
 STUDY = "goal engine why_a_child_follows best_moment ending must_not_be_dropped voice music look"
 
 
+def watched(ident):
+    """What a reader saw in this video, on this computer or shipped with a format in formats/. Empty when nobody watched it."""
+    path = core.HOME / "state/watched" / (ident + ".json")
+    if path.is_file():
+        return read(path)
+    for card in sorted((core.HOME / "formats").glob("*.json")):
+        doc = read(card)["watched"].get(ident)
+        if doc:
+            return doc
+    return {}
+
+
+def complete(doc):
+    return bool(doc.get("scenes") and doc.get("speech") and type(doc.get("rounds")) is int and all(text(doc.get(k)) for k in STUDY.split()))
+
+
 def studied(run, raw):
     """At binding: a scouted format is used only after its clips were really watched. Returns how each one works, for the writers."""
     choices, out = run.load("choices.json")["slots"], {}
@@ -235,9 +246,8 @@ def studied(run, raw):
             clips = raw[row["platform"]][src]["formats"][choices[key][src]]["examples"]
             seen, missing = [], []
             for e in clips:
-                path = run.root.parents[1] / "state/watched" / (url_id(row["platform"], e["url"]) + ".json")
-                doc = read(path) if path.is_file() else {}
-                if doc.get("scenes") and doc.get("speech") and type(doc.get("rounds")) is int and all(text(doc.get(k)) for k in STUDY.split()):
+                doc = watched(video(e["url"])[1])
+                if complete(doc):
                     seen.append(dict({k: doc[k] for k in STUDY.split()}, rounds=doc["rounds"], url=e["url"], seconds=doc["seconds"],
                                      scenes=[" | ".join(str(s.get(k) or "") for k in ("start", "picture", "spoken")) for s in doc["scenes"]]))
                 else:
@@ -262,7 +272,7 @@ def strong_formats(run, raw):
             shelf = read(path) if path.is_file() else dict(brand=run.req["brand"], formats={})
             for platform, sources in raw.items():
                 known = shelf["formats"].setdefault(platform, {})
-                for r in [r for src, view in sources.items() if src != "campaign" for r in view["formats"].values()]:
+                for r in [r for src, view in sources.items() if src not in ("campaign", "reference") for r in view["formats"].values()]:
                     key, makers = norm(format_name(r)), {norm(e["creator"]) for e in r["examples"]}
                     if len(makers) >= STRONG and (key not in known or day(r["observed"]) >= day(known[key]["seen"])):
                         known[key] = dict(name=format_name(r), creators=len(makers), seen=r["observed"],
@@ -278,6 +288,8 @@ def passed_over(run, raw):
     """At binding: every strong recent format is really used by a slot, or choices.json says why not."""
     choices, out = run.load("choices.json"), {}
     for platform, known in strong_formats(run, raw).items():
+        if set(raw[platform]) == {"reference"} or run.req.get("order", {}).get("part"):
+            continue  # the user named the format, nothing was passed over in silence
         used = {norm(format_name(raw[platform][src]["formats"][choices["slots"][k][src]]))
                 for k, row in run.slots.items() if row["platform"] == platform for src in row["source"].split("+") if src != "campaign"}
         told = {norm(k): v for k, v in choices.get("passed_over", {}).get(platform, {}).items()}
@@ -296,7 +308,7 @@ def recommend(run):
     raw=collect(run)
     check(digest(raw)==digest(run.load("observations.json")), "Observations changed since report")
     rec=run.load("recommendations.json")
-    check(rec["evidence_id"]==digest(raw),"Recommendations refer to a different scout")
+    check(rec["evidence_id"]==digest(raw),"The scout has new evidence. Write recommendations.json again for all formats, with evidence_id "+digest(raw))
     results={}
     for platform, sources in raw.items():
         results[platform]={}

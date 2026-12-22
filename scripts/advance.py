@@ -7,6 +7,7 @@ from work import Work, dropped, publish
 from selection import bind, bound, creative, finalists, slate, selection, units, available, repeat_options, repeat_binding
 from scout import collect, report, recommend, scout_sources, strong_formats
 from production import adaptation, seed, contract_for, group
+import order
 from subprocess import SubprocessError
 
 LENSES=brand.MINDS
@@ -15,20 +16,22 @@ ERRORS=(ValueError,TypeError,KeyError,AttributeError,IndexError,OSError,Arithmet
 
 def observations(w):
     run=w.run
+    fresh=not (run.root/"binding.json").exists()
+    if fresh:
+        order.followed(run)
     sources={s for row in run.slots.values() for s in row["source"].split("+")}
     if not w.required(*(src+".json" for src in sorted(sources))):
         return False
     marker=digest(collect(run))
-    fresh=not (run.root/"binding.json").exists()
     if fresh:
         scout_sources(run)
         check(w.intent=="scout" or run.b["category"]!="other", "Category other has no script rules yet and would stop after paid reviews. Use game, travel, software or general if one fits")
-    if not (run.root/"scout.html").exists() or not (run.root/"observations.json").exists() or (fresh and marker!=digest(run.load("observations.json"))):
+    if not (run.root/"scout.html").exists() or not (run.root/"observations.json").exists() or (fresh and marker!=digest(read(run.root/"observations.json"))):
         report(run)
-    check(marker==digest(run.load("observations.json")),"Observations changed. Keep this run and bind a new revision.")
+    check(marker==digest(read(run.root/"observations.json")),"Observations changed. Keep this run and bind a new revision.")
     w.done.append("scout.html")
     if not (run.root/"recommendations.json").exists():
-        w.need("Watch two clips of every format you will recommend (adapters/watch.py), then write recommendations.json with evidence_id "+marker)
+        w.need(("The format is the user's own reference, already watched. Write" if sources=={"reference"} else "Watch two clips of every format you will recommend (adapters/watch.py), then write")+" recommendations.json with evidence_id "+marker)
         return False
     recommendations=recommend(run)
     if fresh:
@@ -43,7 +46,8 @@ def observations(w):
     if w.intent=="scout":
         return False
     if not (run.root/"choices.json").exists():
-        w.need("Show scout results. Check before_ideas in .work/advice.json before proposing premises. Name every entry of strong_formats to the user, used or passed over. Record choices.json with evidence_id "+marker+" and recommendation_id "+recommendations["recommendation_id"])
+        w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over.")+
+               " Check before_ideas in .work/advice.json before proposing premises. Record choices.json with evidence_id "+marker+" and recommendation_id "+recommendations["recommendation_id"])
         return False
     if not (run.root/"binding.json").is_file():
         bind(run)

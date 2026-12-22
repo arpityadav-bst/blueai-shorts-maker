@@ -8,7 +8,10 @@ TAGS = ("subject","decision","emotion","hook","reversal","payoff")
 
 def bind(run):
     run.stage("ideas")
-    if not (run.root/"binding.json").exists():
+    import order
+    first = not (run.root/"binding.json").exists()
+    if first:
+        order.followed(run)
         scout_sources(run)
     advice=recommend(run)
     check(advice["recommendation_id"]==run.load("choices.json")["recommendation_id"],"Show the latest recommendations first")
@@ -18,7 +21,8 @@ def bind(run):
     check(run.req["method"] in ("independent","local-with-critiques"), "Specify the actual exercise method")
     brief_id = run.bi("brief")["brief_id"]
     slots = {k: direction(run,k,observed) for k in run.slots}
-    first = not (run.root/"binding.json").exists()
+    if first:
+        order.kept(run)
     left = passed_over(run,observed) if first else {}
     study = studied(run,observed) if first else {}
     owner = {}

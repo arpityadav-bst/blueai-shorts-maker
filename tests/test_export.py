@@ -1,4 +1,4 @@
-"""The one test that runs ffmpeg, on six local frames. The other files block every outside program, so it stands alone."""
+"""The one test that runs ffmpeg, on six local frames. The other files block every outside program, this one lifts that for itself."""
 import sys, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -12,6 +12,7 @@ class Export(unittest.TestCase):
         if not shutil.which("ffmpeg"):
             self.skipTest("ffmpeg missing")
         folder = Path(tempfile.mkdtemp())
+        sys.local_tools = True
         try:
             run = lambda *a: subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
             run("-f", "lavfi", "-i", "color=white:s=1080x1920:r=30:d=0.2", "-pix_fmt", "yuvj420p", "-c:v", "libx264", "-preset", "ultrafast", folder / "in.mp4")
@@ -24,6 +25,7 @@ class Export(unittest.TestCase):
                 studio.encode(folder / "in.mp4", folder / "in.wav", folder / "short.mp4", 90)
             self.assertFalse(list(folder.glob("short*")))
         finally:
+            sys.local_tools = False
             shutil.rmtree(folder, ignore_errors=True)
 
 

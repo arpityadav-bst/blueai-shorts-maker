@@ -41,6 +41,8 @@ def run_command(a,run):
         run.work=run.root/".work"
         run.uid=read(run.work/"identity.json")["id"]
         result=dict(read(checkpoint),snapshot=True,endpoint=run.endpoint,local_media_authorized=run.allow_media,budget=summary(run))
+        if (run.root/"parts.json").exists():
+            result.update(note="Only the scout of a larger order. Run order "+run.root.name+" to see its films")
         if getattr(run,"archived",False):
             result.update(archived=True,ready={},local_media_authorized=False)
         return result
@@ -141,7 +143,7 @@ def inspect_step(a,run):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
+    parser.add_argument("action",choices=("order scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
         "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
@@ -160,7 +162,13 @@ def main():
     try:
         if a.action=="packet":
             check(a.lens,"Select one creative lens")
-        result=brand.concept(read(Path(a.run))) if a.action=="concept" else run_command(a,Run(a.run,snapshot=a.action=="status"))
+        if a.action=="order":
+            from order import order
+            check((HOME/"runs"/identifier(a.run)/"order.json").is_file(),f"Write runs/{a.run}/order.json first, copy references/examples/order.json and keep only what the user said")
+            with exclusive(HOME/"runs"/identifier(a.run)/".work/run.lock"):
+                result=order(a.run)
+        else:
+            result=brand.concept(read(Path(a.run))) if a.action=="concept" else run_command(a,Run(a.run,snapshot=a.action=="status"))
         print(json.dumps(result,ensure_ascii=False,allow_nan=False))
     except (ValueError,KeyError,IndexError,TypeError,AttributeError,ArithmeticError,OSError,ImportError,subprocess.SubprocessError) as e:
         print(json.dumps(dict(status="HOLD",action=a.action,slot=a.slot,reason=f"{type(e).__name__} {e}")))

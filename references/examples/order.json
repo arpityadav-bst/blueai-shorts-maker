@@ -1,0 +1,6 @@
+{
+ "brand": "Snacko",
+ "said": "Make 1 YouTube Short and 1 Reel for Snacko, like https://youtu.be/EXAMPLE1010",
+ "videos": {"youtube": 1, "instagram": 1},
+ "references": [{"link": "https://youtu.be/EXAMPLE1010"}]
+}

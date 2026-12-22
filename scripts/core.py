@@ -17,7 +17,7 @@ import brand
 from policy import check, describe, digest, file_id, read, require, text, unique, norm, local, PROFILES
 
 PLATFORMS = {"youtube": "yt", "instagram": "ig", "tiktok": "tt"}
-MODES = {"fresh", "saved", "campaign", "campaign+saved", "campaign+fresh"}
+MODES = {"fresh", "saved", "reference", "campaign", "campaign+saved", "campaign+fresh"}
 STAGES = ("scout", "ideas", "production")
 brand.source_id = lru_cache(maxsize=1)(brand.source_id)
 

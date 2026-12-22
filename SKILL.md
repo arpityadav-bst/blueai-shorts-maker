@@ -13,7 +13,24 @@ Scripts keep the order, the records and the limits. You do the creative work. Fr
 
 `python -B ready.py`, and `python -B ready.py --production` before making video. Fix what it lists with [README.md](README.md), then stop checking on later runs. Installs and downloads need the user's yes.
 
-Ask the user only for what is missing: the brand, how many videos per platform, and where to stop (scout, ideas or finished films). Then pick a short run name.
+## The order comes first
+
+Whatever the user asks, one video or a hundred, a new brand, a link, a style: pick a short run name and write `runs/RUN/order.json` with **only what they said**, never a guess ([fields](references/order.md)). Then run
+
+`python -B -X utf8 scripts/shorts.py order RUN`
+
+and do what it returns, until it says GO:
+
+| It says | You do |
+|---|---|
+| ASK | Ask its questions with its options, all at once. They fit what this computer really has. The user may answer in their own words |
+| NEED | Get that one fact or watch that clip |
+| PLAN | Show the plan and what can change, in the chat, in full. Wait for a clear yes. A changed wish gives a new plan |
+| GO | Start the run below |
+| PICK | Show the scouted formats, best first. The user chooses |
+| PARTS | More than 10 films become one small run per format. Shows each part and which is next |
+
+Say it in the user's language, not in field names. "You decide" is an answer too: put those words in `decide`. Every recommendation is taken, you show the plan and go on without waiting. After the yes the scripts hold the run to it. Never change it alone. If the scout cannot give what was agreed, say so and ask.
 
 ## The run
 
@@ -21,8 +38,8 @@ Every step is `python -B -X utf8 scripts/shorts.py ACTION RUN [SLOT]`. After eac
 
 | Step | You write in `runs/RUN/` | How |
 |---|---|---|
-| 1. Scope | `request.json`, `brief.json` | [scouting](references/scouting.md), and [the brief](../brand-integration/references/records.md): 15 sourced facts, for a game also 8 recorded moves (before, action, result, limit) |
-| 2. Scout | `saved.json` or `fresh.json`, `recommendations.json` | Search all three areas. **Watch** two clips of every format worth using: `adapters/watch.py URL URL` |
+| 1. Scope | `brief.json` (the order writes `request.json`) | [the brief](../brand-integration/references/records.md): 15 sourced facts, for a game also 8 recorded moves (before, action, result, limit) |
+| 2. Scout | `fresh.json`, `recommendations.json` (the order writes `saved.json` and `reference.json`) | [Scouting](references/scouting.md). Search all three areas. **Watch** two clips of every format worth using: `adapters/watch.py URL URL` |
 | 3. Direction | `choices.json` | Show the scout. The user picks, or says you may |
 | 4. Ideas | replies to the smart, clever and crazy tickets, `picks.json` | [selection](references/selection.md). A game idea needs a choice, a move and what it changed |
 | 5. Scripts | `SLOT/versions.json` with A, B, C | Keep the watched format's rounds and length. Time spoken lines with `adapters/voice.py measure FILE` first |
