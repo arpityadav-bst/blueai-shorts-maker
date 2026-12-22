@@ -236,8 +236,8 @@ def studied(run, raw):
             for e in clips:
                 path = run.root.parents[1] / "state/watched" / (url_id(row["platform"], e["url"]) + ".json")
                 doc = read(path) if path.is_file() else {}
-                if doc.get("scenes") and doc.get("speech") and all(text(doc.get(k)) for k in STUDY.split()):
-                    seen.append(dict({k: doc[k] for k in STUDY.split()}, rounds=doc.get("rounds", 0), url=e["url"], seconds=doc["seconds"],
+                if doc.get("scenes") and doc.get("speech") and type(doc.get("rounds")) is int and all(text(doc.get(k)) for k in STUDY.split()):
+                    seen.append(dict({k: doc[k] for k in STUDY.split()}, rounds=doc["rounds"], url=e["url"], seconds=doc["seconds"],
                                      scenes=[" | ".join(str(s.get(k) or "") for k in ("start", "picture", "spoken")) for s in doc["scenes"]]))
                 else:
                     missing.append(e["url"])
