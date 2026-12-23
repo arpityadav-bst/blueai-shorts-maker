@@ -115,7 +115,7 @@ def borrow(o, folder):
     asked = read(src / "order.json") if (src / "order.json").is_file() else {}
     check(not (o.get("product") and asked.get("product")) or norm(o["product"]) == norm(asked["product"]), f"scout_from: that scout and its brief are for the product {asked.get('product')!r}, this order is for {o.get('product')!r}")
     check(theirs["brand"] == o["brand"] and (datetime.now().astimezone() - began).days < 30, f"scout_from: that scout is for {theirs['brand']} and began {began.date()}. Only a scout of the same brand from the last 30 days is taken over")
-    for name in ("fresh.json", "recommendations.json", "brief.json"):
+    for name in ("fresh.json", "recommendations.json", "brief.json", "batch.json"):  # batch.json: the look and the voice the user chose for this brand
         if (src / name).is_file() and not (folder / name).exists():
             shutil.copyfile(src / name, folder / name)
     if (src / "assets").is_dir() and not (folder / "assets").exists():
@@ -156,6 +156,11 @@ def noted(brand, word):
 def from_notes(raw):
     """The order with the noted answers filled into what the user left open. Returns it and the names of what came from the notes."""
     asked, took = dict(raw), []
+    advice = core.HOME / "runs" / core.identifier(str(raw["scout_from"])) / "recommendations.json" if raw.get("scout_from") else None
+    if advice and not raw.get("formats") and advice.is_file():  # a reused scout: as many formats as it recommends, nothing is scouted again for one more
+        ranked = [len([1 for row in rows.values() if isinstance(row, dict) and row.get("status") == "recommend"]) for sources in read(advice).get("platforms", {}).values() for rows in sources.values()]
+        if ranked and min(ranked) > 0:
+            asked["formats"] = min(ranked); took.append("formats (the reused scout recommends " + str(min(ranked)) + ")")
     for key, value in noted(raw.get("brand", ""), "order").items():
         v = asked.get("videos") or {}
         if key == "platform" and isinstance(value, str) and value in PLATFORMS and "any" in v:
@@ -174,13 +179,18 @@ def order(name):
     if (folder / "order.json").is_file():
         took = from_notes(read(folder / "order.json"))[1]
         settings = noted(read(folder / "order.json").get("brand", ""), "batch")
-        if settings and not (folder / "batch.json").exists():  # the voice and the look the owner already chose for this brand
-            write_json(folder / "batch.json", settings, replace=True); took.append("batch.json (" + ", ".join(settings) + ")")
+        have = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
+        lacking = {k: v for k, v in settings.items() if k not in have}
+        if lacking and not (folder / "binding.json").exists():  # the voice and the look the owner already chose for this brand: added, never written over
+            write_json(folder / "batch.json", {**have, **lacking}, replace=True); took.append("batch.json (" + ", ".join(lacking) + ")")
         only = noted(read(folder / "order.json").get("brand", ""), "order").get("platform")
         if only and out.get("state") == "ASK":  # no number yet: the question may only offer the platform the notes allow
             out = dict(out, only_platform=f"The standing notes say {only} only. Ask how many, never where, and write the answer as videos: {{\"{only}\": N}}")
         if isinstance(out.get("plan"), list) and str(settings.get("voice", "")).startswith("fal:"):  # the plan never calls a bought voice free
             out = dict(out, plan=[x.replace("The voice is the free one.", f"The voice is a bought one, {settings['voice'].split(':')[-1]} through fal.ai, as your notes say: about 5 US cents a film.") for x in out["plan"]])
+        reused = read(folder / "order.json").get("scout_from")
+        if reused and isinstance(out.get("plan"), list):  # the plan never promises a new search when it takes over an earlier scout
+            out = dict(out, plan=[x for x in (y.replace("Formats come from a fresh scout.", f"Formats come from the scout already made for this brand (run {reused}): nothing is searched or watched again.") for y in out["plan"]) if x != "The scout opens public pages in a browser."])
         if took:
             out = dict(out, from_notes="Taken from the standing notes, not asked: " + ", ".join(took) + ". Say so to the user in one line")
     notes = brand_notes(read(folder / "order.json").get("brand", "")) if (folder / "order.json").is_file() else ""

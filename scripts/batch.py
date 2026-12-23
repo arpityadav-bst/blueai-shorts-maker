@@ -85,8 +85,7 @@ class Batch:
         self.fine = grade in ("high", "fine", "high fidelity")  # the grade of 3D this run is drawn in
         core.check(self.s.setdefault("grade", "high" if self.fine else "plain") == ("high" if self.fine else "plain"),
                    f"This run was started in the {self.s['grade']} grade. Films of one run are all drawn in one grade: put batch.json back, or start a new run for the other grade")
-        if self.lang == "hi":
-            F.ears("hi")  # the Hindi speech check needs its model on this computer before anything is made
+        F.ears(self.lang)  # the speech check needs its model on this computer before anything is made, in every language
         import order
         notes = order.brand_notes(self.brief["brand"])
         if notes:
@@ -132,7 +131,7 @@ class Batch:
                     rows.append(f"{r['title']}: {r['subject']}. {r['turn']} Ends: {r['ending']}")
         used = self.root / "used-ideas.md"
         if used.is_file():
-            rows += [x[2:].strip() for x in used.read_text(encoding="utf-8").splitlines() if x.startswith("- ")]
+            rows += [x.lstrip("- ").strip() for x in used.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]  # the order writes plain lines, a person may write a list
         import batch_past
         return batch_past.others(self.root, self.brief["brand"]) + rows  # the team's list and the other parts of the same order, then this skill's own films
 
@@ -150,6 +149,13 @@ class Batch:
                 pass  # already pausing (a limit, the stop file): what fails while it winds down is not a broken skill
             elif len(self.seen[key]) >= 3 or not film:
                 self.stop, self.paused = text[:400], False
+
+    def technical(self, film, error):
+        """True when this fault is the machine's (the voice, the speech check, a busy maker) and the film has not been tried again twice for it."""
+        if isinstance(error, J.Limit) or self.stop or not re.search(r"voice|speech|words were heard|could not be fetched", str(error), re.I):
+            return False
+        film["tech"] = film.get("tech", 0) + 1
+        return film["tech"] <= 2
 
     def decide(self, film, what, found):
         """The answerer decides for the owner. Every decision is kept for the report."""
@@ -290,7 +296,7 @@ class Batch:
         out = {}
         def chunk(part):
             rows = [dict(id=f["slot"], script=[dict(heard=b["say"], seen=b["show"]) for b in f["beats"]]) for f in part]
-            facts = [dict(id=f["slot"], script=[dict(said=b["say"], shown=b["show"], **({"read_aloud_as": b["voice"]} if b.get("voice") else {})) for b in f["beats"]], true_things=J.facts_of(self.brief, f["facts"])) for f in part]
+            facts = [dict(id=f["slot"], script=[dict(said=b["say"], shown=b["show"], **({"read_aloud_as": b["voice"]} if b.get("voice") else {})) for b in f["beats"]], true_things=J.facts_of(self.brief)) for f in part]  # every true thing of the brand: a script may show one it did not list
             with ThreadPoolExecutor(2) as two:
                 a = two.submit(self.jobs.ask, "reader", ",".join(f["slot"] for f in part), J.read(rows, self.brief), ["scripts"], kind="reader", blind=True)
                 b = two.submit(self.jobs.ask, "truth", ",".join(f["slot"] for f in part), J.truth(facts), ["scripts"], kind="reader", blind=True)
@@ -301,7 +307,7 @@ class Batch:
                 if not yes(r.get("understood")): found.append(f"A 13 year old did not follow it: {r.get('unclear') or r.get('why', '')}. They retold it as: {r.get('retell', '')}")
                 if not yes(r.get("like")): found.append(f"A 13 year old would not watch it to the end: {r.get('why', '')}")
                 if not yes(r.get("curious")): found.append("The first line did not make the reader curious")
-                clean = J.exactly(t.get("true"), "yes") and J.exactly(t.get("banned"), "no") and (self.lang != "hi" or J.exactly(t.get("same"), "yes"))  # no answer, or "yes, but", is not a pass
+                clean = J.exactly(t.get("unsupported"), "no") and J.exactly(t.get("banned"), "no") and (self.lang != "hi" or J.exactly(t.get("same"), "yes"))  # no answer, or "no, but", is not a pass
                 if not clean: found.append(f"Truth or a banned thing: {t.get('problem') or 'the checker gave no clear yes for this script'}")
                 out[f["slot"]] = dict(found=found, retell=str(r.get("retell", "")), must=not clean or not yes(r.get("understood")))
             ids = {f["slot"] for f in part}
@@ -325,7 +331,9 @@ class Batch:
                     try:
                         self.write(film)
                     except Exception as error:
-                        self.fault(film, error); self.next_idea(film)
+                        self.fault(film, error)
+                        if not self.technical(film, error):  # a voice or speech fault is no fault of the idea: the same idea is tried again
+                            self.next_idea(film)
             with ThreadPoolExecutor(self.lanes) as pool:
                 list(pool.map(one, todo))
             todo = [f for f in todo if f["state"] == "read"]
@@ -347,7 +355,11 @@ class Batch:
                     self.note("decisions.jsonl", film=film["slot"], title=film["idea"]["title"], about="script", found=v["found"], decision="replace", reason="Two fixes did not clear it")
                     self.next_idea(film); return
                 try:
-                    choice, fix = self.decide(film, "script", v["found"])
+                    if v["must"] and not film["fixes"]:  # a first finding that must be fixed needs no judge: it goes straight back to the writer
+                        choice, fix = "fix", " ".join(v["found"])
+                        self.note("decisions.jsonl", film=film["slot"], title=film["idea"]["title"], about="script", found=v["found"], decision="fix", reason="A first finding that must be fixed, sent back without asking the answerer")
+                    else:
+                        choice, fix = self.decide(film, "script", v["found"])
                 except J.Limit as error:  # out of jobs: the film stays as it is and is read again on the next start
                     self.fault(film, error); return
                 except Exception as error:  # no answer: the finding itself is the fix
@@ -513,6 +525,8 @@ class Batch:
             except Exception as error:
                 if not isinstance(error, Replaced):  # a replaced film is the batch working as meant
                     self.fault(film, error)
+                    if self.technical(film, error):
+                        continue  # the same film once more: a voice or speech fault is no fault of the idea
                 try:
                     if self.next_idea(film):
                         self.settle([film])

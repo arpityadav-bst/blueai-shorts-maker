@@ -30,36 +30,39 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
 import core, paths
 
+VIDEO = ".mp4"
 RANK = dict(claimed=0, built=1, shared=2, posted=3)  # a row only ever moves up, or to dropped while it is not out yet
 
 
 def films(names):
-    """Every finished film of the runs, with what the team's list and the upload need."""
-    rows, brand = [], None
+    """Every finished film of the runs, with what the team's list and the upload need, and the films that are not finished yet."""
+    rows, waiting, brand = [], [], None
     for name in dict.fromkeys(core.identifier(n) for n in names):
         root = ROOT / "runs" / name
-        post, state = root / "films/posting.json", root / "batch/state.json"
-        core.check(post.is_file() and state.is_file(), f"runs/{name} has no finished films: its batch must end first")
+        state = root / "batch/state.json"
+        core.check(state.is_file(), f"runs/{name} has no batch yet: its films must be made first")
         brief = core.read(root / "brief.json")
         core.check(brand in (None, brief["brand"]), "These runs are for different brands: deliver one brand at a time")
-        brand, made = brief["brand"], core.read(state)["films"]
-        for slot, p in core.read(post).items():
-            film, video = made.get(slot) or {}, root / "films" / p["file"]
-            core.check(film.get("state") == "done", f"runs/{name} {slot} is not finished (it is at: {film.get('state')}). Start its batch again and let it end before delivering")
-            core.check(video.is_file(), f"{video} is missing")
-            core.check(str(p.get("title") or film.get("title") or "").strip(), f"runs/{name} {slot} has no title")
+        brand = brief["brand"]
+        for slot, film in core.read(state)["films"].items():
+            video = root / "films" / (slot + VIDEO)
+            if film.get("state") != "done" or not video.is_file():
+                waiting.append(f"{name}/{slot} (at: {film.get('state')})"); continue  # a film sent back to its writer may still have an old file lying there
+            p = film.get("post") or {}  # the title and caption written for this version of the film, from the batch's own state
+            title = str(p.get("title") or film.get("title") or "").strip()
+            core.check(title, f"runs/{name} {slot} has no title")
             try:
                 fmt = core.read(root / slot / "slot.json")["direction"]
                 fmt = next((str(fmt[s]) for s in ("fresh", "saved", "reference", "campaign") if fmt.get(s)), "format")
             except (OSError, KeyError, ValueError):
                 fmt = "format"
-            idea, tags, title = film.get("idea") or {}, [h for h in p.get("hashtags") or []][:3], str(p.get("title") or film.get("title")).strip()
-            rows.append(dict(key=f"{re.sub(r'[^a-z0-9]+', '', brand.lower().split()[0])}-{name}-{slot}", run=name, slot=slot, platform=p["platform"],
-                             file=str(video), seconds=p.get("seconds"), title=title, description=str(p.get("description") or ""), hashtags=tags,
+            idea, tags = film.get("idea") or {}, [h for h in p.get("hashtags") or []][:3]
+            rows.append(dict(key=f"{re.sub(r'[^a-z0-9]+', '', brand.lower().split()[0])}-{name}-{slot}", run=name, slot=slot, platform=film.get("platform") or "instagram",
+                             file=str(video), seconds=film.get("seconds"), title=title, description=str(p.get("description") or ""), hashtags=tags,
                              template="other:" + re.sub(r"[^a-z0-9-]+", "-", fmt.lower()).strip("-"), concept=f"{idea.get('subject', '')}. {idea.get('turn', '')}".strip(". ")[:600] or title,
                              hook=next((b["say"] for b in film.get("beats", []) if b.get("say")), "") or title))
-    core.check(rows, "No finished film in these runs")
-    return brand, rows
+    core.check(rows, "No finished film in these runs" + (": " + ", ".join(waiting[:8]) if waiting else ""))
+    return brand, rows, waiting
 
 
 def caption(row):
@@ -145,8 +148,14 @@ def send(rows, note, yes):
     for name in dict.fromkeys(r["run"] for r in rows):
         mine = [r for r in rows if r["run"] == name]
         manifest = ROOT / "runs" / name / "films/upload.json"
+        log = Path(str(manifest) + ".log.jsonl")
+        up = {json.loads(x)["key"]: json.loads(x)["asset_id"] for x in (log.read_text(encoding="utf-8").split("\n") if log.is_file() else []) if x.strip() and json.loads(x).get("state") == "ready"}
+        ids.update({k: v for k, v in up.items() if any(r["key"] == k for r in mine)})
+        todo = [r for r in mine if r["key"] not in up]  # a film that already went up is never sent again, whatever the upload script would do
+        if not todo:
+            back.append(f"{name}: all of its films were already uploaded"); continue
         core.write_json(manifest, dict(campaign=note["campaign"], campaign_id=note["campaign_id"], niche=note["niche"], folder="", approved_by=yes, videos=[
-            dict(key=r["key"], platform=r["platform"], file=r["file"], title=caption(r)[0], description=caption(r)[1], realistic_ai_people=False) for r in mine]), replace=True)
+            dict(key=r["key"], platform=r["platform"], file=r["file"], title=caption(r)[0], description=caption(r)[1], realistic_ai_people=False) for r in todo]), replace=True)
         tool = [sys.executable, "-X", "utf8", str(note["uploader"]), str(manifest)]
         run = lambda *more: subprocess.run([*tool, *more], capture_output=True, text=True, encoding="utf-8", errors="replace")
         dry = run()
@@ -156,7 +165,6 @@ def send(rows, note, yes):
         if went.returncode:
             failed.append(f"{name}: the upload script ended with an error: {((went.stdout or '') + (went.stderr or ''))[-300:].strip()}")
         failed += [f"{name}: {x[:200]}" for x in (went.stdout or "").splitlines() if x.startswith("FAILED")]
-        log = Path(str(manifest) + ".log.jsonl")
         for line in log.read_text(encoding="utf-8").split("\n") if log.is_file() else []:
             if line.strip() and json.loads(line).get("state") == "ready":
                 ids[json.loads(line)["key"]] = json.loads(line)["asset_id"]
@@ -176,13 +184,13 @@ def main(args):
     try:
         import order
         from ledger import exclusive
-        brand, rows = films(names)
+        brand, rows, waiting = films(names)
         note = order.noted(brand, "deliver")
         note.setdefault("made_by", "the operator")
         ready = all(note.get(k) for k in ("uploader", "campaign", "campaign_id", "niche"))
         if not flags & {"--claim", "--upload", "--cancel"}:
             screen = [dict(n=i, film=f"{r['run']}/{r['slot']}", platform=r["platform"], seconds=r["seconds"], goes_out_as=caption(r)[0], **({"description": caption(r)[1]} if caption(r)[1] else {})) for i, r in enumerate(rows, 1)]
-            print(json.dumps(dict(status="SCREEN", brand=brand, films=screen, upload_to=note.get("campaign") if ready else "nowhere: the brand's notes have no complete 'deliver:' line, so this step can only keep the team's list",
+            print(json.dumps(dict(status="SCREEN", brand=brand, films=screen, **({"not_finished": waiting, "say": "Tell the user these films are not finished and are left out"} if waiting else {}), upload_to=note.get("campaign") if ready else "nowhere: the brand's notes have no complete 'deliver:' line, so this step can only keep the team's list",
                                   ask="Show the user these titles and captions and where they go, and ask one thing: upload or cancel. An upload cannot be undone",
                                   upload='--upload --yes "their words"', cancel="--cancel"), ensure_ascii=False, indent=1))
             return 0

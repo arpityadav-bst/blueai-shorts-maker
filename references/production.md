@@ -1,5 +1,7 @@
 # Local production handoff
 
+> This page describes the step by step way, used only when the user asked to approve every script. The usual way is the batch ([batch.md](batch.md)), and the upload is the deliver step (SKILL.md, step 5).
+
 Use only for authorized production through [execution](execution.md). The coordinator seeds plans, collects the required ballots and writes the comparison records. Treat named diagnostic commands as read-only checks of existing work. All per-slot commands take RUN SLOT. Files are inside that slot folder unless stated otherwise. Keep one renderer job at a time. Use the [brand review criteria](../../brand-integration/references/reviews.md) for the exact responsibilities and question sets.
 
 ## First examples

@@ -165,10 +165,6 @@ def questions(o, h):
     if not o.get("market") and not h["before"]:
         out.append(question("market", "Which country and language is it for?", [option("Worldwide, English", "Worldwide, English", "No local prices or offers"),
             option("India, English", "India, English", "What is sold and true in India"), option("India, Hinglish", "India, Hinglish", "Hindi the way people speak it, in Roman letters on screen"), option("United States, English", "United States, English", "What is sold and true in the US")], "Worldwide, English"))
-    if h["new"] and not o.get("look") and o.get("stop", "films") == "films":
-        out.append(question("look", "How should the product look on screen?", [
-            option("simple shapes", "Simple 3D shapes", "Reads as that kind of product with the name on it, not an exact copy of the model"),
-            option("own files", "My own photos or logo", "You give files you are allowed to use, they are placed inside the 3D scene")], "simple shapes"))
     for r in o["references"]:
         if not r.get("link") and not r.get("means"):
             out.append(question("references", f"I have no watched example of the style '{r['style']}'. How do I get it right?", [
@@ -345,7 +341,7 @@ def lines(o, h, slots):
         out.append("One story for both platforms, told in a format that works on each.")
     if o.get("look"):
         out.append("The product on screen: " + ("simple 3D shapes with the name on it, not an exact copy of the real one" if o["look"] == "simple shapes" else
-                   "your own photos or logo, please send them" if o["look"] == "own files" else o["look"]) + ".")
+                   "its own pictures, which I look up on its own site" if o["look"] == "own files" else o["look"]) + ".")
     if big and o["stop"] != "scout":
         out.append("That is too many for one go, so each format becomes its own job, made one after another without asking you. "
                    "One stuck film never stops another, and you can stop after any format.")
@@ -353,7 +349,7 @@ def lines(o, h, slots):
         films="Goes up to finished films on this computer, all in one go and without stopping to ask. A film that fails its checks is fixed or replaced, so you get the number you asked for. Nothing is uploaded.")[o["stop"]])
     if o["stop"] == "films":
         out.append("You asked to approve every script: I wait for your yes on each one before I build it. That is the slow way, the films are then made one at a time and not in one go." if o.get("scripts") == "wait" else
-                   "A 13 year old test reader and a fact checker read every script, not you, and what they find is decided the way you would. The voice is the free one. No end card: each film ends on its story (say so if you want a brand card at the end).")
+                   "A 13 year old test reader and a fact checker read every script, not you, and what they find is decided the way you would. The voice is the free one. No end card: each film ends on its story.")
     if o["stop"] == "films" and lacking():
         size = ", free, about 2 GB" if any("Renderer not set up" in x for x in lacking()) else ", small and free"
         out.append(f"Making films here needs a one-time setup{size}. Saying yes to this plan lets me do it for you. If another folder on this computer already has it, "

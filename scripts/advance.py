@@ -45,9 +45,9 @@ def observations(w):
     w.done.append(".work/advice.json")
     if w.intent=="scout":
         return False
-    if not (run.root/"choices.json").exists() and run.req.get("order",{}).get("part") and "+" not in "".join(sources):
+    if not (run.root/"choices.json").exists() and (run.req.get("order",{}).get("part") or run.req.get("delegate_picks")) and "+" not in "".join(sources) and sources!={"reference"}:
         import choices_auto
-        choices_auto.write(run,marker,recommendations)  # a part has one format, already chosen with the plan: nobody types its choices
+        choices_auto.write(run,marker,recommendations)  # a part has one format, and an order the user left to the skill follows the scout: nobody types these choices
         w.done.append("choices.json")
     if not (run.root/"choices.json").exists():
         w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over. Ask the one art style question now, from looks_seen_working in .work/advice.json, and put the answer into batch.json as art_style (SKILL.md, step 2b).")+

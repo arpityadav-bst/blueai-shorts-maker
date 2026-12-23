@@ -35,18 +35,17 @@ class Deliver(unittest.TestCase):
         temp = TemporaryDirectory(); self.addCleanup(temp.cleanup); self.home = Path(temp.name)
         run = self.home / "runs/r1"; (run / "films").mkdir(parents=True); (run / "batch").mkdir()
         (run / "brief.json").write_text(json.dumps(dict(brand="Sunny Stays Goa")), encoding="utf-8")
-        films, post = {}, {}
+        films = {}
         for slot, platform in (("ig-01", "instagram"), ("yt-01", "youtube")):
             (run / slot).mkdir(); (run / slot / "slot.json").write_text(json.dumps(dict(direction=dict(fresh="same-nag"))), encoding="utf-8")
             (run / "films" / f"{slot}.film").write_bytes(b"film")  # the suite never touches a video file
-            films[slot] = dict(title="Papa Ka Plan", idea=dict(subject="Papa", turn="He gives in"), beats=[dict(say="Papa kahan gaye?")], state="done")
-            post[slot] = dict(platform=platform, file=f"{slot}.film", seconds=24, title="Papa kahan gaye?", description="Har trip pe yahi hota hai", hashtags=["#a", "#b", "#c", "#d"])
+            films[slot] = dict(title="Papa Ka Plan", idea=dict(subject="Papa", turn="He gives in"), beats=[dict(say="Papa kahan gaye?")], state="done", platform=platform, seconds=24,
+                               post=dict(title="Papa kahan gaye?", description="Har trip pe yahi hota hai", hashtags=["#a", "#b", "#c", "#d"]))
         (run / "batch/state.json").write_text(json.dumps(dict(films=films)), encoding="utf-8")
-        (run / "films/posting.json").write_text(json.dumps(post), encoding="utf-8")
         self.list = self.home / "videos.jsonl"; self.list.write_text(json.dumps(dict(id="old-1", status="shared")) + "\n", encoding="utf-8")
         self.tool = self.home / "up.py"
         self.note = dict(made_by="asha", uploader=str(self.tool), campaign="Sunny_Camp", campaign_id="c1", niche="travel")
-        for target, name, value in ((deliver, "ROOT", self.home), (deliver.paths, "REGISTRY", self.list), (deliver.subprocess, "run", stand_in)):
+        for target, name, value in ((deliver, "ROOT", self.home), (deliver.paths, "REGISTRY", self.list), (deliver.subprocess, "run", stand_in), (deliver, "VIDEO", ".film")):
             p = patch.object(target, name, value, create=True); p.start(); self.addCleanup(p.stop)
         p = patch.object(order, "noted", lambda brand, word: dict(self.note) if word == "deliver" else {}); p.start(); self.addCleanup(p.stop)
 
@@ -99,6 +98,8 @@ class Deliver(unittest.TestCase):
             self.call("r1", flag)
             again = [r for r in self.rows() if r["id"] != "old-1"]
             self.assertEqual({r["status"] for r in again}, {"shared"}); self.assertTrue(all("asset-" in r["notes"] for r in again))
+        code, again = self.call("r1", "--upload", "--yes", "go, upload both")  # asked twice: nothing is sent a second time
+        self.assertEqual((again["status"], again["uploaded"]), ("UPLOADED", 2)); self.assertIn("already uploaded", again["read_back"][0])
         self.note.pop("uploader")
         self.assertIn("nowhere", self.call("r1")[1]["upload_to"])
 
@@ -107,7 +108,7 @@ class Deliver(unittest.TestCase):
         made = json.loads(state.read_text(encoding="utf-8")); made["films"]["ig-01"]["state"] = "script"
         state.write_text(json.dumps(made), encoding="utf-8")
         code, got = self.call("r1")
-        self.assertEqual((code, got["status"]), (1, "HOLD")); self.assertIn("not finished", got["reason"])  # a film sent back to its writer still has an old file lying there
+        self.assertEqual((code, got["status"], len(got["films"])), (0, "SCREEN", 1)); self.assertIn("r1/ig-01", got["not_finished"][0])  # a film sent back to its writer still has an old file lying there: it is left out, by name
         made["films"]["ig-01"]["state"] = "done"; state.write_text(json.dumps(made), encoding="utf-8")
         self.list.write_text(json.dumps(dict(id="sunny-r1-ig-01", status="built", made_by="someone else")) + "\n", encoding="utf-8")
         got = self.call("r1", "--claim", "--yes", "claim them")[1]

@@ -31,7 +31,7 @@ def amp(step):
 def v3(value, scale=False):
     if scale and isinstance(value, (int, float)) and not isinstance(value, bool):
         value = [value] * 3
-    ok = isinstance(value, list) and len(value) == 3 and all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) and abs(n) <= 400 for n in value)
+    ok = isinstance(value, list) and len(value) == 3 and all(isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n) and abs(n) <= 5000 for n in value)  # a stage may set its places far apart
     return [round(float(n), 4) for n in value] if ok else None
 
 
@@ -79,16 +79,14 @@ def when(beat, t, err):
             err(f'beat {beat["n"]}: "t": {t!r} is not a time. Use seconds from the start of the beat, "end", "end-0.4"' + (', "word" or "word+0.3"' if "voice_starts_frame" in beat else " (this beat has no spoken line, so no \"word\")"))
             return first
         f = (beat["voice_starts_frame"] if m[1] == "word" else end) + (-1 if m[2] == "-" else 1) * round(float(m[3] or 0) * FPS)
-    if not first <= f <= end:
-        err(f'beat {beat["n"]}: "t": {t!r} is outside the beat, which lasts {(end - first + 1) / FPS:.2f} s')
-    return min(max(f, first), end)
+    return min(max(f, first), end)  # a time past the end of its beat happens at the end: settled here, not sent back to the writer
 
 
 def blocks_of(name, rows, err, photos=None):
     """A new thing made of a few shapes: checked, and measured for the camera. A block may be a real picture."""
     out, lo, hi, wide = [], 1e9, -1e9, 0
-    if not isinstance(rows, list) or not 1 <= len(rows) <= 16:
-        err(f'thing "{name}": "blocks" is a list of 1 to 16 shapes'); return [], [1, 1, .5]
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 24:
+        err(f'thing "{name}": "blocks" is a list of 1 to 24 shapes. A new thing is simple: the fewest shapes that read as it'); return [], [1, 1, .5]
     for b in rows:
         at, turn = v3(b.get("at", [0, 0, 0])), v3(b.get("turn", [0, 0, 0]))
         color = b.get("color", "#FFFFFF")
@@ -210,7 +208,9 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
             err(f'"beats": every entry needs "n", one of {sorted(beats)}'); continue
         for c in row.get("cam") or []:
             cams.append((when(beat, c.get("t", 0), err), beat["n"], c))
-        todo = sorted(((when(beat, s.get("t", 0), err), i, s) for i, s in enumerate(row.get("do") or []) if isinstance(s, dict)), key=lambda x: x[:2])
+        word = beat.get("voice_starts_frame")
+        hold = word if str(beat.get("feel")) == "surprise" and word and word - beat["first_frame"] >= 4 else 0  # the surprise: the picture holds still until the word, so an earlier step happens on it
+        todo = sorted(((max(when(beat, s.get("t", 0), err), hold), i, s) for i, s in enumerate(row.get("do") or []) if isinstance(s, dict)), key=lambda x: x[:2])
         did[beat["n"]] = did.get(beat["n"], []) + [a for a, _, _ in todo]
         for a, _, s in todo:
             where, name = f'beat {beat["n"]}, step at {s.get("t", 0)}', s.get("who")
@@ -355,9 +355,7 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         where = f"beat {n}, camera at {c.get('t', 0)}"
         b = cams[i + 1][0] if i + 1 < len(cams) else frames
         if b - a < 9:
-            if b > a:
-                err(f"{where}: this shot lasts {b - a} frames, a flash. Give a shot at least 0.3 s or drop it")
-            continue
+            continue  # a shot under 0.3 s is a flash: it is left out, the shot before it runs on
         see = []
         for x in c.get("see") or []:
             base, _, part = x.partition(".") if isinstance(x, str) else ("", "", "")

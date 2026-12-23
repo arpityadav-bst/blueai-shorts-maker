@@ -39,7 +39,7 @@ class Stand:
                 out[slot] = dict(understood="no" if no else self.form, retell="he lifts logs", like="yes", curious="yes", unclear="the barn" if no else "", why="")
             return dict(scripts=out, alike=[])
         if role == "truth":
-            return dict(scripts={slot: dict(true="yes", banned="no", same="yes", problem="") for slot in film.split(",")})
+            return dict(scripts={slot: dict(unsupported="no", banned="no", same="yes", problem="") for slot in film.split(",")})
         if role == "answerer":
             return dict(decision=self.answer, fix="Say why the barn matters", reason="one line is unclear")
         if role == "viewer answers":
@@ -219,7 +219,7 @@ class BatchTest(unittest.TestCase):
         class Vague(Stand):
             def ask(self, role, film, prompt, need, **how):
                 got = super().ask(role, film, prompt, need, **how)
-                if role == "truth": got["scripts"] = {k: dict(v, true="Yes, but it promises more") for k, v in got["scripts"].items() if k != "yt-01"}
+                if role == "truth": got["scripts"] = {k: dict(v, unsupported="No, but it promises more") for k, v in got["scripts"].items() if k != "yt-01"}
                 return got
         b, out = self.go(Vague(answer="ship"))
         self.assertEqual(out["made"], 0, "a missing answer and a yes with a but are both no pass, and the answerer cannot ship them")

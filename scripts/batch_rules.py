@@ -23,8 +23,16 @@ def settings(root, name, cfg, state, lang):
     core.check(state.setdefault("voice", voice) == voice and state.setdefault("speed", speed) == speed,
                f"This run's lines were spoken and timed in the voice {state.get('voice') or 'free'!r} at speed {state.get('speed')}. A voice or speed changed by hand in batch.json would put new sound on old timing: "
                f"use `python -B -X utf8 scripts/batch_voice.py {name} VOICE --speed N`, or put batch.json back")
+    request = core.read(root / "request.json") if (root / "request.json").is_file() else {}
+    core.check(request.get("stage", "production") == "production", f"This order stops at the {request.get('stage')}: the plan the user said yes to makes no films. Change stop to films in order.json and get a new yes, or end here")
+    import order
+    brief = core.read(root / "brief.json")
+    noted = order.noted(brief.get("brand", ""), "batch").get("voice")
+    core.check(not noted or noted == voice or str(cfg.get("voice_yes", "")).strip(), f"The brand's standing notes name the voice {noted!r}, batch.json has {voice or 'the free one'!r}. Use the noted voice, or put the user's own words choosing another into voice_yes")
     agreed, asked = root / ".work/agreed.json", root / "order.json"
     market = str((core.read(agreed).get("order") or {}).get("market") or "") if agreed.is_file() else ""
     market = market or (str(core.read(asked).get("market", "")) if asked.is_file() else "")  # the agreed order holds what the standing notes filled in
+    spoken = str(brief.get("language") or (market.split(",", 1)[1] if "," in market else "")).strip()
+    core.check(not spoken or re.match(r"\W*(english|hindi|hinglish)\b", spoken, re.I), f'The narrator speaks English or Hindi (Hinglish) only, and this order asks for "{spoken}". Tell the user before anything is made: a film in English, or no film')
     core.check(lang == "hi" or not re.search(r"(?<!no )(?<!not )\b(hindi|hinglish)\b", market, re.I),
                f'The order says "{market}" but brief.json has no "language": "Hinglish" (or "Hindi"), so the narrator would speak English. Put the language into the brief')

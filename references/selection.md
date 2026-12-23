@@ -1,5 +1,7 @@
 # Selection
 
+> This page describes the step by step way (`advance`, `accept`), used only when the user asked to approve every script. The usual way is the batch: [batch.md](batch.md).
+
 In local-with-critiques mode, keep the three exercises independent. By default one fresh reader per slot examines all nine expansions. Keep each verdict and reason. A missing item blocks the slot. Set `critique_mode` to `separate` in request.json before binding if independent readers per exercise are needed.
 
 In separate mode, when all nine expansions use the same fact, player action and visible result, run the existing Smart critique first for that slot. For a pair, wait for both first reviews before releasing remaining critiques. A shared hold pauses new jobs for that pair. An individual rejection excludes its origin only. All required independent judgments still apply before approval. Distinct actions can proceed in parallel. The runner omits repeated evidence quotes from review packets while retaining each complete visual story and source in the original local records.

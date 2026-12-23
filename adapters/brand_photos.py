@@ -1,14 +1,16 @@
 """Save a brand's own pictures, found while researching it, so a film may show the real place or thing.
 
   python -B -X utf8 adapters/brand_photos.py RUN "URL::what the picture shows" ["URL::what it shows" ...]
+  python -B -X utf8 adapters/brand_photos.py RUN --page PAGE "URL::what it shows" ...     for pictures the brand's own page shows from a picture host
 
 Give the picture's own address (the image file, not the page) and one plain sentence of what is in it, written after you looked at it.
 Up to eight pictures a brand are plenty: the places and things a story can turn on.
 
 The owner's standing rule: what is found during the research for a brand may be used for that brand's own videos, and the answerer clears it,
 nobody is asked. So this saves each picture into runs/RUN/assets/, and writes it into brief.json under "assets" as checked, allowed and cleared
-by the answerer, with the address it came from. Only pictures from the pages the brief itself rests on are taken (the sources of its facts and
-the product's own page): the brand's pictures, never a creator's, a news site's or another brand's.
+by the answerer, with the address it came from. Only the brand's own pictures are taken: from the brand's own site (the product's page named in
+the order, or else the site most of the brief's facts were read from), or, with --page, a picture that a page of that site itself shows from a
+picture host. Never a creator's, a news site's or another brand's.
 A picture is only ever a thing inside the drawn world (a frame, a phone, a postcard, a window), never a card and never the ending.
 """
 import json, re, sys, urllib.request
@@ -44,6 +46,8 @@ def allowed(folder, brief):
 
 
 def main(args):
+    page = args[args.index("--page") + 1] if "--page" in args and args.index("--page") + 1 < len(args) else ""
+    args = [a for a in args if a not in ("--page", page)]
     if len(args) < 2 or any("::" not in a for a in args[1:]) or len(args) > 9:
         print(__doc__)
         return 2
@@ -54,19 +58,29 @@ def main(args):
         return 1
     brief, sites = core.read(path), None
     sites = allowed(folder, brief)
-    assets, saved, refused = dict(brief.get("assets") or {}), {}, {}
+    assets, saved, refused, shown = dict(brief.get("assets") or {}), {}, {}, ""
+    if page:  # the brand's own page: what it shows may come from a picture host
+        try:
+            if urlsplit(page).scheme != "https" or not own(urlsplit(page).hostname, sites):
+                raise ValueError("--page must be a page of the brand's own site (" + ", ".join(sorted(sites)) + ")")
+            with urllib.request.urlopen(urllib.request.Request(page, headers={"User-Agent": "Mozilla/5.0"}), timeout=60) as answer:
+                shown = answer.read(4 * 1024 * 1024).decode("utf-8", "replace")
+        except Exception as why:
+            print(json.dumps(dict(status="HOLD", reason=f"The page could not be read: {str(why)[:200]}"), ensure_ascii=False))
+            return 1
     (folder / "assets").mkdir(exist_ok=True)
     for row in args[1:]:
         link, shows = (x.strip() for x in row.split("::", 1))
         try:
-            if urlsplit(link).scheme != "https" or not own(urlsplit(link).hostname, sites):
+            on_page = bool(shown) and (link in shown or link.split("?")[0] in shown or urlsplit(link).path in shown and len(urlsplit(link).path) > 12)
+            if urlsplit(link).scheme != "https" or not (own(urlsplit(link).hostname, sites) or on_page):
                 raise ValueError("not from a page this brief rests on (" + ", ".join(sorted(sites)) + "): only the brand's own pictures are taken")
             if len(shows.split()) < 3:
                 raise ValueError("say in a sentence what the picture shows, after looking at it")
             ask = urllib.request.Request(link, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(ask, timeout=60) as answer:
                 came = urlsplit(answer.geturl()) if hasattr(answer, "geturl") else urlsplit(link)
-                if came.scheme != "https" or not own(came.hostname, sites):
+                if came.scheme != "https" or not (own(came.hostname, sites) or on_page and came.hostname == urlsplit(link).hostname):
                     raise ValueError("the address leads on to another site (" + str(came.hostname) + "): not taken")
                 kind = (answer.headers.get("Content-Type") or "").split(";")[0].strip().lower()
                 data = answer.read(LARGEST + 1)

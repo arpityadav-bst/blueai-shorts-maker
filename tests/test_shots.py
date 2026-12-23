@@ -64,7 +64,7 @@ class ShotListTest(unittest.TestCase):
             s["beats"][0]["do"] += [dict(t=0, who="bob", pose="fly"), dict(t=9, who="bob", mood="calm"), dict(t=.5, who="crate", go="nowhere"), dict(t=1, who="nobody", at=[0, 0, 0]), dict(t=1, who="bob", jump=1)]
             s["beats"][0]["cam"] = [dict(t=0, see=["bob", "zed"], **{"from": "below"})]
         said = bad(change)
-        for part in ('"is" must be one of worker, log, name_sign, notice, cart', 'no pose "fly". It has: rest, hold, startle', "is outside the beat, which lasts 2.00 s", '"nowhere" is not a place or a thing',
+        for part in ('"is" must be one of worker, log, name_sign, notice, cart', 'no pose "fly". It has: rest, hold, startle', '"nowhere" is not a place or a thing',
                      '"nobody" is not in "things"', "unknown jump", "Not 'zed'", '"from" is one of front'):
             self.assertIn(part, said)
 
@@ -75,7 +75,8 @@ class ShotListTest(unittest.TestCase):
         self.assertIn('"bob" has no point "hat"', bad(lambda s: s["beats"][0]["do"].append(dict(t=1.5, who="crate", ride={"on": "bob", "at": "hat"}))))
 
     def test_the_surprise_holds_still_until_the_word(self):
-        self.assertIn("the picture holds still", bad(lambda s: s["beats"][1]["do"].append(dict(t=.2, who="bob", pose="hold"))))
+        early = build(lambda s: s["beats"][1]["do"].append(dict(t=.2, who="bob", pose="hold")))  # a step before the word is moved onto the word by the checker itself
+        self.assertNotIn(66, [x["a"] for x in early["play"]["tracks"]["bob"]["pose"]]); self.assertIn(78, [x["a"] for x in early["play"]["tracks"]["bob"]["pose"]])
         self.assertIn("something must happen on the word", bad(lambda s: s["beats"][1].update(do=[])))
         self.assertIn('"bob" is still moving when the surprise beat 2 begins', bad(lambda s: s["beats"][0]["do"].append(dict(t=1.8, who="bob", go=[0, 0, 0], gait="walk", len=1))))
 
@@ -86,7 +87,12 @@ class ShotListTest(unittest.TestCase):
 
     def test_a_beat_in_which_nothing_happens_is_sent_back(self):
         self.assertIn("Nothing happens in beat 2", bad(lambda s: s["beats"].pop()))
-        self.assertIn("a flash", bad(lambda s: s["beats"][1]["cam"].append(dict(t="end-0.1", see=["bob"]))))
+        flash = build(lambda s: s["beats"][1]["cam"].append(dict(t="end-0.1", see=["bob"])))  # a shot under 0.3 s is left out, never sent back
+        self.assertEqual([(c["a"], c["b"]) for c in flash["play"]["cams"]][-1][0], 60)
+        late = build(lambda s: s["beats"][0]["do"].append(dict(t=9, who="bob", mood="calm")))  # a time past the end of its beat happens at the end
+        self.assertEqual(late["play"]["tracks"]["bob"]["mood"][0], dict(a=59, name="calm"))
+        far = build(lambda s: s["beats"][0]["do"].__setitem__(0, dict(t=0, who="sign", at=[800, 0, -3])))  # a stage may set places far apart
+        self.assertEqual(far["play"]["tracks"]["sign"]["pos"][0]["to"]["p"][0], 800)
         self.assertIn('The first beat needs a camera at "t": 0', bad(lambda s: s["beats"][0]["cam"][0].update(t=.5)))
 
     def test_a_film_that_never_changes_its_view_is_sent_back(self):

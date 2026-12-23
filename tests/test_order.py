@@ -112,7 +112,7 @@ class Order(Base):
         got=self.ask(**said)
         self.assertIn("Audi is new here",got["have"][0])
         fields=self.fields(got)
-        self.assertEqual(set(fields),{"market","look","formats_from"})
+        self.assertEqual(set(fields),{"market","formats_from"})  # never a question about the user's own photos: the skill looks them up itself
         self.assertEqual(fields["formats_from"][0],"fresh")  # one YouTube format from another brand is an option, never the advice
         self.assertIn("known",fields["formats_from"])
         got=self.ask(market="India, English",look="simple shapes",formats_from="fresh")

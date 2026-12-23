@@ -60,8 +60,14 @@ def fal_voice(text, spec, lang, out, before="", after="", speed=1):
         tries += 1
         try:
             found = json.loads(urllib.request.urlopen(ask, timeout=180).read().decode("utf-8"))
-            Path(out).write_bytes(urllib.request.urlopen(found["audio"]["url"], timeout=180).read())
-            return
+            for last in (False, False, True):  # the line is bought now: a fetch that fails is tried again, never the purchase
+                try:
+                    Path(out).write_bytes(urllib.request.urlopen(found["audio"]["url"], timeout=180).read())
+                    return
+                except Exception as error:
+                    if last:
+                        sys.exit(f"The paid voice was made but could not be fetched for the line {text!r}: {type(error).__name__} {str(error)[:120]}")
+                    time.sleep(3)
         except Exception as error:
             said = error.read().decode("utf-8", "replace")[:300] if hasattr(error, "read") else ""
             if "content_policy_violation" in said and "enable_safety_checker" not in args:

@@ -1,5 +1,7 @@
 # Phase 4 | Local execution
 
+> This page describes the step by step way, used only when the user asked to approve every script. In the usual way the batch starts its own writers and readers ([batch.md](batch.md)), and the deliver step uploads on the user's word (SKILL.md, step 5).
+
 From the skill folder use `python -B -X utf8 scripts/shorts.py ACTION RUN`. Start with request.json and [scouting](scouting.md). The coordinator is local. The active host handles authorized reviews. Python never dispatches models, installs software, claims work or publishes.
 
 ## Advance without rereading the run

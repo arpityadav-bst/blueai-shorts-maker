@@ -53,6 +53,13 @@ def inventory(production=False, codex=False):
             for module, name in (("numpy", "numpy"), ("PIL", "pillow"), ("faster_whisper", "faster-whisper")):
                 if importlib.util.find_spec(module) is None:
                     gaps.append(f"{name}: python -m pip install {name}")
+            if importlib.util.find_spec("faster_whisper") is not None:
+                from faster_whisper.utils import download_model
+                for model, why in (("small.en", "checks that an English voice says its script"), ("small", "hears a clip that has no captions when it is watched")):
+                    try:
+                        download_model(model, local_files_only=True)
+                    except Exception:
+                        gaps.append(f'The speech model "{model}" ({why}): with the user\'s yes, python -c "from faster_whisper import WhisperModel; WhisperModel(\'{model}\', device=\'cpu\', compute_type=\'int8\')"')
             if not all((paths.VOICE_MODELS / name).is_file() for name in ("kokoro-v1.0.onnx", "voices-v1.0.bin")):
                 gaps.append(f"The free narrator voice in {paths.VOICE_MODELS}. See renderer/README.md")
             if subprocess.run([str(paths.VOICE_PYTHON), "-c", "import kokoro_onnx"], capture_output=True).returncode:

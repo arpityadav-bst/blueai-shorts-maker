@@ -9,7 +9,7 @@
 | `videos` | `{"youtube": 2, "instagram": 1}`, also `tiktok`. No platform named: `{"any": 100}`. No number named: `{}` |
 | `references` | `[{"link": "..."}]` or `[{"style": "their name for it"}]`. Link and style may both be given. `means` holds the answer about an unknown style |
 | `formats_from` | `fresh`, `known` (already watched), `known+fresh`, `campaign` (their own past results), `fresh+campaign`, `known+campaign`, `reference`, `reference+fresh`. "Fresh scout" said by the user is `fresh` |
-| `formats` | How many different formats. Left out, the order suggests about one for every ten films and never more than ten. A higher number is used only when the user names it themselves |
+| `formats` | How many different formats. Left out, the order suggests them by its own rule (1 for up to 3 films, 2 for up to 6, 3 under 30, 4 under 50, 5 under 60, then one for every ten) and never more than ten. A higher number is used only when the user names it themselves |
 | `split` | How many films from each source, when the user said it: `{"reference": 1, "fresh": 3}`. With two platforms `{"youtube": {...}, "instagram": {...}}`. Left out, they are shared evenly and the plan says how |
 | `product`, `product_source` | The exact product, and the page that proves the name, best the brand's own. "Latest car" goes in as said, the order asks for the real name |
 | `market` | Country and language |

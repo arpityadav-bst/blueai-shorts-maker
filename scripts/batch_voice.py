@@ -64,6 +64,11 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
         s = core.read(state)
         lang, again, kept = F.tongue(core.read(root / "brief.json")), [], []
         films = [(k, f) for k, f in s["films"].items() if f.get("beats") and f.get("state") != "short"]  # a film that ran out of ideas has nothing to speak
+        if paid and not note and cfg.get("spend_limit_usd") is not None:  # the same limit the batch keeps to
+            log = root / "batch/spend.jsonl"
+            spent = sum(json.loads(x).get("usd", 0) for x in log.read_text(encoding="utf-8").split("\n") if x.strip().startswith("{")) if log.is_file() else 0
+            coming = sum(len(str(b.get("voice") or b.get("say") or "")) for _, f in films for b in f["beats"]) / 1000 * F.VOICE_USD_PER_1000
+            core.check(spent + coming <= float(cfg["spend_limit_usd"]), f"Speaking every line again in this voice costs about {coming:.2f} US dollars, {spent:.2f} are spent, and the agreed limit is {float(cfg['spend_limit_usd']):.2f}. Raise spend_limit_usd in batch.json only on the user's word")
         marked = direct(root, films, lang) if act else []
         for key, film in films:
             beats = film["beats"]

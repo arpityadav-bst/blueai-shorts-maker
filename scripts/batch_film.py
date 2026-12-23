@@ -19,6 +19,7 @@ EFFECTS = "pop whoosh thud ding boing tick squeak chop knock chirp".split()
 PER_SECOND = 1.2                    # sound effects a second at most, over the whole film
 GL = threading.BoundedSemaphore(3)  # drawings and renders at the same time on one graphics card
 EARS = threading.Lock()             # one speech-to-text model at a time
+HEARD = {}                          # the loaded speech models, by name
 TONGUES = dict(en=dict(lang="en-us", voice="am_puck", ears="small.en", heard=.85), hi=dict(lang="hi", voice="hm_omega", ears="medium", heard=.6))  # free voice, the model that listens, the share of words it must hear
 
 
@@ -144,7 +145,8 @@ def voice(folder, beats, takes, by, lang="en"):
     if spoken:
         from faster_whisper import WhisperModel
         with EARS:
-            parts, _ = WhisperModel(ears["ears"], device="cpu", compute_type="int8", local_files_only=True).transcribe(str(wav), language=ears["lang"][:2], word_timestamps=True)
+            model = HEARD.get(ears["ears"]) or HEARD.setdefault(ears["ears"], WhisperModel(ears["ears"], device="cpu", compute_type="int8", local_files_only=True))  # loaded once, kept for every film
+            parts, _ = model.transcribe(str(wav), language=ears["lang"][:2], word_timestamps=True)
             heard = [(w.word.strip(), w.start, w.end) for p in parts for w in p.words]
         times, share, missed = V.align(spoken, heard)
         said = " ".join(w for w, *_ in heard)

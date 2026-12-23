@@ -1,6 +1,6 @@
 # Blue AI Shorts Maker
 
-A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It uploads only at the very end, on your typed word, after you saw every title and caption, and only when your notes say where to. In Codex everything works except watching clips and the automatic readers, which call the `claude` command.
+A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It uploads only at the very end, on your typed word, after you saw every title and caption, and only when your notes say where to. In Codex the order, the scout's checks and the step by step way work; watching clips and the whole batch (its writers, readers and viewers) call the `claude` command, so finished films need Claude Code.
 
 ## Install
 
@@ -28,7 +28,7 @@ Start a new session and say, for example:
 
 > Use blueai-shorts-maker. Make 2 YouTube Shorts for BRAND. Stop at the ideas.
 
-It tells you what it already has, asks what you left open with real options, shows a short plan and waits for your yes (say "you decide" and it goes on by itself). Then it keeps to that plan. It asks once more after the scout, which art style to draw in, and then runs to the finished films without a question: test readers and a blind viewer check every script and film, and what they find is decided the way you would decide it. The report at the end says what was decided.
+It tells you what it already has, asks what you left open with real options, shows a short plan and waits for your yes (say "you decide" and it goes on by itself). Then it keeps to that plan. It asks once more after the scout, which art style to draw in and which voice, and then runs to the finished films without a question: test readers and a blind viewer check every script and film, and what they find is decided the way you would decide it. The report at the end says what was decided.
 
 What it needs from you is the product's public page and anything you may use freely. It works from public sources otherwise, and no recordings are required.
 

@@ -1,4 +1,4 @@
-"""Blue AI Shorts Maker V3. Local-only Phase 4 commands."""
+"""Blue AI Shorts Maker: every command of the skill (order, scout, recommend, advance, batch and the step by step ones)."""
 import sys
 sys.dont_write_bytecode = True
 import argparse

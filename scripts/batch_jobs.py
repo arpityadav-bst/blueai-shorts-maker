@@ -166,6 +166,7 @@ Rules for the set:
 - The product's true fact is the reason the story turns. Swap the product for another and the idea must fall apart.
 - A viewer of 12 to 15 must follow it with the sound off.
 - No two ideas share a subject. At most two ideas may end in the same way (same kind of last picture or joke). Do not copy the ending device of the watched clips.
+- This is drawn from simple shapes, so an idea must not turn on what such a picture cannot show: soft cloth that has to drape or wave, hair, a change of clothes, a thin thing in flight such as an arrow or a thrown rope, or anything that has to stand in front of the brand's name. Turn it on a solid thing, a place, a light, a move of the whole body.
 - Spread them over the whole product: no single true thing may turn more than a quarter of the ideas, and the leads differ (not the same kind of person again and again). Look at what is ALREADY MADE OR TAKEN: a thing or a lead that is used often there is used here at most once, and one that was never used comes first.
 - Every idea is funny, sweet, surprising or "that is me" for a real person. Name which.
 - No children, no robot or mascot standing for an AI, no other brand, no money amounts, no web address, no telling people to download.
@@ -183,7 +184,7 @@ THE IDEAS, each with the nearest things that were already made ("near")
 {json.dumps(rows, ensure_ascii=False, indent=1)}
 
 For every idea decide:
-- make: yes or no. No when a 12 to 15 year old would not follow it, when nobody would send it to a friend, when the product is only decoration, or when it breaks a rule in what the owner wants.
+- make: yes or no. No when a 12 to 15 year old would not follow it, when nobody would send it to a friend, when the product is only decoration, when it breaks a rule in what the owner wants, or when its turn depends on something simple shapes cannot show (soft cloth, hair, a change of clothes, a thin thing in flight, something standing in front of the brand's name).
 - repeat: "new", "series" (same format or world on purpose, a different story: fine) or "repeat" (same subject, same turn and same ending as something in near or as a better idea in this list: not made).
 Then rank every idea you would make, best first.
 
@@ -255,7 +256,7 @@ For each script answer honestly:
 - like: yes or no. Would you watch it to the end and maybe send it to someone?
 - curious: yes or no. Did the first line make you want to know what comes next?
 - unclear: the one line or picture that lost you, or empty.
-Then, across all of them: which scripts feel like the same video told twice (same kind of ending, same sentence pattern, same joke)? List the pairs.
+Then, across all of them: which scripts are the same video told twice? That needs all three: the same kind of person, the same thing that turns the story, and the same kind of ending. Films of one series share a pattern and a way of speaking on purpose: that alone is not a pair. List only real pairs.
 
 Shape: {{"scripts":{{"id":{{"understood":"yes or no","retell":"","like":"yes or no","curious":"yes or no","unclear":"","why":"one plain sentence"}}}},"alike":[["id","id","what is the same"]]}}"""
 
@@ -267,9 +268,11 @@ def truth(rows):
 
 Where a line has "read_aloud_as", that is what the narrator really says, in Devanagari, and "said" is the same line as the caption shows it. Answer "same": yes only if every read_aloud_as line says exactly what its said line says, with nothing added, left out or changed, no brand name and no claim that the caption lacks. Without such lines answer yes.
 
-For each script: does anything said or shown make a viewer believe something about the product that the listed true things do not support? Exaggerated sizes and feelings in an obvious joke are fine. A fact with may_be_said_as_a_claim false may be shown as it happens, never promised as a benefit. Also say yes under "banned" if the script has a child, a robot or mascot standing for an AI, another brand, a money amount, a web address or tells people to download or buy.
+For each script answer "unsupported": yes when something said or shown makes a viewer believe a thing about the product that the true things do not support, else no. Exaggerated sizes and feelings in an obvious joke are fine. A fact with may_be_said_as_a_claim false may be shown as it happens, never promised as a benefit. The brand's name on a sign, a board or letters inside the picture is asked for in every film and is never a problem by itself. Also say yes under "banned" if the script has a child, a robot or mascot standing for an AI, another brand, a money amount, a web address or tells people to download or buy.
 
-Shape: {{"scripts":{{"id":{{"true":"yes or no","banned":"yes or no","same":"yes or no","problem":"the exact line or picture and what is wrong, or empty"}}}}}}"""
+Whenever an answer is the bad one, "problem" names the exact line or picture and what is wrong. A script with nothing wrong gets unsupported no, banned no and an empty problem.
+
+Shape: {{"scripts":{{"id":{{"unsupported":"yes or no","banned":"yes or no","same":"yes or no","problem":"the exact line or picture and what is wrong, or empty"}}}}}}"""
 
 
 def answer(case, taste):

@@ -80,7 +80,12 @@ def words(folder, wav):
         from faster_whisper import WhisperModel
     except ImportError:
         return None, ""
-    parts, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(str(wav), vad_filter=True)
+    try:
+        model = WhisperModel("small", device="cpu", compute_type="int8", local_files_only=True)
+    except Exception as error:  # fetching a model is a download the user allows, never this command
+        raise ValueError('This clip has no captions, and the speech model "small" is not on this computer. Ask the user, then fetch it once: '
+                         'python -c "from faster_whisper import WhisperModel; WhisperModel(\'small\', device=\'cpu\', compute_type=\'int8\')"') from error
+    parts, _ = model.transcribe(str(wav), vad_filter=True)
     return "faster-whisper", "\n".join(f"{p.start:.1f}s {p.text.strip()}" for p in parts) or "No speech found."
 
 

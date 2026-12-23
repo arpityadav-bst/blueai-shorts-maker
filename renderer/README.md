@@ -24,3 +24,5 @@ python -B ready.py --production
 `"missing": []` means every file is in place. It does not promise a successful render.
 
 `node_modules` and `v3-local` (the local builds) stay out of git. To keep the renderer somewhere else, set `renderer` in `settings.json`.
+
+A bought narrator's voice (ElevenLabs through fal.ai) needs `FAL_KEY` in the environment, or `"fal_env"` in `settings.json` naming the file that holds it. It is used only when a run's `batch.json` names such a voice with the user's own yes.
