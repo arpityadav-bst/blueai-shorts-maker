@@ -174,7 +174,7 @@ class Base(unittest.TestCase):
             row=read(SAVED)["formats"]["instagram"]["IREVEAL"]
         else:
             row=dict(observed="2020-02-01",opening="a close view",pacing="a widening view",voice="quiet",payoff="a reveal",
-                structure_basis="synthetic",transfer=dict(area="adjacent",driver="scale",risk="one example"),
+                structure_basis="synthetic",look="3d plain",transfer=dict(area="adjacent",driver="scale",risk="one example"),
                 examples=[dict(url="https://www.instagram.com/reel/sim/",creator="fixture",opening="drop",middle="glass",
                 ending="bench",audio="quiet",metric="100 views",seconds=10,viewed=True)])
         put(self.d/"saved.json",dict(brand=self.b["brand"],formats=dict(instagram={"test":row})))

@@ -1,0 +1,101 @@
+"""Give a run another voice without writing anything again: the scripts stay, every line is spoken anew, the beats are timed from the new voice,
+and films that were already built are built again from the same shot list.
+
+  python -B -X utf8 scripts/batch_voice.py RUN "fal:eleven-v3:Brian" --yes "the user's words"   a paid voice through fal.ai (about 5 US cents a film: tell the user first)
+  python -B -X utf8 scripts/batch_voice.py RUN ""                         back to the free voice
+  python -B -X utf8 scripts/batch_voice.py RUN VOICE --speed 1.15         how fast it is played (1.1 when left out)
+  python -B -X utf8 scripts/batch_voice.py RUN VOICE --rewrite "NOTE"     every script goes back to its writer once with this note (the idea stays), and its film is made anew
+  python -B -X utf8 scripts/batch_voice.py RUN VOICE --act                a voice director marks every line with a feeling and small pauses, word for word (for a voice that obeys such marks)
+
+The batch of that run must not be running (stop it with the stop file: it holds the same lock). Start `batch RUN` again afterwards: it goes on from the new timing.
+"""
+import json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, str(ROOT / "adapters"))
+import core, batch_film as F, batch_jobs as J
+from concurrent.futures import ThreadPoolExecutor
+
+
+def direct(root, films, lang):
+    """One small job a film: the same words, marked for the voice. A line whose marks change a word keeps its plain form."""
+    jobs = J.Jobs(root / "batch/jobs.jsonl")
+    def one(item):
+        key, film = item
+        rows = [(b["n"], b["show"], (b.get("voice") if lang == "hi" else "") or b["say"]) for b in film["beats"] if (b.get("say") or "").strip()]
+        try:
+            got = jobs.ask("voice director", key, J.ACT.format(rows="\n".join(f"{n}. [{show[:110]}] {words}" for n, show, words in rows), marks=", ".join("[" + m + "]" for m in F.MARKS)), ["acts"])
+        except Exception as error:
+            return key, 0, str(error)[:120]
+        kept = 0
+        for b in film["beats"]:
+            b.pop("act", None)
+            b["act"] = str((got["acts"] or {}).get(str(b["n"]), "")).strip()
+            if F.acted(b, lang):
+                kept += 1
+            else:
+                b.pop("act", None)
+        return key, kept, ""
+    with ThreadPoolExecutor(8) as pool:
+        return list(pool.map(one, films))
+
+
+def revoice(name, voice, speed=None, note="", act=False, yes=""):
+    from ledger import exclusive
+    root = ROOT / "runs" / core.identifier(name)
+    state, card = root / "batch/state.json", root / "batch.json"
+    cfg = core.read(card) if card.is_file() else {}
+    core.check(not (note and act), "--rewrite sends every script back to its writer, who marks the new lines itself: leave --act out")
+    paid = str(voice).startswith("fal:")
+    core.check(not paid or yes.strip() or (cfg.get("voice") == voice and str(cfg.get("voice_yes", "")).strip()),
+               'A bought voice needs the user\'s own words choosing it and agreeing to its cost (about 5 US cents a film): --yes "their words". A yes given for another voice does not count')
+    if not voice:
+        cfg.pop("voice", None); cfg.pop("voice_yes", None)
+    else:
+        cfg.update(voice=voice, **({"voice_yes": yes.strip()} if yes.strip() else {}))
+    if speed:
+        cfg["speed"] = speed
+    if not state.is_file():
+        core.write_json(card, cfg, replace=True)
+        return dict(run=name, voice=voice or "free", films=0)
+    with exclusive(root / "batch/batch.lock"):  # the same lock the batch holds: never beside a running batch
+        s = core.read(state)
+        lang, again, kept = F.tongue(core.read(root / "brief.json")), [], []
+        films = [(k, f) for k, f in s["films"].items() if f.get("beats") and f.get("state") != "short"]  # a film that ran out of ideas has nothing to speak
+        marked = direct(root, films, lang) if act else []
+        for key, film in films:
+            beats = film["beats"]
+            if note:  # the words themselves are sent back: the same idea, written again, then spoken and built from the start
+                film.pop("session", None); film.pop("post", None); film.update(state="script", note=note, way=None, redo=0, first=False); again.append(key)
+                continue
+            for b in beats:  # a silent beat keeps the length it had
+                if not (b.get("say") or "").strip():
+                    b["seconds"] = round(b["end_s"] - b["start_s"], 3)
+            takes = F.speak(beats, voice or None, cfg.get("speed", 1.1), root / "batch/voice-cache", lang)
+            film["beats"] = F.timed(beats, takes)
+            if film["state"] in ("build", "view", "done"):  # built on the old timing: built again, from the same shot list where there is one
+                if film.get("way") != "player":
+                    film.pop("session", None); film["way"] = None  # a film drawn in code is played from a new shot list on the stage it built
+                film.update(state="build", redo=0, first=False); again.append(key)
+            else:
+                kept.append(key)
+        s["voice"], s["speed"] = str(cfg.get("voice") or ""), cfg.get("speed", 1.1)  # the batch checks its settings against these
+        core.write_json(state, s, replace=True)
+        core.write_json(card, cfg, replace=True)  # after every line is spoken: a voice that could not be bought leaves the run on its old voice and timing
+        for key in again:  # and only now: a film with the old voice never stays where finished films lie
+            old = root / "films" / (key + ".mp4")
+            if old.is_file():
+                old.replace(old.with_name(key + ".old-voice.mp4"))
+    return dict(run=name, voice=voice or "free", built_again=again, script_kept=kept, **({"lines_marked": {k: n for k, n, _ in marked}, "director_failed": {k: why for k, _, why in marked if why}} if marked else {}))
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    take = lambda flag: args.pop(args.index(flag) + 1) if flag in args and args.index(flag) + 1 < len(args) else None
+    speed, note, yes, act = take("--speed"), take("--rewrite"), take("--yes"), "--act" in args
+    args = [a for a in args if a not in ("--speed", "--rewrite", "--act", "--yes")]
+    if len(args) != 2:
+        print(__doc__); sys.exit(2)
+    print(json.dumps(revoice(args[0], args[1], float(speed) if speed else None, note or "", act, yes or ""), ensure_ascii=False))

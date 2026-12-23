@@ -25,6 +25,12 @@ def receive(run,token,item):
                 exercise(draft["output"],item["role"],facts,run.b["category"]=="game")
             except (KeyError,TypeError,ValueError) as exc:
                 raise ValueError(f"Edit the pending {item['slot']} {item['role']} draft in {path.name}. {exc}") from exc
+    if item["role"]=="kill" and read(path).get("state")=="returned":
+        from creative import cut
+        try:
+            cut(read(path)["output"],creative(run,"minds",item["slot"])["excluded"])
+        except (KeyError,TypeError,ValueError) as exc:
+            raise ValueError(f"Edit the pending {item['slot']} kill draft in {path.name}. {exc}") from exc
     if item["role"]=="viewer" and read(path).get("state")=="returned":
         viewer=read(path)
         before=read(run.work/"recaps"/(token+".json"))
@@ -59,6 +65,9 @@ def run_command(a,run):
         if a.action in ("submit","recap","followup"):
             identifier(a.ticket)
         if a.action=="repair":
+            if a.kind=="mechanical" and not (run.root/"picks.json").exists():
+                from work import redo_cut
+                return redo_cut(run,a.slot,a.reason)
             if a.kind=="creative" and getattr(a,"lens",None):
                 from work import repair_idea
                 return repair_idea(run,a.slot,a.lens,a.reason)
@@ -143,7 +152,7 @@ def inspect_step(a,run):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("order scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
+    parser.add_argument("action",choices=("batch order scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
         "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
@@ -157,12 +166,17 @@ def main():
     parser.add_argument("--kind",choices=("mechanical","creative","staging"))
     parser.add_argument("--reason")
     parser.add_argument("--operation",choices=("sample","render"))
+    parser.add_argument("--lanes",type=int,help="batch: films worked on at the same time")
+    parser.add_argument("--only",help="batch: only these films, comma separated")
     a=parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8",errors="replace")
     try:
         if a.action=="packet":
             check(a.lens,"Select one creative lens")
-        if a.action=="order":
+        if a.action=="batch":
+            from batch import batch
+            result=batch(a.run,a.lanes,a.only)
+        elif a.action=="order":
             from order import order
             check((HOME/"runs"/identifier(a.run)/"order.json").is_file(),f"Write runs/{a.run}/order.json first, copy references/examples/order.json and keep only what the user said")
             with exclusive(HOME/"runs"/identifier(a.run)/".work/run.lock"):

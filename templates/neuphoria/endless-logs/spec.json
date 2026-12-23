@@ -1,0 +1,32 @@
+{
+ "frames": 540,
+ "pieces": [
+  "Bob",
+  "Board",
+  "Puff",
+  "Stage",
+  "Caps"
+ ],
+ "mechanics": [
+  "carry-limit",
+  "storage-upgrade",
+  "unlimited-storage",
+  "growing-barn",
+  "hammock",
+  "log-tower",
+  "birds-plane-moon-globe",
+  "tapping-log"
+ ],
+ "settings": {},
+ "fixed_copy": [
+  "TOO HEAVY",
+  "CARRY 30",
+  "CARRY 40",
+  "CARRY 60",
+  "CARRY 150",
+  "UNLIMITED"
+ ],
+ "copy_fields": [],
+ "words": "voice",
+ "symbol": "EndlessLogs"
+}

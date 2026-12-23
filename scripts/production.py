@@ -128,9 +128,9 @@ def group(run,key):
 
 
 def ready(run,key):
-    for other in group(run,key):
-        adaptation(run,other,True)
-        brand.verify_promise(run.bi("script",other),run.load(other+"/promise.json"))
+    group(run,key)  # a later film still needs the accepted first ones
+    adaptation(run,key,True)  # only this film's script: one stuck film must not stop the others
+    brand.verify_promise(run.bi("script",key),run.load(key+"/promise.json"))
 
 
 @lru_cache(maxsize=None)

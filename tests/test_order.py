@@ -8,6 +8,33 @@ class Order(Base):
         p=patch.object(order,"REQUIRED",True); p.start(); self.addCleanup(p.stop)
         self.home=self.d.parents[1]
 
+    def test_a_format_carries_about_ten_films_and_ten_formats_is_the_most(self):
+        h=dict(ready=[])
+        got={n:wishes.suggested(dict(videos=dict(instagram=n)),h) for n in (1,3,5,10,29,30,50,60,100,200)}
+        self.assertEqual(got,{1:1,3:1,5:2,10:3,29:3,30:4,50:5,60:6,100:10,200:10})
+
+    def test_what_the_owner_already_said_about_a_brand_rides_on_every_answer(self):
+        notes=self.home/"state/brand-notes"; notes.mkdir(parents=True,exist_ok=True)
+        (notes/"sunny.md").write_text("- Instagram only, never YouTube Shorts.\n",encoding="utf-8")
+        got=self.ask(brand="Sunny Stays Goa",said="make 2 reels for sunny stays")
+        self.assertIn("Instagram only",got["standing"]); self.assertIn("never ask what they already answer",got["mind"])
+        self.assertNotIn("standing",self.ask("other",brand="Airtap",said="make 2 videos for airtap"))
+        self.assertEqual(order.brand_notes("Sunny"),"- Instagram only, never YouTube Shorts.")
+        (notes/"sunny.md").write_text('- Instagram only.\n- order: {"platform": "instagram", "market": "India, Hinglish"}\n- batch: {"voice": "fal:eleven-v3:Chris", "voice_yes": "this one"}\n',encoding="utf-8")
+        asked,took=order.from_notes(dict(brand="Sunny Stays Goa",said="make 5 videos",videos=dict(any=5)))
+        self.assertEqual((asked["videos"],asked["market"],took),({"instagram":5},"India, Hinglish",["platform","market"]))  # what the notes answer is never asked
+        said=order.from_notes(dict(brand="Sunny Stays Goa",said="x",videos=dict(youtube=2),market="US, English"))[0]
+        self.assertEqual((said["videos"],said["market"]),({"youtube":2},"US, English"))  # what the user says in this order wins over the notes
+        self.assertEqual(order.noted("Sunny Stays Goa","batch")["voice"],"fal:eleven-v3:Chris")
+        (notes/"sunny.md").write_text('- order: {not json}\n',encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"not one JSON object"):
+            order.noted("Sunny Stays Goa","order")
+        (notes/"sunny.md").write_text('- order: {"platform": "instagram"} (said 3 March)\n',encoding="utf-8")
+        with self.assertRaisesRegex(ValueError,"not one JSON object"):  # a machine line with words after it is never silently ignored
+            order.noted("Sunny Stays Goa","order")
+        (notes/"sunny.md").write_text('- order: {"platform": ["instagram"]}\n',encoding="utf-8")
+        self.assertEqual(order.from_notes(dict(brand="Sunny Stays Goa",said="x",videos=dict(any=2)))[0]["videos"],{"any":2})  # a platform that is not one name is not used
+
     def seen(self,ident,rounds=6,seconds=50):
         put(self.home/"state/watched"/(ident+".json"),dict(seconds=seconds,rounds=rounds,speech="captions",watched="2026-12-22",
             scenes=[dict(start=str(i),picture=f"picture {i} of {ident}",spoken="so") for i in range(4)],**{k:k+" of "+ident for k in scout.STUDY.split()}))
@@ -43,12 +70,13 @@ class Order(Base):
         rows={}
         for c in codes:
             for i in "12": self.seen(platform[0]+c+i,seconds=20)
-            rows[c]=dict(name="Format "+c,observed=now.date().isoformat(),opening="o",pacing="p",payoff="e",voice="v",structure_basis="b",
+            rows[c]=dict(name="Format "+c,observed=now.date().isoformat(),opening="o",pacing="p",payoff="e",voice="v",structure_basis="b",look="3d plain",
                 transfer=dict(area="direct",query="q direct",driver="d",risk="r"),examples=[dict(url=link+platform[0]+c+i,creator="m"+c+i,posted=None,metric="9 views",
                 seconds=20,viewed=True,opening="o",middle="m",ending="e",audio="a",observed_at=now.isoformat(),access="public",metric_type="views",samples=[0,10,19]) for i in "12"])
         old=read(folder/"fresh.json") if (folder/"fresh.json").is_file() else dict(brand=read(folder/"order.json")["brand"],formats={},coverage={})
         old["formats"][platform]=rows
-        old["coverage"][platform]={a:dict(queries=["q "+a],access="public",finding="f",limits="l",status="observed") for a in scout.AREAS}
+        old["coverage"][platform]={a:dict(queries=["q "+a,"q "+a+" 2","q "+a+" 3"],access="public",finding="f",limits="l",status="observed") for a in scout.AREAS}
+        old["search_plan"]=dict(checked_by="a fresh reader",added=[],said="nothing to add")
         put(folder/"fresh.json",old)
 
     def brief(self,name,brand_name):
@@ -92,7 +120,7 @@ class Order(Base):
         self.assertIn("exact name",got["needs"][0])
         plan=self.ask(product="Audi Q0",product_source="https://www.audi.in/")
         self.assertEqual(plan["state"],"PLAN")
-        self.assertIn("2 formats for 2 films. You pick them from what was found, before any idea is written.",plan["plan"])
+        self.assertIn("2 formats for 2 films. I pick them from what was found and tell you why. Say so now if you want to pick yourself.",plan["plan"])
         self.assertIn("simple 3D shapes with the name on it, not an exact copy",str(plan["plan"]))
         self.assertIn("One story for both platforms",str(self.ask(same_story=True)["plan"]))
         self.assertEqual(self.ask(same_story=None)["plan_id"],plan["plan_id"])
@@ -108,7 +136,7 @@ class Order(Base):
         self.assertEqual(order.order("job")["needs"],[])
         self.advise("job")
         self.choose("job",{"yt-01":"A","ig-01":"B"})
-        self.assertEqual(order.order("job"),dict(state="GO",next=["advance job"]))
+        self.assertEqual(order.order("job"),dict(state="GO",next=["batch job"]))
 
     # 2. "Make 2 YouTube videos for Neuphoria like this one"
     def test_a_link_is_the_format(self):
@@ -177,7 +205,7 @@ class Order(Base):
     def hundred(self,name="big"):
         fields=self.fields(self.ask(name,brand="Neuphoria",said="fresh scout, make 100 videos",videos=dict(any=100),market="India",look="l",product="p",formats_from="fresh"))
         self.assertEqual(set(fields),{"videos","formats"})  # both at once
-        self.assertEqual(fields["formats"],[10,5,20])
+        self.assertEqual(fields["formats"],[10,5])
         go=self.yes(name,videos=dict(youtube=100),formats=10)
         self.assertIn("order big",go["next"][0])
         self.brief(name,"Neuphoria")
@@ -210,12 +238,25 @@ class Order(Base):
         put(self.home/"runs/big-f01/.work/selected.json",{"yt-01":dict(pitch="A bear buys a boat")})
         first=read(self.home/"runs/big-f01/request.json")
         got=order.order("big")
-        self.assertEqual(got["parts"][0]["waits_for"],["HOLD stuck"])
-        self.assertEqual(got["parts"][0]["state"],"stuck")
-        self.assertEqual(got["next"],["advance big-f02"])
+        self.assertEqual(got["parts"][0]["state"],"ready for its films")  # its formats are set: the batch makes its films and asks nobody
+        self.assertEqual(got["next"],["batch big-f01"])
+        put(self.home/"runs/big-f01/batch/state.json",dict(films={f"yt-{i:02}":dict(state="done" if i<10 else "short") for i in range(1,11)}))
+        got=order.order("big")
+        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(9,"short, the report says why",["advance big-f02"]))  # a film that gave up does not hold the other parts back, its part comes again at the end
+        put(self.home/"runs/big-f01/batch/state.json",dict(films={f"yt-{i:02}":dict(state="done") for i in range(1,11)}))
+        got=order.order("big")
+        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(10,"done",["advance big-f02"]))
         self.assertIn("a bear buys a boat",(self.home/"runs/big-f02/used-ideas.md").read_text(encoding="utf-8"))
         self.choose("big-f02",{f"yt-{i:02}":"B" for i in range(1,11)})  # the next format goes on while the first waits
         self.assertEqual(read(self.home/"runs/big-f01/request.json"),first)
+        import choices_auto  # a part has one format, chosen with the plan: the skill writes its choices itself, and they pass the same checks as typed ones
+        shorts.inspect_step(NS(action="scout",slot=None),core.Run("big-f03"))
+        part=core.Run("big-f03")
+        self.assertEqual(choices_auto.write(part,digest(scout.collect(part)),scout.recommend(part)),10)
+        part=core.Run("big-f03"); seen=scout.collect(part)
+        made=[scout.direction(part,key,seen) for key in part.slots]
+        self.assertEqual({m["direction"]["by"] for m in made},{"delegated"})
+        self.assertGreater(len({tuple(m["direction"]["facts"]) for m in made}),1)  # the true facts are shared out, so the films differ
         self.picks(evidence,counts,C=dict(skip="leave this one"))
         got=order.order("big")
         self.assertEqual(got["parts"][2]["state"],"left out")
@@ -293,7 +334,7 @@ class Order(Base):
         self.assertIn("YouTube Shorts: 2 from the reference you gave and 2 from a fresh scout.",self.ask("a",videos=dict(youtube=4),**base)["plan"])
         got=self.ask("a",split=dict(reference=1,fresh=3))
         self.assertIn("YouTube Shorts: 1 from the reference you gave and 3 from a fresh scout.",got["plan"])
-        self.assertIn("4 formats for 4 films",str(got["plan"]))
+        self.assertIn("2 formats for 4 films",str(got["plan"]))  # a format carries about ten films: four films, one reference and one found
         self.yes("a")
         self.assertEqual([s["source"] for s in read(self.home/"runs/a/request.json")["platforms"]["youtube"]],["reference","fresh","fresh","fresh"])
         self.ask("b",videos=dict(youtube=2,instagram=2),split=dict(youtube=dict(reference=1,fresh=1),instagram=dict(fresh=2)),**base)
@@ -336,7 +377,7 @@ class Order(Base):
 
     # The person's word holds
     def test_the_run_keeps_to_the_yes(self):
-        base=dict(brand="B",said="s",videos=dict(youtube=2),market="m",look="l",product="p",formats_from="fresh")
+        base=dict(brand="B",said="s",videos=dict(youtube=2),market="m",look="l",product="p",formats_from="fresh",formats=2)
         plan=self.ask(**base)
         self.assertEqual(self.ask(agreed=dict(plan="old",words="yes"))["state"],"PLAN")
         self.assertEqual(self.ask(agreed=dict(plan=plan["plan_id"],words=""))["state"],"PLAN")
@@ -413,7 +454,7 @@ class Order(Base):
         base=dict(brand="B",said="s",videos=dict(youtube=1),market="m",look="l",product="p",formats_from="fresh+campaign",results=dict(youtube="a list"))
         with patch.object(wishes,"lacking",lambda:["a","b"]):
             plan=str(self.ask(**base)["plan"])
-        self.assertIn("needs a one-time setup, small and free. I can do it for you and will ask right before",plan)
+        self.assertIn("needs a one-time setup, small and free. Saying yes to this plan lets me do it for you",plan)
         with patch.object(wishes,"lacking",lambda:["react","Renderer not set up. See renderer/README.md"]):
             plan=str(order.order("job")["plan"])
         self.assertIn("one-time setup, free, about 2 GB",plan)
@@ -431,15 +472,15 @@ class Order(Base):
         self.card()
         base=dict(brand="N",said="s",market="m",look="l",product="p")
         plan=str(self.ask("a",videos=dict(youtube=5,instagram=5),formats_from="known+fresh",formats=3,**base)["plan"])
-        self.assertIn("3 formats for 10 films. How a X becomes a Y is already set. You pick the other 2 from",plan)
+        self.assertIn("3 formats for 10 films. How a X becomes a Y is already set. I pick the other 2 from",plan)
         plan=str(self.ask("b",videos=dict(youtube=2),formats_from="known",formats=1,**base)["plan"])
         self.assertIn("1 format for 2 films. How a X becomes a Y is already set.",plan)
         self.assertNotIn("You pick",plan)
         self.card(name="Tiny Q")
-        self.assertIn("You pick them",str(self.ask("c",videos=dict(youtube=4),formats_from="known",formats=2,**base)["plan"]))
+        self.assertIn("I pick them from what was found",str(self.ask("c",videos=dict(youtube=4),formats_from="known",formats=2,**base)["plan"]))
         links=[dict(link="https://youtu.be/R1"),dict(link="https://youtu.be/R2")]
         plan=str(self.ask("d",videos=dict(youtube=4),references=links,formats_from="reference+fresh",formats=3,**base)["plan"])
-        self.assertIn("Your 2 references are already set. You pick the other one from",plan)
+        self.assertIn("Your 2 references are already set. I pick the other one from",plan)
 
     def test_past_results_need_no_file(self):
         base=dict(brand="N",said="s",market="m",look="l",product="p",videos=dict(youtube=2,instagram=2),formats_from="fresh+campaign")
@@ -473,7 +514,7 @@ class Order(Base):
 
     def test_the_person_can_approve_every_script(self):
         base=dict(brand="B",said="s",videos=dict(youtube=1),market="m",look="l",product="p",formats_from="fresh")
-        self.assertIn("With the free voice I go straight on, a paid voice always waits",str(self.ask("a",**base)["plan"]))
+        self.assertIn("A 13 year old test reader and a fact checker read every script, not you",str(self.ask("a",**base)["plan"]))
         self.assertIn("I wait for your yes on each one",str(self.ask("a",scripts="wait")["plan"]))
         self.yes("a")
         self.assertEqual(read(self.home/"runs/a/request.json")["order"]["scripts"],"wait")

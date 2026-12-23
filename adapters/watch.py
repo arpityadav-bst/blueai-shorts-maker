@@ -91,10 +91,17 @@ def prepare(source, folder):
                                 capture_output=True, text=True, check=True).stdout)
     if long > LONGEST:
         raise ValueError(f"{long:.0f} s long, this reads up to {LONGEST} s. Cut out the part you mean and give LINK::FILE")
-    with studio.heavy("blueai-shorts/watch, " + name(source)):
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-vf", "fps=2:round=down:start_time=0,scale=540:-2", str(folder / "%04d.jpg")], check=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-ac", "1", "-ar", "16000", str(folder / "a.wav")], check=True)
-        heard, text = words(folder, folder / "a.wav")
+    for wait in range(240):  # another watch command may hold the machine: wait for it (up to 12 minutes), never fail a clip for it
+        try:
+            with studio.heavy("blueai-shorts/watch, " + name(source)):
+                subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-vf", "fps=2:round=down:start_time=0,scale=540:-2", str(folder / "%04d.jpg")], check=True)
+                subprocess.run(["ffmpeg", "-v", "error", "-i", str(clip), "-ac", "1", "-ar", "16000", str(folder / "a.wav")], check=True)
+                heard, text = words(folder, folder / "a.wav")
+            break
+        except studio.Busy:
+            if wait == 239:
+                raise
+            time.sleep(3)
     frames = sorted(folder.glob("[0-9]*.jpg"))
     show = folder / "show"; show.mkdir()
     media_sheets.grid([(f"{i / 2:.1f}s", p) for i, p in enumerate(frames)], show, "clip", 5, 2)

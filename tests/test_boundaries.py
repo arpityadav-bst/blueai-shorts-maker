@@ -67,6 +67,7 @@ class Boundaries(Base):
         put(self.d/"request.json",self.req)
         run=core.Run("sim")
         ledger.workspace(run)
+        put(self.d/"repeat.json",{})
         with self.assertRaisesRegex(ValueError,"in production"):
             work.drop(run,"ig-02","too weak")
         put(self.d/"groups.json",{"groups":[["ig-02","ig-03"]]})

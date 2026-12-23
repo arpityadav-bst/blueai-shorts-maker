@@ -119,6 +119,19 @@ class Production(Base):
         self.assertEqual([x.stem for x in (folder/".work/inbox").glob("*.json")],["dead"])
         core.require(read(folder/".work/inbox/dead.json"),"session finished model provider evidence","Response")
 
+    def test_not_knowing_the_platform_is_still_knowing_the_kind(self):
+        import story
+        brief=dict(brand="Rain Court",campaign_goal="awareness",kind_words=["game","mobile game"])
+        def judge(answer):
+            doc=viewer(); doc["answers"]["73b"]=answer
+            story.viewer(doc,brief,[],dict(beats=[dict(start_s=0,caption="Who builds here?")]))
+        judge("A short joke about a video game. I cannot tell whether it is for phone, computer or something else.")
+        for doubt in ("I cannot tell what this is. Maybe for a phone.","A game, maybe. I cannot tell if it is for phone or computer.",
+                      "It says game. I cannot tell whether it is a game or a phone toy.","A cartoon. I cannot tell whether it is for phone or computer.",
+                      "A game or a film, I do not know."):
+            with self.assertRaisesRegex(ValueError,"category"):
+                judge(doubt)
+
     def test_ad_joke_answers_only_the_ad_question(self):
         import story
         brief=dict(brand="Rain Court",campaign_goal="traffic")
@@ -135,6 +148,23 @@ class Production(Base):
         for q in ("60","68"):
             with self.assertRaisesRegex(ValueError,"at "+q):
                 judge("Mobile game ads:",q54=yes,**{"q"+q:"Yes, it did"})
+
+    def test_extra_correction_before_any_scene_needs_only_the_creative_one(self):
+        sys.path.insert(1,str(ROOT/"adapters"))
+        import user_decision
+        self.through_script()
+        words=dict(question="May I make one more correction?",user_decision="yes",reason="a child got lost twice")
+        extra=lambda: user_decision.repair(core.Run("sim"),"ig-01",words)
+        with self.assertRaisesRegex(ValueError,"normal repairs first"):
+            extra()
+        self.call("repair",kind="creative",reason="seen in review")
+        put(self.f/"scene.json",{})
+        with self.assertRaisesRegex(ValueError,"normal repairs first"):
+            extra()
+        (self.f/"scene.json").unlink()
+        self.assertEqual(extra()["remaining"],["mechanical"])
+        with self.assertRaisesRegex(ValueError,"spent"):
+            extra()
 
     def test_extra_correction_needs_the_user_and_one_script(self):
         sys.path.insert(1,str(ROOT/"adapters"))
@@ -364,13 +394,48 @@ class Production(Base):
             self.call("scout")
         src=raw["formats"]["instagram"]["test"]
         row=src["examples"][0]
-        src.update(observed="2025-01-01",examples=[dict(row,posted="2024-12-01",seconds=10,
-            observed_at="2025-01-01T09:00:00+00:00",access="public player",metric_type="views",samples=[1,5,9])])
+        from datetime import datetime, timedelta, timezone
+        seen=datetime.now(timezone.utc)-timedelta(hours=2)
+        src.update(observed=seen.date().isoformat(),examples=[dict(row,posted="2024-12-01",seconds=10,
+            observed_at=seen.isoformat(timespec="seconds"),access="public player",metric_type="views",samples=[1,5,9])])
         src["transfer"].update(area="adjacent",query="travel")
         raw["coverage"]=dict(instagram={a:dict(access="public player",finding="recorded",limits="synthetic",
-            queries=["travel" if a=="adjacent" else a],status="observed" if a=="adjacent" else "no matches") for a in scout.AREAS})
+            queries=["travel","family trip","ghumne chalo"] if a=="adjacent" else [a,a+" two",a+" three"],status="observed" if a=="adjacent" else "no matches") for a in scout.AREAS})
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"fresh reader"):  # the search words were never checked by anyone
+            self.call("scout")
+        raw["search_plan"]=dict(checked_by="a fresh reader",added=["ghumne chalo","picnic season"])
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"never run"):  # what the fresh reader named cannot be dropped
+            self.call("scout")
+        raw["search_plan"]["added"]=["ghumne chalo"]
+        raw["coverage"]["instagram"]["adjacent"]["queries"].append("3D animation funny")
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"may not name a look"):  # a search chosen by what the skill draws
+            self.call("scout")
+        raw["coverage"]["instagram"]["adjacent"]["queries"].pop()
+        put(self.d/"fresh.json",raw)
+        src["look"]="what we draw best"
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"look like"):  # the look comes from the watched clips, in the fixed words
+            self.call("scout")
+        src["look"]="real footage"
         put(self.d/"fresh.json",raw)
         self.assertIn("fresh",self.call("scout")["formats"]["instagram"])
+        src["examples"][0]["observed_at"]=(seen-timedelta(days=45)).isoformat(timespec="seconds")  # a clip watched long ago is watched again
+        src["observed"]=(seen-timedelta(days=45)).date().isoformat()
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"days ago"):
+            self.call("scout")
+        src["examples"][0]["observed_at"]=(seen-timedelta(days=5)).isoformat(timespec="seconds")   # one of the last 30 days counts, whoever watched it
+        src["observed"]=seen.date().isoformat(); src["look"]=["real footage","2d flat"]            # and a format may show two looks
+        put(self.d/"fresh.json",raw)
+        self.assertIn("fresh",self.call("scout")["formats"]["instagram"])
+        raw["coverage"]["instagram"]["adjacent"]["queries"]=["travel"]
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"at least three different searches"):  # one search is not a scout of an area
+            self.call("scout")
+        raw["coverage"]["instagram"]["adjacent"]["queries"]=["travel","family trip","ghumne chalo"]
         raw["coverage"]["instagram"]["direct"]["queries"]=["travel"]
         put(self.d/"fresh.json",raw)
         with self.assertRaisesRegex(ValueError,"distinct"):

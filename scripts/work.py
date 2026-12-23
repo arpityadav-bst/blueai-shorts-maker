@@ -26,9 +26,32 @@ def move_old(run,path):
         run.load.cache_clear()
 
 
-def dropped(run):
-    path=run.work/"dropped.json"
-    return read(path) if path.is_file() else {}
+def dropped(run,early=False):
+    path=run.root/".work/dropped.json"
+    rows=read(path) if path.is_file() else {}
+    return {k:v for k,v in rows.items() if v.get("stage")=="ideas"} if early else rows
+
+
+def redo_cut(run,key,why):
+    """The writer's own elimination broke a rule after it was filed. Set it aside, once, and ask again. Never a review."""
+    from selection import creative
+    check(text(why),"Say what was wrong with the cut")
+    try:
+        creative(run,"kill",key)
+    except (KeyError,TypeError,ValueError):
+        pass
+    else:
+        raise ValueError("This cut follows the rules. It stands")
+    with transaction() as state:
+        mine={j["role"]:j for j in state["jobs"].values() if j["uid"]==run.uid and j["slot"]==key and j["state"]!="not_started"}
+        job=mine.get("kill")
+        check(job and job["state"]=="returned" and "jury" not in mine,"No filed cut to redo before the jury")
+        fund=state["pools"][job["pool"]]["funds"][run.uid]
+        check(fund["buffer"]>0,"No repair job left")
+        fund["buffer"]-=1
+        job.update(state="withdrawn",withdrawn=dict(reason=why,at=now()))
+        del state["submissions"][job["resource"]]
+    return dict(redo=key,requires="A new kill draft")
 
 
 def drop(run,key,why):
@@ -36,12 +59,13 @@ def drop(run,key,why):
     run.folder(key)
     check(text(why),"Say why this video is dropped")
     check(key not in run.pilots,"The first video of a platform sets the standard for the rest. Repair it or start a new run")
-    check((run.root/"groups.json").is_file(),"Drop a video once its group is in production")
+    early=not any((run.root/x).is_file() for x in ("repeat.json","groups.json"))
+    check(early or (run.root/"groups.json").is_file(),"Drop a video before the shared comparison or once its group is in production")
     check(not any(j["uid"]==run.uid and j["slot"]==key and j["state"]=="pending" for j in load_ledger()["jobs"].values()),
           "Reconcile pending jobs first")
     rows=dropped(run)
     check(key not in rows,"Already dropped")
-    write_json(run.work/"dropped.json",dict(rows,**{key:dict(reason=why,at=now())}),replace=True)
+    write_json(run.work/"dropped.json",dict(rows,**{key:dict(reason=why,at=now(),**({"stage":"ideas"} if early else {}))}),replace=True)
     return dict(dropped=key,left=[k for k in run.slots if k not in rows and k!=key])
 
 
@@ -201,7 +225,7 @@ class Work:
             for pin in [run.replay,*run.replay.get("continued",[])]:
                 base=identity[:4]+[pin["methods"]]+identity[5:]
                 old,tries=digest(base),0
-                while old in jobs and jobs[old]["state"]=="not_started":
+                while old in jobs and jobs[old]["state"] in ("not_started","withdrawn"):
                     tries+=1
                     old=digest(base+[tries])
                 if old in pin["receipts"]:
@@ -209,7 +233,7 @@ class Work:
                     token=old
                     break
         attempt=0
-        while token in jobs and jobs[token]["state"]=="not_started":
+        while token in jobs and jobs[token]["state"] in ("not_started","withdrawn"):
             attempt+=1
             token=digest(identity+[attempt])
         self.job_ids[key].append(token)

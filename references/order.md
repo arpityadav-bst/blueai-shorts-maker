@@ -9,19 +9,20 @@
 | `videos` | `{"youtube": 2, "instagram": 1}`, also `tiktok`. No platform named: `{"any": 100}`. No number named: `{}` |
 | `references` | `[{"link": "..."}]` or `[{"style": "their name for it"}]`. Link and style may both be given. `means` holds the answer about an unknown style |
 | `formats_from` | `fresh`, `known` (already watched), `known+fresh`, `campaign` (their own past results), `fresh+campaign`, `known+campaign`, `reference`, `reference+fresh`. "Fresh scout" said by the user is `fresh` |
-| `formats` | How many different formats |
+| `formats` | How many different formats. Left out, the order suggests about one for every ten films and never more than ten. A higher number is used only when the user names it themselves |
 | `split` | How many films from each source, when the user said it: `{"reference": 1, "fresh": 3}`. With two platforms `{"youtube": {...}, "instagram": {...}}`. Left out, they are shared evenly and the plan says how |
 | `product`, `product_source` | The exact product, and the page that proves the name, best the brand's own. "Latest car" goes in as said, the order asks for the real name |
 | `market` | Country and language |
 | `look` | How the product appears, asked for a new brand |
 | `stop` | `scout`, `ideas` or `films`. "Make" means `films` |
 | `results` | Where their past results are, per platform: `{"youtube": "their channel link", "instagram": "the pasted titles and views"}`. A channel link is read with `adapters/channel_results.py` |
-| `scripts` | `wait` when the user wants to approve every script before it is built. Left out, they see each one and the free voice goes straight on |
+| `scripts` | `wait` only when the user says, unasked, that they want to approve every script. That switches to the slow step by step way. Left out, the batch has every script read by a test reader and a fact checker and asks nobody |
 | `same_story` | `true` for one story made for two platforms, each in a format of its own |
 | `decide` | The user's words when they leave the choices to you |
 | `campaign` | A name for this set, only when the user has one |
+| `scout_from` | The name of an earlier run of the same brand whose fresh scout, not older than 30 days, this order takes over (with `formats_from` `fresh`): its scout file, its advice and its brief are copied and nothing is searched or watched again. Use it for a second order soon after the first |
 | `agreed` | `{"plan": "the id shown", "words": "their yes"}`. Only words the user really typed after seeing the plan. Left out when `decide` is set |
 
 **Changing it.** Before the direction is bound, change a field and run `order RUN` again: it shows the new plan and asks for a new yes. After that this run stays as agreed, and a new wish is a new run. A large order may still grow: raise `videos` and `formats`, get the yes, and it offers what is left from the scout, or says that more must be scouted.
 
-**Large orders.** Over 10 films, the main run only scouts. Then `order RUN` offers the formats. Write the user's picks in formats.json as it shows. It makes one run per format, `RUN-f01` and so on, each with its evidence, brief and advice ready. Work on each like any run. `order RUN` always shows all parts, what each waits for and which is next. The user leaves a format out with `"skip": "their words"` in its pick. Films move by changing `videos` in the picks. Films without a format are always named, with the ways to place them: a new format, more of a chosen one, or fewer films. A part whose direction is bound keeps its films, extra ones become a second part of that format. Stopped at ideas and they want films: `extend` each part.
+**Large orders.** Over 10 films, the main run only scouts. Then `order RUN` offers the formats. Write the picks in formats.json as it shows: the scout's best formats in its order, unless the user said they want to pick themselves. It makes one run per format, `RUN-f01` and so on, each with its evidence, brief and advice ready. Work on each like any run: `advance PART` writes the part's format choices itself (a part has one format, already chosen with the plan), so nothing is typed for it, then `batch PART`. `order RUN` always shows all parts, what each waits for and which is next. The user leaves a format out with `"skip": "their words"` in its pick. Films move by changing `videos` in the picks. Films without a format are always named, with the ways to place them: a new format, more of a chosen one, or fewer films. A part whose direction is bound keeps its films, extra ones become a second part of that format. Stopped at ideas and they want films: `extend` each part.

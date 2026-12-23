@@ -1,6 +1,6 @@
 # Blue AI Shorts Maker
 
-A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It never uploads anything. In Codex everything works except watching clips and the automatic readers, which call the `claude` command.
+A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It uploads only at the very end, on your typed word, after you saw every title and caption, and only when your notes say where to. In Codex everything works except watching clips and the automatic readers, which call the `claude` command.
 
 ## Install
 
@@ -28,7 +28,7 @@ Start a new session and say, for example:
 
 > Use blueai-shorts-maker. Make 2 YouTube Shorts for BRAND. Stop at the ideas.
 
-It tells you what it already has, asks what you left open with real options, shows a short plan and waits for your yes (say "you decide" and it goes on by itself). Then it keeps to that plan. To go on after a stop, say so. You see the script before a voice is made, and the film before anything counts as finished.
+It tells you what it already has, asks what you left open with real options, shows a short plan and waits for your yes (say "you decide" and it goes on by itself). Then it keeps to that plan. It asks once more after the scout, which art style to draw in, and then runs to the finished films without a question: test readers and a blind viewer check every script and film, and what they find is decided the way you would decide it. The report at the end says what was decided.
 
 What it needs from you is the product's public page and anything you may use freely. It works from public sources otherwise, and no recordings are required.
 
@@ -42,7 +42,7 @@ Other ways to ask, all fine:
 
 > Make 5 Reels for BRAND, you decide everything.
 
-A new brand is scouted first. A link becomes the format, no scouting. For more than 10 films you choose where formats come from and how many, then each format is its own small run: you approve its first film before the rest, and a stuck film never stops another format. A hundred films still means many sessions, because every scene is built one at a time.
+A new brand is scouted first. A link becomes the format, no scouting. For more than 10 films you choose where formats come from and how many, then each format is its own small run, and a film that cannot pass is replaced, so a stuck film never stops another. The first film of a format is built by hand and takes longest; the films after it are played from short shot lists on the stage it left.
 
 ## Good to know
 
@@ -53,6 +53,7 @@ A new brand is scouted first. A link becomes the format, no scouting. For more t
 - Food, clothes, home goods and similar products use the category `general`. Health, money, alcohol and gambling stop until a person clears them.
 - Runs, briefs and films stay in `runs/`, which Git ignores. Never commit client material.
 - If this folder, the other skill or the renderer live somewhere else, copy `settings.example.json` to `settings.json` and set the paths.
+- Sample pictures of looks the skill does not draw (real footage, photos, anime, flat 2D, glossy film 3D, screen recording) are the only thing that needs a fal.ai key: set `FAL_KEY` in the environment, or `"fal_env"` in `settings.json` to the file that holds it. The same key buys a better narrator's voice when you choose one (about 5 US cents a film). Without a key everything else works, with the free voice. `"registry"` in `settings.json` names your team's shared list of videos (JSON lines), so no idea repeats one. At the upload step that list gets a row for every film, and the change is committed alone and pushed, as such lists ask. A picture costs about 4 US cents and is made only after you said yes to the cost.
 
 How it works inside: [the skill](SKILL.md), [scouting](references/scouting.md), [selection](references/selection.md), [production](references/production.md), [execution](references/execution.md).
 

@@ -10,6 +10,7 @@
     "payoff": "EXAMPLE: the fourth try surprises",
     "voice": "EXAMPLE: one calm narrator",
     "structure_basis": "EXAMPLE: mess, three tries, turn",
+    "look": "real footage",
     "transfer": {
      "area": "direct",
      "query": "test query direct",
@@ -46,7 +47,9 @@
   "youtube": {
    "direct": {
     "queries": [
-     "test query direct"
+     "test query direct",
+     "test query direct two",
+     "test query direct three"
     ],
     "access": "public player",
     "finding": "EXAMPLE: direct",
@@ -55,7 +58,9 @@
    },
    "adjacent": {
     "queries": [
-     "test query adjacent"
+     "test query adjacent",
+     "test query adjacent two",
+     "test query adjacent three"
     ],
     "access": "public player",
     "finding": "EXAMPLE: adjacent",
@@ -64,7 +69,9 @@
    },
    "wildcard": {
     "queries": [
-     "test query wildcard"
+     "test query wildcard",
+     "test query wildcard two",
+     "test query wildcard three"
     ],
     "access": "public player",
     "finding": "EXAMPLE: wildcard",
@@ -78,5 +85,12 @@
  ],
  "uncertainty": [
   "EXAMPLE: what is still unsure"
- ]
+ ],
+ "search_plan": {
+  "checked_by": "EXAMPLE: a fresh reader who saw only the brief",
+  "added": [
+   "test query wildcard three"
+  ],
+  "said": "EXAMPLE: add what people type about the trip itself"
+ }
 }

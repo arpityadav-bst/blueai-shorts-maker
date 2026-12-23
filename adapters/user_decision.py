@@ -5,6 +5,7 @@
 
 close: accepts a CLOSE verdict for the picked premise and this one comparison. A REPEAT cannot be accepted.
 repair: one more correction after both allowances are spent, for the exact beats in plan.json now. Edit plan.json first.
+        A script held before any scene exists needs only its creative allowance spent, a mechanical one has nothing to correct yet.
 Both can be used once per premise. Every review of changed material is still done again."""
 import argparse, json, sys
 from pathlib import Path
@@ -34,12 +35,13 @@ def repair(run, key, words):
     with transaction() as state:
         core.check(not any(j["uid"] == run.uid and j["slot"] == key and j["state"] == "pending" for j in state["jobs"].values()), "Settle the open tickets first")
         used = state["repairs"].setdefault(subject, {})
-        core.check({"creative", "mechanical"} <= set(used), "Use the normal repairs first")
+        drawn = (run.folder(key) / "scene.json").exists()  # a mechanical repair corrects a scene. A script stopped before one has only its creative repair
+        core.check({"creative", *(["mechanical"] if drawn else [])} <= set(used), "Use the normal repairs first")
         core.check(len(used.get("staging", [])) < 2, "Both staging rounds are spent. Drop this film, do not ask the user for another round")
         core.check("disclosure" not in used, "The extra correction for this premise is spent")
         used["disclosure"] = dict(words, authority=words["question"] + " Answer: " + words["user_decision"],
                                   corrected=core.digest(run.load(key + "/plan.json")["beats"]), at=now(), uid=run.uid)
-    return dict(recorded="extra correction", slot=key, remaining=[])
+    return dict(recorded="extra correction", slot=key, remaining=[] if drawn else ["mechanical"])
 
 
 if __name__ == "__main__":

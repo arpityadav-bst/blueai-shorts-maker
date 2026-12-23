@@ -4,7 +4,7 @@ from opening import beats, decide, images
 import concerns
 from ledger import close_fund, rounds, summary
 from work import Work, dropped, publish
-from selection import bind, bound, creative, finalists, slate, selection, units, available, repeat_options, repeat_binding
+from selection import bind, bound, creative, finalists, slate, selection, units, available, complete_history, repeat_options, repeat_binding
 from scout import collect, report, recommend, scout_sources, strong_formats
 from production import adaptation, seed, contract_for, group
 import order
@@ -45,8 +45,12 @@ def observations(w):
     w.done.append(".work/advice.json")
     if w.intent=="scout":
         return False
+    if not (run.root/"choices.json").exists() and run.req.get("order",{}).get("part") and "+" not in "".join(sources):
+        import choices_auto
+        choices_auto.write(run,marker,recommendations)  # a part has one format, already chosen with the plan: nobody types its choices
+        w.done.append("choices.json")
     if not (run.root/"choices.json").exists():
-        w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over.")+
+        w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over. Ask the one art style question now, from looks_seen_working in .work/advice.json, and put the answer into batch.json as art_style (SKILL.md, step 2b).")+
                " Check before_ideas in .work/advice.json before proposing premises. Record choices.json with evidence_id "+marker+" and recommendation_id "+recommendations["recommendation_id"])
         return False
     if not (run.root/"binding.json").is_file():
@@ -66,14 +70,15 @@ def progress(w,args):
     for ids in batches:
         ids=[k for k in ids if k not in dropped(run)]
         w.keys=ids
-        if not all([isolate(w,key,script) for key in ids]):
+        ready=[key for key in ids if isolate(w,key,script)]
+        if len(ready)<len(ids):
             if w.failed and not w.waiting and all(set(keys)<=w.failed.keys() for issue,keys in w.needs.items() if issue.startswith("HOLD")):
                 from recovery import promote
                 promote(w)
-            return
-        checks=[isolate(w,key,media,args.media) for key in ids]
-        w.done.extend(k for k,x in zip(ids,checks) if x)
-        if not all(checks):
+                return
+        checks=[isolate(w,key,media,args.media) for key in ready]
+        w.done.extend(k for k,x in zip(ready,checks) if x)
+        if len(ready)<len(ids) or not all(checks):
             return
         if ids==run.pilots:
             if not accept(w,args):
@@ -151,10 +156,9 @@ def advance(run,args):
     except ERRORS as exc:
         w.need(f"HOLD {type(exc).__name__} {exc}")
     sequence_pair(w)
-    recurring=[problem for problem,slots in w.needs.items() if problem.startswith("HOLD") and len(slots)>1]
-    if recurring:
-        w.tasks.clear()
-        w.need("Same failure across the group. Resolve the common cause before another reservation.")
+    # A held film loses its own tasks (isolate). The others keep theirs, whatever the held ones have in common.
+    if any(problem.startswith("HOLD") and len(slots)>1 for problem,slots in w.needs.items()):
+        w.need("Several films are held for the same reason. Look for one common cause. The others go on.")
     state=w.describe()
     if state["state"]=="DONE":
         close_fund(run)
@@ -277,7 +281,8 @@ def isolate(w,key,fn,*args):
 
 def choose(w):
     run=w.run
-    if not all([isolate(w,key,ideas) for key in run.slots]):
+    left=dropped(run,early=True)
+    if not all([isolate(w,key,ideas) for key in run.slots if key not in left]):
         return False
     result=finalists(run)
     publish(run,run.work/"finalists.json",result)
@@ -300,6 +305,9 @@ def choose(w):
     material=dict(task="Compare story meaning against permitted history. Within each declared pair expect a shared premise but flag identical edits. Expand for uncertainty. Report shortfalls and close matches. Return diversity_reason and results by slot with verdict NEW, CLOSE or REPEAT, reason, ambiguous and expanded.",
                   paired_slots=list(run.groups.values()),proposals=packet(data),
                   concentration=data["concentration"],history_gap=data["history_gap"])
+    if rows:=complete_history(run):
+        material["complete_history"]=rows
+        material["task"]+=" complete_history lists every earlier idea, history only the nearest five. Compare each proposal with all of it. Set expanded true only for a film where you did."
     if run.req.get("format_series") is True:
         material["task"]+=" The format was chosen on purpose. A shared title pattern, layout or kind of question is never closeness by itself. Judge the subject, decision, reversal and payoff."
     if len(options)>1:

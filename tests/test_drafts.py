@@ -127,7 +127,7 @@ class Drafts(Base):
         """One real pass from request to binding. formats: code to (name, creators, seconds of each clip)."""
         today=datetime.now().date().isoformat()
         def row(code,name,makers,times):
-            return dict(name=name,observed=today,opening="open "+code,pacing="p",voice="v",payoff="end",structure_basis="b",
+            return dict(name=name,observed=today,opening="open "+code,pacing="p",voice="v",payoff="end",structure_basis="b",look="3d plain",
                 transfer=dict(area="direct",driver="d",risk="r"),examples=[dict(url=f"https://www.instagram.com/reel/{code}{i}/",creator=m,
                 opening="o",middle="m",ending="e",audio="a",metric="9 views",seconds=t,viewed=True) for i,(m,t) in enumerate(zip(makers,times))])
         put(self.d/"saved.json",dict(brand=self.b["brand"],formats=dict(instagram={c:row(c,*f) for c,f in formats.items()})))
@@ -238,7 +238,7 @@ class Drafts(Base):
         packet=self.call("minds")
         self.assertIsNone(packet["candidates"]["clever"][1])
         self.assertEqual(packet["excluded"],{"clever2":"missing route"})
-        with self.assertRaisesRegex(AssertionError,"Cannot retain held idea"):
+        with self.assertRaisesRegex(ValueError,"Edit the pending.*Cannot retain held idea"):
             self.answer(["kill"])
 
     def test_one_bound_idea_recheck(self):

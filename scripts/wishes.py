@@ -8,7 +8,7 @@ from links import channel, video
 from scout import complete, watched, RECENT, day
 
 FIELDS = ("brand", "said", "videos", "product", "product_source", "market", "look", "formats_from", "formats", "stop",
-          "references", "split", "same_story", "results", "scripts", "decide", "campaign", "agreed")
+          "references", "split", "same_story", "results", "scripts", "decide", "campaign", "agreed", "scout_from")
 NAMES = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels", "tiktok": "TikTok"}
 FROM = {"fresh": ["fresh"], "known": ["saved"], "known+fresh": ["saved", "fresh"], "campaign": ["campaign"],
         "fresh+campaign": ["fresh", "campaign"], "known+campaign": ["saved", "campaign"], "reference": ["reference"],
@@ -138,7 +138,8 @@ def bounds(o, h, slots, big):
 
 def suggested(o, h):
     total = sum(o["videos"].values())
-    best = total if total <= 4 else max(3, min(10, -(-total // 5)))
+    # the owner's rule: a format carries about ten films. 10 films: 3 formats for variety, 50: 5, 100: 10, never more than 10 however many films
+    best = 1 if total <= 3 else 2 if total <= 6 else 3 if total < 30 else 4 if total < 50 else 5 if total < 60 else min(10, total // 10)
     if not o.get("formats_from"):
         return max(len(o["videos"]), best)
     low, high = bounds(o, h, *shape(o, h))
@@ -163,7 +164,7 @@ def questions(o, h):
             option("the brand itself", "The brand, no single product", "Works for a feeling, weaker for a story")], "the newest one"))
     if not o.get("market") and not h["before"]:
         out.append(question("market", "Which country and language is it for?", [option("Worldwide, English", "Worldwide, English", "No local prices or offers"),
-            option("India, English", "India, English", "What is sold and true in India"), option("United States, English", "United States, English", "What is sold and true in the US")], "Worldwide, English"))
+            option("India, English", "India, English", "What is sold and true in India"), option("India, Hinglish", "India, Hinglish", "Hindi the way people speak it, in Roman letters on screen"), option("United States, English", "United States, English", "What is sold and true in the US")], "Worldwide, English"))
     if h["new"] and not o.get("look") and o.get("stop", "films") == "films":
         out.append(question("look", "How should the product look on screen?", [
             option("simple shapes", "Simple 3D shapes", "Reads as that kind of product with the name on it, not an exact copy of the model"),
@@ -191,7 +192,7 @@ def questions(o, h):
         o_ = dict(o, videos=dict(youtube=total - 1, instagram=1)) if early else o  # the platform is still open, stay safe for two
         best, (low, high) = suggested(o_, h), bounds(o_, h, *shape(o_, h))
         rows = [option(n, f"{n} formats", f"About {max(1, round(total / n))} films each, " + why) for n, why in (
-            (max(low, best // 2), "quicker, films feel more alike"), (best, "good variety"), (min(high, best * 2), "most variety, the most work"))]
+            (max(low, best // 2), "quicker, films feel more alike"), (best, "good variety"), (min(high, best * 2, 10), "most variety, the most work"))]  # never more than ten is offered, however many films
         rows = [r for i, r in enumerate(rows) if r["value"] not in [x["value"] for x in rows[:i]]]
         if len(rows) > 1:
             out.append(question("formats", f"How many different formats for {total} films?", rows, best))
@@ -305,7 +306,9 @@ def lines(o, h, slots):
     out = [f"{total} film{plural} for {o['brand']}: " + " and ".join(many(n, p) for p, n in o["videos"].items()) + "."]
     last = h["before"][0][1] if h["before"] else {}
     found = f" (name found on {site(o['product_source'])})" if text(o.get("product_source")) and o["product_source"] != "user" else ""
-    out.append(f"About: {o.get('product') or last.get('product_kind') or o['brand'] + ' itself'}{found}. For: {o.get('market') or last.get('market')}."
+    place = str(o.get("market") or last.get("market") or "")
+    tongue = place.split(",", 1)[1].strip() if "," in place else ""
+    out.append(f"About: {o.get('product') or last.get('product_kind') or o['brand'] + ' itself'}{found}. For: {place}. Language of the narrator: {tongue or 'English, because none was named. Say so if it should be another'}."
                + (" Taken from your last job, say so if it changed." if last and not (o.get("product") and o.get("market")) else ""))
     used = {s for rows in slots.values() for x in rows for s in x.split("+")}
     for p, rows in slots.items():
@@ -335,7 +338,7 @@ def lines(o, h, slots):
         what = "them" if not ready else "the other one" if left == 1 else f"the other {left}"
         if ready:
             start += f" {both[0].upper() + both[1:]} {'is' if len(ready) == 1 else 'are'} already set."
-        out.append(start + ("" if o["stop"] == "scout" or left < 1 else f" I pick {what} and tell you why." if free else f" You pick {what} from what was found, before any idea is written."))
+        out.append(start + ("" if o["stop"] == "scout" or left < 1 else f" I pick {what} and tell you why." if free else f" I pick {what} from what was found and tell you why. Say so now if you want to pick yourself."))
     else:
         out.append(f"{'The film follows' if total == 1 else 'Both films follow' if total == 2 else f'All {total} films follow'} your reference{'s' * (count > 1)}, nothing else is searched.")
     if o.get("same_story"):
@@ -344,16 +347,16 @@ def lines(o, h, slots):
         out.append("The product on screen: " + ("simple 3D shapes with the name on it, not an exact copy of the real one" if o["look"] == "simple shapes" else
                    "your own photos or logo, please send them" if o["look"] == "own files" else o["look"]) + ".")
     if big and o["stop"] != "scout":
-        out.append("That is too many for one go, so each format becomes its own small job. You approve the first film of each format before the rest of it is made. "
-                   "One stuck film never stops another format, and you can stop after any of them. Scenes are still built one at a time, so this takes many sessions.")
+        out.append("That is too many for one go, so each format becomes its own job, made one after another without asking you. "
+                   "One stuck film never stops another, and you can stop after any format.")
     out.append(dict(scout="Stops after the scout.", ideas="Stops at the ideas.",
-        films="Goes up to finished films on this computer. You see the first film before the rest. Nothing is uploaded.")[o["stop"]])
+        films="Goes up to finished films on this computer, all in one go and without stopping to ask. A film that fails its checks is fixed or replaced, so you get the number you asked for. Nothing is uploaded.")[o["stop"]])
     if o["stop"] == "films":
-        out.append("You see every script, and I wait for your yes on each one before I build it." if o.get("scripts") == "wait" else
-                   "You see every script. With the free voice I go straight on, a paid voice always waits for your yes. Say 'wait for me' and every script waits.")
+        out.append("You asked to approve every script: I wait for your yes on each one before I build it. That is the slow way, the films are then made one at a time and not in one go." if o.get("scripts") == "wait" else
+                   "A 13 year old test reader and a fact checker read every script, not you, and what they find is decided the way you would. The voice is the free one. No end card: each film ends on its story (say so if you want a brand card at the end).")
     if o["stop"] == "films" and lacking():
         size = ", free, about 2 GB" if any("Renderer not set up" in x for x in lacking()) else ", small and free"
-        out.append(f"Making films here needs a one-time setup{size}. I can do it for you and will ask right before. If another folder on this computer already has it, "
+        out.append(f"Making films here needs a one-time setup{size}. Saying yes to this plan lets me do it for you. If another folder on this computer already has it, "
                    "tell me which and I use that instead. Scouting, ideas and scripts work without it.")
     return out
 
@@ -380,8 +383,6 @@ def changes(o):
     rows = ["How many films, and for which platform", "The product or the country", "Where to stop: after the scout, at the ideas, or at finished films",
             "Where formats come from: a fresh scout, formats already watched, your own past results, or a mix" + (". A scout can be added to your reference" if o["references"] else ""),
             "How many different formats"]
-    if o["stop"] == "films":
-        rows.append("Whether every script waits for your yes")
     if "+" in o["formats_from"] and sum(o["videos"].values()) <= ONE_RUN:
         rows.append("How many films come from each of those")
     if o.get("look"):

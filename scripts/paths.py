@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parents[1]
-KEYS = ("brand_integration", "renderer", "heavy_lock", "voice_python", "voice_models")
+KEYS = ("brand_integration", "renderer", "heavy_lock", "voice_python", "voice_models", "fal_env", "registry")
 
 
 def load(path):
@@ -26,3 +26,5 @@ RENDERER = _set.get("renderer", HOME / "renderer")
 HEAVY_LOCK = _set.get("heavy_lock")
 VOICE_PYTHON = _set.get("voice_python", Path(sys.executable))
 VOICE_MODELS = _set.get("voice_models", RENDERER / "voice")
+REGISTRY = _set.get("registry")       # the team's shared list of videos (JSON lines), read so no idea repeats one
+FAL_ENV = _set.get("fal_env")         # the file that holds FAL_KEY, for a bought voice and sample pictures

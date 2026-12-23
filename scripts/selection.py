@@ -119,7 +119,8 @@ def candidates(run, key):
 
 
 def units(run):
-    done = set()
+    from work import dropped
+    done = set(dropped(run,early=True))
     for key, meta in run.slots.items():
         if key not in done:
             ids = run.groups[meta["pair"]] if "pair" in meta else [key]
@@ -245,14 +246,22 @@ def repeat_binding(options):
     return digest({k:o["input_id"] for k,o in options.items()})
 
 
-def qualified_option(batch,results):
+def complete_history(run):
+    """Every earlier idea for the repeat reader, or nothing when it would not fit one packet."""
+    rows=[x[:240] for x,_ in repeat_index(run)[0]]
+    return rows if 5<len(rows) and sum(map(len,rows))<=400000 else []
+
+
+def qualified_option(batch,results,complete=False):
+    """complete: the reader held every earlier idea. Only then does the user's own yes to a CLOSE film stand without the reader's expanded mark."""
     out = {}
     for key,row in batch["selected"].items():
         decision = results[key]
         require(decision,"reason",key)
         check(decision["verdict"] in ("NEW","CLOSE"),f"Repeat or uncertain verdict at {key}")
         if row["nearby"] or decision["verdict"]=="CLOSE" or decision.get("ambiguous") is not False:
-            check(decision.get("expanded") is True,"Expand semantic comparison to full available history")
+            settled=complete and decision["verdict"]=="CLOSE" and text(decision.get("user_decision"))
+            check(decision.get("expanded") is True or settled,"Expand semantic comparison to full available history")
         if decision["verdict"]=="CLOSE":
             check(row["by"]=="user" or text(decision.get("user_decision")),"A close match needs an explicit user decision")
             require(decision,"user_decision",key)
@@ -297,7 +306,7 @@ def cleared(run):
             continue
         if name!="primary" and any(d.get("ambiguous") is not False and d.get("expanded") is not True for d in decisions.values()):
             continue
-        approved.append(qualified_option(batch,decisions))
+        approved.append(qualified_option(batch,decisions,bool(complete_history(run))))
     check(approved,"Repeat or uncertain verdict. No reviewed eligible backup.")
     return approved
 

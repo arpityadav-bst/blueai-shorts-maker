@@ -37,7 +37,7 @@ Start each with `python -B -X utf8 adapters/NAME.py`, `--help` shows the rest. R
 - `claude_reviews.py RUN [--once]` answers every waiting independent review with fresh Claude readers, makes their picture sheets, files the replies. After a crash it frees a job only when its reader is dead and never wrote a word.
 - `media_sheets.py RUN SLOT rough|final` makes those sheets alone.
 - `top_up.py RUN` records extra review capacity with the authority for it.
-- `user_decision.py RUN SLOT close|repair` records what the user decided, in their own words. Never write one from your own judgment.
+- `user_decision.py RUN SLOT close|repair` records what the user decided, in their own words. Never write one from your own judgment. A script held before any scene exists can get its one extra correction once the creative repair is spent.
 - `draft_stills.py`, `scene_bounds.py` and `draft_check.py` belong to building a scene, see [production](production.md). `carry_over.py` is under Recovery.
 - A sample or render cut off by a crash: `reconcile RUN SLOT --operation sample|render --reason "..."`. With no usable result it clears the attempt, so it can run again.
 

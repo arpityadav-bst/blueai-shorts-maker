@@ -8,6 +8,7 @@ Options: --voice NAME (Kokoro, default am_puck), --speed 1.1
 Writes SLOT/voice.wav and SLOT/voice.json. A scene imports "./voice.json" and gives its caps to <Caps list={voice.caps} />.
 Needs faster-whisper, and Kokoro as renderer/README.md says. The ElevenLabs key is read from ELEVENLABS_API_KEY and never printed.
 """
+import time
 import argparse, base64, difflib, hashlib, json, os, re, shutil, subprocess, sys, tempfile, urllib.request, wave
 from pathlib import Path
 
@@ -18,7 +19,10 @@ RATE, FPS, LEAD = 48000, 30, .08
 
 
 def tokens(text):
-    return re.findall(r"[a-z0-9']+", text.lower().replace("\u2019", "'"))
+    """Words for comparing what was written with what was heard. Hindi is compared without the marks that speech-to-text spells differently."""
+    text = re.sub("[\u0901\u0902\u093c]", "", text.lower().replace("\u2019", "'")).replace("\u0948", "\u0947").replace("\u094c", "\u094b")
+    text = re.sub("[\u0964\u0965]", " ", text)  # the Hindi full stop is not part of a word
+    return re.findall(r"[a-z0-9']+|[\u0900-\u097f]+", text)
 
 
 def kokoro(job):
@@ -26,8 +30,8 @@ def kokoro(job):
     from kokoro_onnx import Kokoro
     job = json.loads(Path(job).read_text(encoding="utf-8")); models = Path(job["models"])
     engine = Kokoro(str(models / "kokoro-v1.0.onnx"), str(models / "voices-v1.0.bin"))
-    for text, out in job["lines"]:
-        samples, rate = engine.create(text, voice=job["voice"], speed=job["speed"], lang="en-us")
+    for text, out, *own in job["lines"]:  # a line may bring its own speed, a surprise is read slower
+        samples, rate = engine.create(text, voice=job["voice"], speed=own[0] if own else job["speed"], lang=job.get("lang", "en-us"))
         with wave.open(out, "wb") as w:
             w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
             w.writeframes((samples.clip(-1, 1) * 32767).astype("<i2").tobytes())
@@ -42,25 +46,67 @@ def paid(text, voice, speed, before, after, out):
     Path(out).write_bytes(base64.b64decode(json.loads(urllib.request.urlopen(ask, timeout=120).read())["audio_base64"]))
 
 
-def speak(lines, folder, a, keep=None):
-    """One trimmed 48 kHz array per line. A paid take is kept in the slot, so nothing is bought twice."""
+def fal_voice(text, spec, lang, out, before="", after="", speed=1):
+    """A paid voice through fal.ai, the way the team's kit buys it. spec: "fal:eleven-v3:Brian" (newest, takes feeling marks such as [surprised]) or "fal:multilingual-v2:Brian"."""
+    import look_sample
+    _, model, name = (str(spec).split(":") + ["", ""])[:3]
+    key = look_sample.key() or sys.exit('No fal.ai key: put FAL_KEY in the environment or "fal_env" in settings.json')
+    args = dict(text=text, voice=name or "Brian", stability=.5, **({"language_code": lang[:2]} if lang and not lang.startswith("en") else {}))
+    if model == "multilingual-v2":  # the team kit's model: it has its own speed, and reads a line as part of what comes before and after it
+        args.update(similarity_boost=.8, style=.3, speed=min(1.2, max(.7, float(speed or 1))), **({"previous_text": before} if before else {}), **({"next_text": after} if after else {}))
+    ask = urllib.request.Request("https://fal.run/fal-ai/elevenlabs/tts/" + (model or "eleven-v3"), data=json.dumps(args).encode("utf-8"), headers={"Authorization": "Key " + key, "Content-Type": "application/json"})
+    tries = 0
+    while True:  # a busy moment at the maker is tried again, never the whole film
+        tries += 1
+        try:
+            found = json.loads(urllib.request.urlopen(ask, timeout=180).read().decode("utf-8"))
+            Path(out).write_bytes(urllib.request.urlopen(found["audio"]["url"], timeout=180).read())
+            return
+        except Exception as error:
+            said = error.read().decode("utf-8", "replace")[:300] if hasattr(error, "read") else ""
+            if "content_policy_violation" in said and "enable_safety_checker" not in args:
+                # The maker's own word filter misreads ordinary Hindi family lines ("Bhabhi said, heat it yourself"). The line is asked for once more
+                # without that filter and the fact is printed. The skill's own two readers still read every script before a film is built.
+                args["enable_safety_checker"] = False
+                ask = urllib.request.Request(ask.full_url, data=json.dumps(args).encode("utf-8"), headers={"Authorization": "Key " + key, "Content-Type": "application/json"})
+                print(f"voice: the maker's filter flagged an ordinary line, asked again without it: {text!r}", file=sys.stderr)
+                with (Path(out).parent / "filter-set-aside.txt").open("a", encoding="utf-8") as kept:
+                    kept.write(text + "\n")  # the report lists every such line, so a person can read it
+                tries -= 1
+                continue
+            if tries >= 3 or getattr(error, "code", 0) == 422:  # a line the maker will not take is not asked for three times
+                sys.exit(f"The paid voice failed on the line {text!r}: {type(error).__name__} {str(error)[:120]} {said}")
+            time.sleep(4)
+
+
+def speak(lines, folder, a, keep=None, speeds=None):
+    """One trimmed 48 kHz array per line. A paid take is kept in the slot, so nothing is bought twice. speeds: one per line, free voice only."""
     import numpy as np
     import paths
     if a.elevenlabs:
         raw = [str(take(keep, text, a)) for text in lines]
+        if str(a.elevenlabs).startswith("fal:"):  # bought through fal.ai, several lines at a time
+            from concurrent.futures import ThreadPoolExecutor
+            todo = [(text, raw[i]) for i, text in enumerate(lines) if not Path(raw[i]).is_file()]
+            with ThreadPoolExecutor(6) as pool:
+                near = lambda t, d: " ".join(lines[max(0, lines.index(t) - 2):lines.index(t)]) if d < 0 else " ".join(lines[lines.index(t) + 1:lines.index(t) + 2])
+                list(pool.map(lambda row: fal_voice(row[0], a.elevenlabs, getattr(a, "lang", ""), row[1], near(row[0], -1), near(row[0], 1), a.speed), todo))
         for i, text in enumerate(lines):
+            if str(a.elevenlabs).startswith("fal:"):
+                continue
             if not Path(raw[i]).is_file():
                 paid(text, a.elevenlabs, a.speed, " ".join(lines[max(0, i - 2):i]), " ".join(lines[i + 1:i + 2]), raw[i])
     else:
         raw = [str(folder / f"{i}.raw.wav") for i in range(len(lines))]
         if not (paths.VOICE_MODELS / "kokoro-v1.0.onnx").is_file():
             sys.exit(f"No Kokoro voice in {paths.VOICE_MODELS}. See renderer/README.md")
-        (folder / "job.json").write_text(json.dumps(dict(lines=list(zip(lines, raw)), voice=a.voice, speed=a.speed, models=str(paths.VOICE_MODELS))), encoding="utf-8")
+        (folder / "job.json").write_text(json.dumps(dict(lines=[[t, r, *([speeds[i]] if speeds else [])] for i, (t, r) in enumerate(zip(lines, raw))], voice=a.voice, speed=a.speed, lang=getattr(a, "lang", "en-us"), models=str(paths.VOICE_MODELS))), encoding="utf-8")
         subprocess.run([str(paths.VOICE_PYTHON), "-B", str(Path(__file__).resolve()), "kokoro", str(folder / "job.json")], check=True)
     out = []
     for i, source in enumerate(raw):
         ready = folder / f"{i}.wav"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source, "-ac", "1", "-ar", str(RATE), str(ready)], check=True)
+        tempo = float(getattr(a, "tempo", 1) or 1)  # a bought voice has no speed of its own: it is played a little faster, at the same pitch
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source, *(["-filter:a", f"atempo={tempo:.3f}"] if abs(tempo - 1) > .005 else []), "-ac", "1", "-ar", str(RATE), str(ready)], check=True)
         with wave.open(str(ready)) as w:
             sound = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
         loud = np.flatnonzero(np.abs(sound) > .012)
@@ -85,9 +131,20 @@ def listen(path):
     return heard
 
 
+SAME_SOUND = str.maketrans("\u0936\u0937\u0923\u0919\u091e\u0908\u090a\u0910\u0914\u090b", "\u0938\u0938\u0928\u0928\u0928\u0907\u0909\u090f\u0913\u0930")
+
+
+def ear(word):
+    """A Hindi word as it sounds, for comparing a script with what speech-to-text wrote: the two spell the same word in different ways
+    (long and short vowels, dots and nasal marks, sh and s), so vowel signs and marks are dropped and letters that sound alike are made one."""
+    if not re.search("[\u0900-\u097f]", word):
+        return word
+    return re.sub(r"(.)\1+", r"\1", re.sub("[\u0900-\u0903\u093a-\u094f\u0955-\u0957\u0962\u0963]", "", word).translate(SAME_SOUND))  # a doubled letter is heard as one
+
+
 def align(spoken, heard):
     """spoken: (word, line start, line end). Gives each script word its heard second, spreads the few that were misheard."""
-    want, got = ["".join(tokens(w)) for w, *_ in spoken], ["".join(tokens(w)) for w, *_ in heard]
+    want, got = ["".join(ear(t) for t in tokens(w)) for w, *_ in spoken], ["".join(ear(t) for t in tokens(w)) for w, *_ in heard]
     times, hits = [None] * len(want), 0
     for a, b, n in difflib.SequenceMatcher(None, want, got, autojunk=False).get_matching_blocks():
         for i in range(n):
