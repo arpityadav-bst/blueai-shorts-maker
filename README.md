@@ -1,4 +1,6 @@
-# Blue AI Shorts Maker
+<img src="https://raw.githubusercontent.com/arpityadav-bst/arpityadav-bst/main/art/banner-blueai-shorts-maker.webp" width="100%" alt="Blue AI Shorts Maker: a brand and a number in, finished Shorts and Reels out" />
+
+**[Watch what it makes](https://appyships.pages.dev/work/shorts-maker)** &nbsp; **[More of my work](https://appyships.pages.dev)**
 
 A skill for Claude Code or Codex that makes short videos for a brand. It finds formats that work right now, watches them, joins them with something true about the product, has the script judged by fresh readers, and builds the film in three.js on your own computer. The free setup needs no paid account besides the app you already use. It uploads only at the very end, on your typed word, after you saw every title and caption, and only when your notes say where to. In Codex the order, the scout's checks and the step by step way work; watching clips and the whole batch (its writers, readers and viewers) call the `claude` command, so finished films need Claude Code.
 
