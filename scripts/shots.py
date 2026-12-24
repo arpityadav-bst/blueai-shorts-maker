@@ -7,10 +7,10 @@ import math, re, sys
 
 sys.dont_write_bytecode = True
 FPS = 30
-VIEWS = dict(front=[.1, .25, 1], left=[-.7, .3, 1], right=[.7, .3, 1], high=[0, .8, 1], low=[.05, .06, 1], side_left=[-1, .15, .25],
+VIEWS = dict(front=[.1, .25, 1], left=[-.7, .3, 1], right=[.7, .3, 1], high=[0, .8, 1], low=[.35, .06, 1], side_left=[-1, .15, .25],
              side_right=[1, .15, .25], top=[0, 1, .3], behind=[.1, .3, -1])
 SHAPES = dict(box=(.5, .5, .5), ball=(1, 1, 1), cyl=(1, .5, 1), cone=(1, .5, 1), cap=(.5, 1, .5))  # half the size of a shape at size 1
-EFFECTS = "pop whoosh thud ding boing tick squeak chop knock chirp".split()
+EFFECTS = "pop whoosh thud ding boing tick squeak chop knock chirp drum fire wind ice heart snap glass cloth".split()
 STEP = set("t who at pop fall go len gait arc ease ride release face pose args mood turn size hide poof set fx sound loud amp".split())
 NAME = r"[a-z][a-z0-9_]{0,23}"
 WORDY = {"text", "lines", "word", "words"}  # a thing with one of these settings carries words: they must never be cut or lie under the captions
@@ -132,7 +132,7 @@ def build(shots, script, vocab, platform, brand, checks=True, photos=None):
 
 
 def compiled(shots, script, vocab, platform, brand, checks, photos):
-    errors = []; err = errors.append
+    errors, tips = [], []; err, tip = errors.append, tips.append  # an error cannot be played or breaks the brand; a tip is advice for the director, who may leave it
     if not isinstance(shots, dict) or not isinstance(shots.get("things"), dict) or not isinstance(shots.get("beats"), list):
         raise Bad(['The shot list is one object with "things" (an object) and "beats" (a list)'])
     beats, frames, kinds = {b["n"]: b for b in script["beats"]}, script["frames"], vocab["kinds"]
@@ -154,7 +154,7 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         tracks[name] = dict(pos=[], ry=[], pose=[], mood=[], rot=[], size=[], set=[])
         state[name] = dict(placed=None, shown=False, on=None, texts=[str(v) for k, v in (t.get("set") or {}).items() if k in WORDY])
     if sum("blocks" in t for t in things.values()) > 2 and checks:
-        err('At most two new things made of "blocks" in one film. Use the kinds the stage has for the rest')
+        tip('More than two new things made of "blocks" in one film. Use the kinds the stage has for the rest')
     kind = lambda name: kinds.get(things[name].get("kind"), {})
     fx, cues, cams, did, look = [], [], [], {}, set()
 
@@ -258,7 +258,7 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
                 if gait is not None and gait not in k.get("gaits", {}):
                     err(f'{where}: "{name}" has no way of walking "{gait}". It has: {", ".join(k.get("gaits", {})) or "none"}'); gait = None
                 if k.get("gaits") and gait is None and "arc" not in s:
-                    err(f'{where}: "{name}" would slide. Give "gait" ({", ".join(k["gaits"])}), or "arc" for a jump or a throw')
+                    tip(f'{where}: "{name}" slides. If it should walk, give "gait" ({", ".join(k["gaits"])}), or "arc" for a jump or a throw')
                 if to:
                     b = a + max(2, n if n is not None else 21)
                     arc = float(s["arc"]) if isinstance(s.get("arc"), (int, float)) else 0
@@ -377,7 +377,9 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         room = c.get("room", 1.15); move = c.get("move", "hold"); glide = c.get("glide", 0)
         if move not in ("hold", "follow", "push"):
             err(f'{where}: "move" is hold, follow or push'); move = "hold"
-        shots_out.append(dict(a=a, b=b, see=see, dir=dir_, room=min(4, max(1, float(room))) if isinstance(room, (int, float)) else 1.15, move=move,
+        lens = c.get("lens")
+        lens = min(65, max(18, lens)) if isinstance(lens, (int, float)) and not isinstance(lens, bool) else None  # an angle from 18 (long, for a face) to 65 (wide, close to something big)
+        shots_out.append(dict(**({"lens": lens} if lens else {}), a=a, b=b, see=see, dir=dir_, room=min(4, max(1, float(room))) if isinstance(room, (int, float)) else 1.15, move=move,
                               glide=min(30, max(0, round(float(glide) * FPS))) if isinstance(glide, (int, float)) and i else 0))
         look.add(a + 1)
     if not shots_out or shots_out[0]["a"] != 0:
@@ -388,36 +390,40 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         for b in script["beats"]:
             mine = did.get(b["n"], [])
             if not mine and not any(c[1] == b["n"] for c in cams):
-                err(f'Nothing happens in beat {b["n"]}: no step and no new camera. Its picture is: {b["show"][:140]}')
+                tip(f'Nothing happens in beat {b["n"]}: no step and no new camera. Its picture is: {b["show"][:140]}')
             word = b.get("voice_starts_frame")
             if str(b.get("feel")) == "surprise" and word and word - b["first_frame"] >= 4:
                 early = [a for a in mine if a < word]
                 if early:
-                    err(f'Beat {b["n"]} is the surprise: the picture holds still from the start of the beat until the word, {(word - b["first_frame"]) / FPS:.2f} s in. Move its steps to "t": "word" or later')
+                    tip(f'Beat {b["n"]} is the surprise: it usually lands best when the picture holds still from the start of the beat until the word, {(word - b["first_frame"]) / FPS:.2f} s in, with its steps at "t": "word" or later')
                 if not any(a >= word for a in mine):
-                    err(f'Beat {b["n"]} is the surprise: something must happen on the word. Give a step with "t": "word"')
+                    tip(f'Beat {b["n"]} is the surprise: let something happen on the word. Give a step with "t": "word"')
                 for name, tr in tracks.items():
                     live = [seg for seg in tr["pos"] if seg["a"] <= b["first_frame"] + 2][-1:]  # the move in force when the beat begins
                     if any(seg["a"] < b["first_frame"] and seg["b"] > b["first_frame"] + 2 for seg in live):
-                        err(f'"{name}" is still moving when the surprise beat {b["n"]} begins. End that move before the beat, the picture must hold still there')
+                        tip(f'"{name}" is still moving when the surprise beat {b["n"]} begins. Stillness there makes the surprise bigger')
         views = {(tuple(sorted((x.get("id", "place"), x.get("part", "")) for x in s["see"])), tuple(s["dir"])) for s in shots_out}
         if len(script["beats"]) >= 4 and len(views) < 3:
-            err(f'The camera shows the same things from the same side for almost the whole film ({len(views)} different shots). Give it at least 3: wide where a place is new, closer on the one who acts, a face ("name.face") for a reaction')
+            tip(f'The camera shows the same things from the same side for almost the whole film ({len(views)} different shots). Give it at least 3: wide where a place is new, closer on the one who acts, a face ("name.face") for a reaction')
         real = [n for n, t in things.items() if t.get("photo")]
         actors = {n for n, t in things.items() if kinds.get(t.get("kind"), {}).get("actor")}
         for n in real:
-            if sum(s["b"] - s["a"] for s in shots_out if any(x.get("id") == n for x in s["see"])) < 20:
+            seen = sum(s["b"] - s["a"] for s in shots_out if any(x.get("id") == n for x in s["see"]))
+            if not seen:
                 err(f'The real picture on "{n}" is never looked at. Put "{n}" in the "see" of a shot, or take it out')
-        if real and shots_out and (not any(x.get("id") in actors for x in shots_out[-1]["see"]) or any(x.get("id") in real for x in shots_out[-1]["see"])):
-            err("The film may not end on a real picture: its last shot must see a character and no real picture. A real picture is part of the story, never an end card")
+            elif seen < 20:
+                tip(f'The real picture on "{n}" is seen for {seen / FPS:.1f} s only')
         named = [n for n, t in things.items() if kinds.get(t.get("kind"), {}).get("brand")]
         plain = lambda text: re.sub(r"[^a-z0-9]+", " ", str(text).lower()).strip()
         if not named:
             err(f'The brand name is on nothing. Add one thing of a kind that carries it: {", ".join(n for n, q in kinds.items() if q["brand"]) or "(this stage has none)"}')
         elif len(named) > 1:
-            err(f'Only one thing carries the brand name, not {len(named)}: {", ".join(named)}')
-        elif not any(sum(s["b"] - max(s["a"], state[n]["placed"] or 0) for s in shots_out if any(x.get("id") == n and "part" not in x for x in s["see"])) >= FPS for n in named):
-            err(f'The brand name must be read: put "{named[0]}" in the "see" of a camera for at least one second in all')
+            tip(f'{len(named)} things carry the brand name: {", ".join(named)}. One, seen well, is stronger and feels less like an ad')
+        read = max([sum(max(0, s["b"] - max(s["a"], state[n]["placed"] or 0)) for s in shots_out if any(x.get("id") == n and "part" not in x for x in s["see"])) for n in named] or [0])
+        if named and not read:  # never seen breaks the brand; how long it is seen is the director's choice
+            err(f'The brand name is never seen: put "{named[0]}" in the "see" of a camera')
+        elif named and read < FPS:
+            tip(f'The brand name is seen for {read / FPS:.1f} s in all. People usually need about a second to read it')
         if named and plain(brand) and any(state[n]["texts"] and plain(brand) not in plain(" ".join(state[n]["texts"])) for n in named):  # words left out: it shows its own, the brand name
             err(f'"{named[0]}" must show the brand name {brand} together with the word for what it is. Leave its words out, or write them so')
     for b in script["beats"]:
@@ -427,9 +433,10 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
     look = sorted(f for f in look if 0 <= f < frames)
     if len(look) > 36:
         look = sorted({look[round(i * (len(look) - 1) / 35)] for i in range(36)})
-    bed = shots.get("bed", "warm") if shots.get("bed", "warm") in ("warm", "tense", "none") else "warm"
+    import batch_film
+    bed = shots.get("bed", "warm"); bed = bed if batch_film.music(bed) else "warm"  # one kind, or a list that turns with the story
     return dict(play=dict(frames=frames, window=window(platform), things=things, tracks=tracks, cams=shots_out, fx=sorted(fx, key=lambda x: x["f"])),
-                cues=dict(bed=bed, cues=sorted(cues, key=lambda c: c[1])), look=look)
+                cues=dict(bed=bed, cues=sorted(cues, key=lambda c: c[1])), look=look, tips=tips)
 
 
 def merged(old, new):

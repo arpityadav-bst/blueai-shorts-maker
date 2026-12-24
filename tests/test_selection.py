@@ -448,8 +448,7 @@ class Selection(Base):
         choices=r.load("choices.json")["slots"]["ig-01"]
         choices["seconds"]=60
         del choices["duration_reason"]
-        with self.assertRaisesRegex(ValueError,"duration_reason"):
-            scout.direction(r,"ig-01",scout.collect(r))
+        scout.direction(r,"ig-01",scout.collect(r))  # another length than the watched clips needs no excuse
 
     def test_semantic_duplicate(self):
         self.start()

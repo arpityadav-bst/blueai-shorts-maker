@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "adapters")]
 MODELS = ("gemini-3.5-flash", "gemini-3.6-flash", "gemini-3.8-flash")
 from links import video
+import paths  # finds a program that was installed a moment ago
 TURN = threading.Lock()  # one local job at a time, the readers run side by side
 LONGEST = 240  # seconds, a Short is at most 180
 TEXT = {"type": "string"}

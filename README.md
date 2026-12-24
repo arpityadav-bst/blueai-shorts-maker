@@ -6,23 +6,23 @@ A skill for Claude Code or Codex that makes short videos for a brand. It finds f
 
 ## Install
 
-You need Python 3.10 or newer, Git, [FFmpeg](https://ffmpeg.org) and, for making films, [Node.js](https://nodejs.org). Film making is set up for Windows. Scouting, ideas and scripts run anywhere.
+You need Python 3.10 or newer and Git to begin. FFmpeg, [Node.js](https://nodejs.org), the renderer and the free voice are installed by the skill itself. Film making is set up for Windows. Scouting, ideas and scripts run anywhere.
 
 Two skills, side by side. For Codex use `.codex` instead of `.claude`.
 
 ```sh
 git clone https://github.com/arpityadav-bst/brand-integration.git "$HOME/.claude/skills/brand-integration"
 git clone https://github.com/arpityadav-bst/blueai-shorts-maker.git "$HOME/.claude/skills/blueai-shorts-maker"
-python -m pip install -U yt-dlp
 ```
 
-Check it from the `blueai-shorts-maker` folder:
+Then start it. The skill looks at what your computer has, offers to download the rest in one go and does it on your yes. By hand, from the `blueai-shorts-maker` folder:
 
 ```sh
-python -B ready.py
+python -B -X utf8 setup.py
+python -B -X utf8 setup.py --yes "yes, install it"
 ```
 
-`"missing": []` means ideas and scripts are ready. For films do the one-time [renderer setup](renderer/README.md) and run `python -B ready.py --production`.
+READY means ideas, scripts and films all work. What it installs is listed in the [renderer notes](renderer/README.md).
 
 ## Your first run
 
@@ -52,10 +52,10 @@ A new brand is scouted first. A link becomes the format, no scouting. For more t
 - `formats/` holds formats we already watched, with dates, so nobody starts from zero. One so far.
 
 - Neuphoria, a game, has ready characters and scenes in `brands/` and `templates/`. A new brand starts with its own simple shapes, and every piece made is kept for the next film.
-- Food, clothes, home goods and similar products use the category `general`. Health, money, alcohol and gambling stop until a person clears them.
+- Food, clothes, home goods and similar products use the category `general`. A bank, a health snack or a beer works too: the truth check is then stricter about promises. An app that only counts what somebody spends is `software`.
 - Runs, briefs and films stay in `runs/`, which Git ignores. Never commit client material.
 - If this folder, the other skill or the renderer live somewhere else, copy `settings.example.json` to `settings.json` and set the paths.
-- Sample pictures of looks the skill does not draw (real footage, photos, anime, flat 2D, glossy film 3D, screen recording) are the only thing that needs a fal.ai key: set `FAL_KEY` in the environment, or `"fal_env"` in `settings.json` to the file that holds it. The same key buys a better narrator's voice when you choose one (about 5 US cents a film). Without a key everything else works, with the free voice. `"registry"` in `settings.json` names your team's shared list of videos (JSON lines), so no idea repeats one. At the upload step that list gets a row for every film, and the change is committed alone and pushed, as such lists ask. A picture costs about 4 US cents and is made only after you said yes to the cost.
+- Sample pictures of looks the skill does not draw (real footage, photos, anime, flat 2D, glossy film 3D, screen recording) and films made in such a look are what needs a fal.ai key (they cost money, and nothing is bought before you say yes to the amount): set `FAL_KEY` in the environment, or `"fal_env"` in `settings.json` to the file that holds it. The same key buys a better narrator's voice when you choose one (about 5 US cents a film). Without a key everything else works, with the free voice. `"registry"` in `settings.json` names your team's shared list of videos (JSON lines), so no idea repeats one. At the upload step that list gets a row for every film, and the change is committed alone and pushed, as such lists ask. A picture costs about 4 US cents and is made only after you said yes to the cost.
 
 How it works inside: [the skill](SKILL.md), [scouting](references/scouting.md), [selection](references/selection.md), [production](references/production.md), [execution](references/execution.md).
 

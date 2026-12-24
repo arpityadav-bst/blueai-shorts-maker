@@ -49,7 +49,7 @@ type Track = { pos: Seg[]; ry: Turn[]; pose: { a: number; name: string; args?: a
   rot: { a: number; b: number; v: V3 }[]; size: { a: number; b: number; v: number; pop?: boolean }[]; set: { a: number; b: number; v: Record<string, any> }[] };
 type Block = { shape?: keyof typeof G; text?: string; photo?: string; color?: string; size: any; at?: V3; turn?: V3 };
 type See = { id?: string; part?: string; p?: V3; w?: number; h?: number };
-type Shot = { a: number; b: number; see: See[]; dir: V3; room: number; move: "hold" | "follow" | "push"; glide: number };
+type Shot = { a: number; b: number; see: See[]; dir: V3; room: number; move: "hold" | "follow" | "push"; glide: number; lens?: number };
 type Fx = { f: number; fx: string; on?: string; off?: V3; p?: V3; amp?: number };
 export type Play = { frames: number; window: [number, number, number, number]; things: Record<string, { kind?: string; blocks?: Block[]; box?: [number, number, number?]; set?: Record<string, any>; words?: boolean }>;
   tracks: Record<string, Track>; cams: Shot[]; fx: Fx[] };
@@ -162,18 +162,18 @@ export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
     const pad = 2 * shakeOf(s), list = out.length ? out : (s.see.map((see) => boxAt(see, a, true)) as Box[]);  // nothing shown in this shot: frame where its things are
     return list.map((q) => ({ c: q.c, w: q.w + pad, h: q.h + pad })); };
   const fit = (s: Shot, list: Box[], room: number): Cam => { const fwd = mul(unit(s.dir), -1), right = unit(cross(fwd, [0, 1, 0])), up = cross(right, fwd), [L, Tp, R, B] = data.window;
-    const o = mul(list.reduce((m, q) => add(m, q.c), NONE), 1 / list.length), pts: V3[] = [];
+    const Z = Math.tan(((s.lens ?? FOV) * Math.PI) / 360) / TY, o = mul(list.reduce((m, q) => add(m, q.c), NONE), 1 / list.length), pts: V3[] = [];
     for (const q of list) { // the safe-area check measures a flat card that faces the camera by the box that card fills in the world: fit the same box
       const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9];
       for (const i of [-1, 1]) for (const j of [-1, 1]) for (const n of [-1, 1]) { const c = add(q.c, add(mul(right, (i * q.w) / 2), add(mul(up, (j * q.h) / 2), mul(fwd, n * 0.025)))); for (const a of [0, 1, 2]) { lo[a] = Math.min(lo[a], c[a]); hi[a] = Math.max(hi[a], c[a]); } }
       for (const i of [0, 1]) for (const j of [0, 1]) for (const n of [0, 1]) { const v = sub([i ? hi[0] : lo[0], j ? hi[1] : lo[1], n ? hi[2] : lo[2]], o); pts.push([dot(v, right), dot(v, up), dot(v, fwd)]); } }
     const span = (D: number): [number, number] | null => { let x0 = -1e9, x1 = 1e9, y0 = -1e9, y1 = 1e9;
-      for (const [x, y, z] of pts) { const d = z + D; if (d < 0.3) return null; x0 = Math.max(x0, x - (R - 0.5) * 2 * d * TX); x1 = Math.min(x1, x - (L - 0.5) * 2 * d * TX); y0 = Math.max(y0, y + (Tp - 0.5) * 2 * d * TY); y1 = Math.min(y1, y + (B - 0.5) * 2 * d * TY); }
+      for (const [x, y, z] of pts) { const d = z + D; if (d < 0.3) return null; x0 = Math.max(x0, x - (R - 0.5) * 2 * d * TX * Z); x1 = Math.min(x1, x - (L - 0.5) * 2 * d * TX * Z); y0 = Math.max(y0, y + (Tp - 0.5) * 2 * d * TY * Z); y1 = Math.min(y1, y + (B - 0.5) * 2 * d * TY * Z); }
       return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null; };
     let lo = 0.4, hi = 600; for (let i = 0; i < 44; i++) { const m = (lo + hi) / 2; if (span(m)) hi = m; else lo = m; }
     const D = Math.max(hi * room, 2.6), [tx, ty] = span(D) ?? [0, 0], pos = add(o, add(mul(right, tx), add(mul(up, ty), mul(fwd, -D))));
-    return { pos, at: add(pos, mul(fwd, 20)), fov: FOV }; };
-  const blend = (a: Cam, b: Cam, t: number): Cam => ({ pos: mixV(a.pos, b.pos, t), at: mixV(a.at, b.at, t), fov: FOV });
+    return { pos, at: add(pos, mul(fwd, 20)), fov: s.lens ?? FOV }; };
+  const blend = (a: Cam, b: Cam, t: number): Cam => ({ pos: mixV(a.pos, b.pos, t), at: mixV(a.at, b.at, t), fov: lerp(a.fov ?? FOV, b.fov ?? FOV, t) });
   const shotAt = (f: number) => Math.max(0, last(data.cams, f));
   /** the strongest shake during a shot: what it sees gets that much room on every side */
   const shakeOf = (s: Shot) => data.fx.reduce((m, x) => (x.fx === "shake" && x.f >= s.a - 12 && x.f < s.b ? Math.max(m, x.amp ?? 0.25) : m), 0);
@@ -189,7 +189,7 @@ export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
   /** true when any part of a box is inside the picture */
   const onScreen = (c: Cam, q: Box) => { const fwd = unit(sub(c.at, c.pos)), right = unit(cross(fwd, [0, 1, 0])), up = cross(right, fwd); let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
     for (const i of [-1, 1]) for (const j of [-1, 1]) { const v = sub(add(q.c, add(mul(right, (i * q.w) / 2), mul(up, (j * q.h) / 2))), c.pos), d = dot(v, fwd); if (d < 0.2) return false;
-      const x = 0.5 + dot(v, right) / (2 * d * TX), y = 0.5 - dot(v, up) / (2 * d * TY); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const z = Math.tan(((c.fov ?? FOV) * Math.PI) / 360) / TY, x = 0.5 + dot(v, right) / (2 * d * TX * z), y = 0.5 - dot(v, up) / (2 * d * TY * z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     return x1 > 0.01 && x0 < 0.99 && y1 > 0.01 && y0 < 0.99; };
   /** what the viewer must see at frame f */
   const spots = (f: number): Spot[] => { const s = data.cams[shotAt(f)], out: Spot[] = [], c = camAt(f), mid = add(c.pos, mul(unit(sub(c.at, c.pos)), 8));

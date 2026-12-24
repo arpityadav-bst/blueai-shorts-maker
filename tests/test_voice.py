@@ -22,9 +22,13 @@ class Voice(unittest.TestCase):
 
     def test_captions_follow_and_never_overlap(self):
         two = self.spoken + [("Run!", 5.0, 5.6)]
+        line = lambda text: [(w, 0.0, 3.0) for w in text.split()]
+        for text in ("Toh tumne hi bola tha,", "Arre, yeh toh ud rahi hai!", "Ab pakadne ke liye kisi ka kuch nahi hai."):  # 24 Dec: "tha," and "hai." stood on the screen alone
+            groups = [[w for w, _ in c["w"]] for c in voice.captions(line(text), [i * .3 for i in range(len(text.split()))])]
+            self.assertGreater(len(groups[-1]), 1, text); self.assertEqual([w for g in groups for w in g], text.split())
         caps = voice.captions(two, voice.align(two, self.heard + [("run", 5.05, 5.5)])[0])
         self.assertEqual(" ".join(w for c in caps for w, _ in c["w"]), self.line + " Run!")
-        self.assertTrue(all(len(c["w"]) <= 4 and c["a"] < c["b"] for c in caps))
+        self.assertTrue(all(len(c["w"]) <= 5 and c["a"] < c["b"] for c in caps))
         self.assertTrue(all(x["b"] <= y["a"] for x, y in zip(caps, caps[1:])))
         self.assertEqual(len({c["a"] for c in caps}), len(caps))
 

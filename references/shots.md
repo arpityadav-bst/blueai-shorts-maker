@@ -27,15 +27,15 @@ You stage one short vertical film by writing a shot list: one JSON object. A tes
       {"t": 1.4, "who": "bob", "pose": "proud", "sound": "pop"}]}]}
 ```
 
-`bed` is the music under the film: `warm`, `tense` or `none`.
+`bed` is the music under the film: `warm`, `tense`, `war`, `night` (a quiet garden after dark) or `none`. A story that turns has music that turns: give a list with the second at which each starts, `"bed": [["tense", 0], ["none", 14.2], ["warm", 16]]`. The moment before the biggest one is often `none`.
 
 ## things
 
 Everything that is ever in the picture, under a short name of your own.
 
 - `{"is": kind, "set": {...}}`: one of the stage's kinds, with its settings.
-- `{"blocks": [...]}`: a NEW simple thing built from shapes (24 at most, the fewest that read as it), when the story needs one the stage lacks. At most two per film (the one new thing the story names, and one small helper), and never a character. A block is `{"shape": "box" | "ball" | "cyl" | "cone" | "cap", "color": "#RRGGBB", "size": [x, y, z], "at": [x, y, z], "turn": [x, y, z]}`. A box's size is its full width, height and depth. For a ball the three numbers are radii. For cyl and cone: radius, full height, radius. Words on it: `{"text": "LOGS", "size": [width, height], "at": [...], "color": "#FFFFFF"}`, a little in front of the face they sit on. Its point is `[0, 0, 0]` of your own numbers: build it upward from there.
-- A real picture, when the film has some: a block `{"photo": id, "size": width, "at": [...]}` on a new thing: the picture in a frame, on a phone, on a postcard, on a poster, in a window. One number as size is its width and it keeps its shape. Put it a little in front of the block it sits on. A character looks at it, holds it or walks up to it, and the shot that shows it has it in `"see"`. It is never a card that fills the film, and the last shot of the film must see a character.
+- `{"blocks": [...]}`: a NEW simple thing built from shapes (24 at most, the fewest that read as it), when the story needs one the stage lacks. One or two per film are usually enough, and never a character. A block is `{"shape": "box" | "ball" | "cyl" | "cone" | "cap", "color": "#RRGGBB", "size": [x, y, z], "at": [x, y, z], "turn": [x, y, z]}`. A box's size is its full width, height and depth. For a ball the three numbers are radii. For cyl and cone: radius, full height, radius. Words on it: `{"text": "LOGS", "size": [width, height], "at": [...], "color": "#FFFFFF"}`, a little in front of the face they sit on. Its point is `[0, 0, 0]` of your own numbers: build it upward from there.
+- A real picture, when the film has some: a block `{"photo": id, "size": width, "at": [...]}` on a new thing: the picture in a frame, on a phone, on a postcard, on a poster, in a window. One number as size is its width and it keeps its shape. Put it a little in front of the block it sits on. A character looks at it, holds it or walks up to it, and the shot that shows it has it in `"see"`. It is never a card that fills the film, and a film does not end on a flat picture: the last shot sees a character, or the real place or thing itself.
 - A thing is not in the picture until its first `"at"` (or `"ride"`) step.
 
 ## steps (`do`)
@@ -58,7 +58,7 @@ How it looks:
 - `"set": {...}` changes settings (a counter's number, the words on a board). A number with `"len"` counts up or down from the value it had, so give it a first value in `"things"`.
 
 Around it:
-- `"fx"`: an effect of the stage at this thing. `"sound"`: one sound effect at this moment, with `"loud"` 0 to 1. Sounds: pop whoosh thud ding boing tick squeak chop knock chirp.
+- `"fx"`: an effect of the stage at this thing. `"sound"`: one sound effect at this moment, with `"loud"` 0 to 1. Sounds: pop whoosh thud ding boing tick squeak chop knock chirp drum fire wind ice heart snap glass cloth.
 - A step without `"who"` may hold only a sound, `"fx": "shake"` with `"amp"`, or an effect with `"at": point`.
 
 ## camera (`cam`)
@@ -67,11 +67,13 @@ A list of shots per beat. A shot lasts until the next one. The first beat needs 
 
 - `"see"`: what the viewer must see in this shot: names of things, `"bob.face"` for a close-up of a face, a place, or `{"at": [x, y, z], "w": 2, "h": 2}`. The player fits all of it into the free part of the picture for the whole shot. Fewer things means closer. Name only what matters in that shot.
 - `"from"`: front, left, right, high, low, side_left, side_right, top, behind. Front shows faces of actors who face the viewer.
+- `"lens"`: 18 to 26 for a face or a small thing that matters, 50 to 65 close to something big or scary. Left out, it is 40. Most films gain from two or more.
+- Direct it, never film from the middle seat of a theatre: most shots gain when they are turned (`left`, `right`, `side_left`, `low`, or a direction of your own), low for the strong one, high for the small one, and the next shot has another size or another angle. The computer counts the straight ones and tells you: advice, not a rule.
 - `"room"`: 1 is as close as fits, 1.5 leaves air. Left out, it is 1.15. `"move"`: `hold` (still, the default), `follow` (stays with what it sees), `push` (moves in during the shot). `"glide": 0.5` moves over from the last shot instead of cutting.
 - Change the shot with the story: wide when a place is new, closer on the one who acts, a face (`"bob.face"`) for the reaction. A film that keeps one view feels long. At least three different shots in a film.
 - A thing that walks out of the picture: leave it out of `"see"`.
 - The captions fill the top quarter of the picture by themselves. The player keeps what is in `"see"` below them. A thing with words on it (a sign, a board, giant words) must be whole whenever any of it is in the picture: put it in `"see"` in every shot that shows it, or keep it out of that shot.
-- Giant words that repeat the narrator's line land a moment after the line, not on it, and never while a caption says the same words.
+- Giant words that repeat the narrator's line read best a moment after the line, when no caption says the same words.
 
 ## What makes it work
 
@@ -80,8 +82,8 @@ A list of shots per beat. A shot lasts until the next one. The first beat needs 
 - Stage across the picture, left to right, on a line of the same z. Keep 1 to 2 metres between things so that none hides another. Tall things go behind (smaller z), small things in front.
 - Characters act on the line and react to each other: turn them to what they look at. A character who speaks to nobody stands at an angle of about 0.4 to the viewer, not side-on.
 - Hands hold what they carry: use the pose for holding together with `"ride"` on `hands`.
-- The surprise beat: the picture holds still from the start of the beat until `"word"`. Give it no step before `"word"`, and end earlier moves before the beat begins. On the word the character reacts (a startled pose, a shocked mood), with one clear sound.
-- A sound only where something happens in the picture, about one a second at most.
-- The brand name: exactly one thing of the kind that carries it (leave its words as they are, or write the brand name with the word for what it is), placed where nothing stands in front of it, and in `"see"` for at least one second in all. It is part of the set, never a title.
-- The film ends on the story's last picture. No end card, no logo, no web address.
+- The surprise beat lands best when the picture holds still from the start of the beat until `"word"`: no step before `"word"`, earlier moves ended before the beat begins, unless you have something better. On the word the character reacts (a startled pose, a shocked mood), with one clear sound.
+- A sound only where something happens in the picture, so that each one is heard.
+- The brand name: exactly one thing of the kind that carries it (leave its words as they are, or write the brand name with the word for what it is), placed where nothing stands in front of it, and in `"see"` long enough to be read (about a second is usual, never a rule). It is part of the set, never a title.
+- The film ends on the story's last picture: it answers the first one, it is held, and it may be the real place or product. No end card, no logo, no web address.
 - Never: a child, a robot or mascot standing for an AI, another brand, a money amount. Never scale a person down, and never change what a person wears in the middle of a film: a small figure reads as a kid, a new costume as a new person.

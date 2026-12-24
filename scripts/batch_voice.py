@@ -83,7 +83,7 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
             if film["state"] in ("build", "view", "done"):  # built on the old timing: built again, from the same shot list where there is one
                 if film.get("way") != "player":
                     film.pop("session", None); film["way"] = None  # a film drawn in code is played from a new shot list on the stage it built
-                film.update(state="build", redo=0, first=False); again.append(key)
+                film.update(state="build", redo=0, first=False, seen=[]); film.pop("changed", None); again.append(key)
             else:
                 kept.append(key)
         s["voice"], s["speed"] = str(cfg.get("voice") or ""), cfg.get("speed", 1.1)  # the batch checks its settings against these

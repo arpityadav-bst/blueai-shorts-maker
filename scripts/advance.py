@@ -36,15 +36,28 @@ def observations(w):
     recommendations=recommend(run)
     if fresh:
         recommendations=dict(recommendations,strong_formats=strong_formats(run,collect(run)))
+    shut=[p for p,rows in ((run.load("fresh.json").get("coverage") or {}) if (run.root/"fresh.json").is_file() else {}).items() if isinstance(rows,dict) and (rows.get("breakout") or {}).get("status")=="inaccessible"]
+    if shut:
+        recommendations=dict(recommendations,breakouts_not_searched=f"The hunt for what is breaking out right now did not open on {', '.join(shut)}. Tell the user, and do it when the site opens again")
     if w.intent!="scout" and not (run.root/"binding.json").exists():
         run.bi("brief")
         recommendations=dict(recommendations,before_ideas=brand.product_context(run.b,{}),
             decision="Transfer the scout's appeal and pace. Keep several verified activities in play before choosing a plot. Vary the decisions and stakes. "+brand.CAUSE)
+        import batch_film
+        for p in run.req["platforms"]:
+            if not batch_film.clips(run.b,run.root,p):  # a note, it stops nothing
+                recommendations["real_shot"]=("The brief has no real clip of the place or product"+(", so films end on a real photo with a slow camera." if batch_film.photos(run.b,run.root,p) else
+                    " and no real photo either, so films end without the real thing.")+" Look for one now, on the brand's own site or account: adapters/brand_clip.py RUN LINK ... (or adapters/brand_photos.py)")
     if not (run.root/"binding.json").exists():
         publish(run,run.work/"advice.json",recommendations)
     w.done.append(".work/advice.json")
     if w.intent=="scout":
         return False
+    if not (run.root/"choices.json").exists() or run.req.get("delegate_picks") and not (run.root/"binding.json").exists():  # choices typed by hand do not skip the trial when the user left the formats to the skill
+        import trial
+        if trial.needed(run,recommendations):  # the formats are chosen by the best story this brand can tell in them, not by their numbers alone
+            w.need(trial.ask_for(run))
+            return False
     if not (run.root/"choices.json").exists() and (run.req.get("order",{}).get("part") or run.req.get("delegate_picks")) and "+" not in "".join(sources) and sources!={"reference"}:
         import choices_auto
         choices_auto.write(run,marker,recommendations)  # a part has one format, and an order the user left to the skill follows the scout: nobody types these choices

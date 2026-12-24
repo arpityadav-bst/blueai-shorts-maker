@@ -22,7 +22,7 @@ def bind(run):
     brief_id = run.bi("brief")["brief_id"]
     slots = {k: direction(run,k,observed) for k in run.slots}
     if first:
-        order.kept(run)
+        order.kept(run, advice)
     left = passed_over(run,observed) if first else {}
     study = studied(run,observed) if first else {}
     owner = {}

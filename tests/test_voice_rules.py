@@ -27,11 +27,59 @@ class Voice(unittest.TestCase):
         lands = dict(say="x", voice="अरे! यह लाइट्स किसने जला दी?", feel="surprise", act="[gasps] अरे!… यह लाइट्स… किसने जला दी?")
         self.assertEqual(F.acted(lands, "hi").count("…"), 1)
 
-    def test_a_beat_without_words_is_short(self):
+    def test_a_beat_without_words_is_as_long_as_its_writer_wants(self):
         beats = [dict(say="one two", show="a", feel="plain"), dict(say="", show="b", seconds=4), dict(say="three", show="c", feel="plain")]
         timed = F.timed(beats, [[0] * F.RATE, None, [0] * F.RATE])
-        self.assertLessEqual(timed[1]["end_s"] - timed[1]["start_s"], F.QUIET + .05)
+        self.assertAlmostEqual(timed[1]["end_s"] - timed[1]["start_s"], 4.0, delta=.05)
         self.assertEqual(F.timed([dict(say="a", show="x", feel="plain", voice="अ", act="[warm] अ")], [[0] * F.RATE])[0]["act"], "[warm] अ", "the performance line travels with the beat")
+
+    def test_a_quick_hearing_first_and_the_full_one_is_the_judge(self):
+        import numpy as np
+        import batch_report
+        from types import SimpleNamespace as NS
+        class Ears:
+            def __init__(self, quick): self.quick, self.beams = quick, []
+            def transcribe(self, wav, language, word_timestamps, beam_size, temperature, condition_on_previous_text):
+                self.beams.append(beam_size)
+                words = "what if he never stops".split() if (beam_size == 5 and (self.quick is not None or temperature != 0.0)) or self.quick else ["mumble"]
+                return [NS(words=[NS(word=w, start=.1 + i * .2, end=.25 + i * .2) for i, w in enumerate(words)])], None
+        beats = [dict(say="What if he never stops", say_at=.08, start_s=0, end_s=1.6)]
+        with TemporaryDirectory() as temp:
+            folder = Path(temp) / "ig-01"; folder.mkdir()
+            with patch.object(F, "STEPS", Path(temp) / "steps.jsonl"):
+                for quick, beams in ((True, [1]), (False, [1, 5]), (None, [1, 5, 5])):  # None: both single passes mishear, the last hearing with the model's retries has it
+                    ears = Ears(quick)
+                    with patch.dict(F.HEARD, {F.TONGUES["en"]["ears"]: ears}):
+                        F.voice(folder, beats, [np.zeros(F.RATE)], "kokoro x")
+                    self.assertEqual(ears.beams, beams)  # heard well the quick way: done. In doubt: the full hearing decides, so nothing fails on the quick one
+                    self.assertEqual(json.loads((folder / "voice.json").read_text(encoding="utf-8"))["words_heard"], 1.0)
+                steps = [json.loads(x) for x in (Path(temp) / "steps.jsonl").read_text(encoding="utf-8").splitlines()]
+            self.assertEqual([(x["step"], x["film"]) for x in steps], [("speech check", "ig-01")] * 3)  # every step that is not an AI job leaves its time
+            told = "\n".join(batch_report.clock([dict(role="shots", seconds=180), dict(role="shots again", seconds=60)], steps + [dict(step="render", film="ig-01", waited=90, seconds=120)], 2))
+            self.assertIn("AI: shots: 2 times, 4.0 min (2.0 min a finished film)", told); self.assertIn("render: 1 times, 2.0 min, plus 1.5 min waiting", told)
+
+    def test_a_character_the_brand_already_has_is_never_drawn_again(self):
+        with TemporaryDirectory() as temp, patch.object(F.core, "KIT", Path(temp)):
+            home = Path(temp); (home / "brands/sunny-stays/src").mkdir(parents=True); desk = home / "desk"; desk.mkdir()
+            (home / "brands/sunny-stays/src/cast.tsx").write_text("export const Papa: React.FC = () => null;\nexport const PI = 3.14;\nexport const helper = 1;\n", encoding="utf-8")
+            (desk / "stage.tsx").write_text("export const Lawn = () => null;\n", encoding="utf-8")
+            (desk / "scene.tsx").write_text('import { Papa } from "./cast";\nexport default function Scene() { return <Papa /> }\n', encoding="utf-8")
+            self.assertIn("export default", F.source(desk, True, "Sunny Stays"))  # used as it is: fine
+            (desk / "stage.tsx").write_text("export const Lawn = () => null;\nconst PI = Math.PI;\n", encoding="utf-8")
+            self.assertIn("export default", F.source(desk, True, "Sunny Stays"))  # a number of the same name is not a character
+            (desk / "stage.tsx").write_text("export const Lawn = () => null;\nexport const Papa = () => <mesh />; // a better looking one\n", encoding="utf-8")
+            with self.assertRaisesRegex(J.Fault, "Papa already exist"):
+                F.source(desk, True, "Sunny Stays")
+            self.assertIn("export default", F.source(desk, True, "A Brand Without Files"))
+
+    def test_a_new_line_is_really_spoken_and_its_time_is_written_down(self):
+        import numpy as np
+        with TemporaryDirectory() as temp, patch.object(F, "STEPS", Path(temp) / "steps.jsonl"), patch.object(V, "speak", lambda lines, folder, a, keep=None, speeds=None: [np.ones(480) for _ in lines]):
+            takes = F.speak([dict(say="What if he never stops", feel="surprise"), dict(say="")], None, 1.1, Path(temp) / "cache")  # the real voice step, with only the voice maker stood in
+            self.assertEqual((len(takes[0]), takes[1]), (480, None))
+            self.assertEqual(json.loads((Path(temp) / "steps.jsonl").read_text(encoding="utf-8"))["step"], "voice, new lines")
+            again = F.speak([dict(say="What if he never stops", feel="surprise")], None, 1.1, Path(temp) / "cache")  # kept: not spoken a second time
+            self.assertEqual((len(again[0]), len((Path(temp) / "steps.jsonl").read_text(encoding="utf-8").splitlines())), (480, 1))
 
     def test_hindi_is_compared_by_sound_not_by_spelling(self):
         for script, heard in (("बेठे", "बैठे"), ("जाऊगा", "जाऊँगा"), ("आख", "आँख"), ("छुट्टी", "छुटी"), ("ख़ुश", "खुश"), ("बीवी", "बिवी")):
@@ -59,9 +107,11 @@ class Voice(unittest.TestCase):
                 self.assertEqual(batch_past.team("Sunny Stays Goa"), [], "no list named: the skill works without one")
             for part, title in (("big-f01", "One"), ("big-f02", "Two")):
                 (home / "runs" / part / "batch").mkdir(parents=True)
-                (home / "runs" / part / "batch/state.json").write_text(json.dumps(dict(films={"ig-01": dict(state="done", idea=dict(title=title, subject="s", turn="t", ending="e"))})), encoding="utf-8")
+                (home / "runs" / part / "batch/state.json").write_text(json.dumps(dict(films={"ig-01": dict(state="done", idea=dict(title=title, subject="s", turn="t", ending="e"), post=dict(title="Posted " + title))})), encoding="utf-8")
             rows = batch_past.parts(home / "runs/big-f01")
             self.assertEqual(len(rows), 1); self.assertIn("Two", rows[0])
+            self.assertEqual((batch_past.titles(home / "runs/big-f01"), batch_past.titles(home / "runs/solo")), (["Posted Two"], []))  # the titles of the order's other parts
+            self.assertIn("- Posted Two", J.titles([dict(id="a")], dict(brand="B", facts={}), ["Posted Two"])); self.assertIn("- Posted Two", J.posts([dict(id="a")], dict(brand="B", facts={}), ["Posted Two"]))
             self.assertEqual(batch_past.parts(home / "runs/solo"), [])
 
     def test_a_sample_picture_is_never_made_before_the_cost_was_agreed(self):

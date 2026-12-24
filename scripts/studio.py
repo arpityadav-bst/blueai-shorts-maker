@@ -100,7 +100,7 @@ def stage(run,key,info,payload):
     base=KIT/"studio-kit"
     # Remotion takes the nearest package.json as the project, and looks for public/ beside it.
     write_json(folder/"package.json",dict(name="local-build",private=True),replace=True)
-    for name in ("render.mjs","stills.mjs","sound.py","public/baloo-latin-800.woff2"):
+    for name in ("render.mjs","stills.mjs","sound.py","sounds.zip","public/baloo-latin-800.woff2"):
         if name.endswith(".mjs"):
             (folder/name).write_text(local_launcher((base/name).read_text(encoding="utf-8"),modules),encoding="utf-8")
         else:
@@ -145,12 +145,13 @@ def probe(video,frames):
 
 def encode(picture,mix,video,frames):
     """Join picture and sound. Browser frames are full range, phones expect limited range bt709. Nothing unchecked lands on the export path."""
+    rate=int(max(5000,min(8500,520_000/(frames/30))))  # one good file: about a minute stays under 70 MB (the owner's limit), and nobody needs a second, smaller copy
     draft=video.with_name(video.stem+".part.mp4")
     draft.unlink(missing_ok=True)
     call(video.parent,"ffmpeg","-nostdin","-v","error","-i",picture,"-i",mix,
          "-vf","scale=in_range=full:out_range=limited:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p",
          "-color_range","tv","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709",
-         "-c:v","libx264","-crf","17","-preset","fast","-profile:v","high","-level:v","4.0",
+         "-c:v","libx264","-crf","17","-maxrate",f"{rate}k","-bufsize",f"{rate*2}k","-preset","fast","-profile:v","high","-level:v","4.0",
          "-af","loudnorm=I=-14:TP=-1.5:LRA=10","-ar",48000,"-c:a","aac","-b:a","192k","-movflags","+faststart",draft)
     try:
         probe(draft,frames)

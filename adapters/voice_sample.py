@@ -5,7 +5,7 @@
 
 You write runs/RUN/voices.json first:
 
-  {"lines": ["four to six lines of a real script of this brand, as the narrator would read them",
+  {"lines": ["four to six lines a story for this brand could have, as the narrator would read them (no script is needed yet)",
              "for Hindi or Hinglish: in Devanagari, English words too"],
    "language": "hi",
    "voices": ["fal:eleven-v3:Chris", "fal:eleven-v3:Jessica", "fal:multilingual-v2:Brian"],

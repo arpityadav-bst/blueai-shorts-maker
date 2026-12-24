@@ -2,15 +2,19 @@
 import re
 from datetime import date, datetime, timezone
 from html import escape
-from statistics import median
 import core
 from core import *
 from links import video
 
 
-AREAS = ("direct", "adjacent", "wildcard")
-LOOK_WORDS = r"\b(3-?d|2-?d|cgi?|animations?|animated|animes?|cartoons?|toons?|pixar|ghibli|claymation|stop.?motion|low.?poly|blender)\b"  # a search may not be chosen by a look
+AREAS = ("direct", "indirect", "adjacent", "wildcard")
+INDIRECT_SINCE = datetime.fromisoformat("2026-12-24T21:00:00+05:30")  # what people choose INSTEAD of the product became its own hunt
+SAID = {"3d plain": r"3-?d|three.dimension|low.?poly|cgi|render", "3d glossy": r"3-?d|three.dimension|cgi|render|gloss", "2d flat": r"2-?d|flat|hand.?drawn|vector|cartoon", "anime": r"anime|manga",
+        "real footage": r"real|live.?action|footage|filmed|camera|phone video|people on", "photos": r"photo|still pictures|slideshow", "screen recording": r"screen"}  # a label, and what the watcher of a clip must have written for it
 LOOKS = ("3d plain", "3d glossy", "2d flat", "anime", "real footage", "photos", "screen recording", "mixed")
+
+BREAKOUTS_SINCE = datetime.fromisoformat("2026-12-24T00:00:00+05:30")
+JUDGED_SINCE = datetime.fromisoformat("2026-12-24T18:00:00+05:30")  # from here on every fresh format shows its four conditions
 
 
 def day(value):
@@ -33,6 +37,22 @@ def clock(value):
         return None
 
 
+def breakout(row):
+    """The fifth hunt: what explodes right now with no thought of the brand. Its searches may name any look. Hits alone prove nothing, so the misses are counted, and the comments are read."""
+    check(isinstance(row, dict), 'coverage has no "breakout" area: the hunt for what small accounts are breaking out with right now, any subject, any look (scouting.md, Breakouts; python -B -X utf8 adapters/breakouts.py RUN "search" ...)')
+    require(row, "access finding limits", "breakout")
+    check(row.get("status") in ("observed", "inaccessible"), "breakout: record actual access")
+    if row["status"] == "inaccessible":
+        unique(row.get("queries") or [], 1, "breakout: write down the search that was tried before it counts as not open. Searches")
+        return
+    unique(row["queries"], 6, "breakout: at least six searches from different worlds. Searches")
+    seen = [x for x in row.get("seen") or [] if isinstance(x, dict) and text(x.get("url")) and text(x.get("why")) and text(x.get("kind")) and positive(x.get("views") or x.get("likes"))]
+    seen = list({str(x["url"]).split("?")[0].rstrip("/") if "watch?" not in str(x["url"]) else str(x["url"]): x for x in seen}.values())  # one video counts once
+    check(len(seen) >= 6 and len({norm(x["kind"]) for x in seen}) >= 3, 'breakout: "seen" needs at least six different hits of three different kinds, each with url, kind, views or likes, followers, and "why": what people react to, from their comments')
+    check(sum(bool(x.get("comments_read")) for x in seen) >= 3, 'breakout: read the comments of at least three hits ("comments_read": true): what do people argue about, pick or send')
+    check(type(row.get("misses")) is int and row["misses"] >= 5, 'breakout: "misses" is how many videos of the same kinds went nowhere, at least five looked at. Hits alone say nothing about the odds')
+
+
 def coverage(run, platform, data):
     rows = data["coverage"][platform]
     queries = []
@@ -40,23 +60,31 @@ def coverage(run, platform, data):
     start = datetime.fromisoformat(run.req["research_started"])
     check(start.tzinfo is not None, "Research start needs timezone")
     for area in AREAS:
+        if area == "indirect" and start < INDIRECT_SINCE and area not in rows and (not getattr(run, "root", None) or (run.root / "binding.json").is_file()):  # films already made from it stay valid; a new order that takes this scout over makes the missing hunt first
+            continue
+        check(isinstance(rows.get(area), dict), f'coverage has no "{area}" area (scouting.md, Search words)')
         row = rows[area]
         require(row, "access finding limits", area)
         check(row["status"] in ("observed", "no matches", "inaccessible"), "Record actual access")
         unique(row["queries"], 1 if row["status"] == "inaccessible" else 3, area + ": an area needs at least three different searches before it counts as searched, or as having no matches (scouting.md, Search words). Searches for " + area)
         queries.extend(row["queries"])
     unique(queries, 3, "Search terms across areas")
+    if start >= BREAKOUTS_SINCE or rows.get("breakout"):  # a scout made before this hunt existed stays usable
+        breakout(rows.get("breakout"))
     plan = data.get("search_plan") if isinstance(data.get("search_plan"), dict) else {}
-    queries = [str(q) for q in queries]
-    named, subject = lambda q: re.search(LOOK_WORDS, str(q), re.I), text(plan.get("look_is_the_subject"))
-    drawn = [q for q in queries if named(q)]
-    check(not drawn or subject, "A search may not name a look (" + ", ".join(drawn) + "): the scout finds what the audience watches, the look is read off the clips afterwards (scouting.md, Search words). Only when the product itself is that look, say why in search_plan.look_is_the_subject")
+    queries = [str(q) for q in queries + list((rows.get("breakout") or {}).get("queries") or [])]
     added = plan.get("added")
     check(text(plan.get("checked_by")) and isinstance(added, list) and (added or text(plan.get("said"))), 'Before searching, a fresh reader who knows only the brief checks the search words. Put "search_plan": {"checked_by": who, "added": [the searches they named], "said": what they answered} in fresh.json (scouting.md, Search words)')
     have = {norm(q) for q in queries}
-    skipped = [str(q) for q in added if norm(str(q)) not in have and (subject or not named(q))]  # a look search the reader named is dropped, not run
+    skipped = [str(q) for q in added if norm(str(q)) not in have]
     check(not skipped, "The fresh reader named these searches and they were never run: " + ", ".join(skipped) + ". Run them and list them in coverage, each in its area")
     return start
+
+
+def closed(run, platform, source):
+    """True when this platform could not be opened for the scout at all (no sign-in): what was watched elsewhere may then stand in, and the report says so."""
+    rows = (run.load(source + ".json").get("coverage") or {}).get(platform)
+    return isinstance(rows, dict) and bool(rows) and all(isinstance(r, dict) and r.get("status") == "inaccessible" for a, r in rows.items() if a != "breakout")
 
 
 def trend(run, platform, source, code, row, start):
@@ -66,14 +94,17 @@ def trend(run, platform, source, code, row, start):
     transfer = row["transfer"]
     require(transfer, "driver risk", code)
     area = transfer["area"]
-    check(area in AREAS, "Missing search area")
+    check(area in (*AREAS, "breakout"), "Missing search area")
+    check(area != "breakout" or text(transfer.get("job")), code + ': a breakout is only of use when the brand can do a job in it. transfer.job: what they fight over, the goal, where the strength comes from, the secret or the proof. No job, no format')
+    if start and start >= JUDGED_SINCE and source == "fresh":
+        check(text(transfer.get("job")), code + ': transfer.job is missing: what this brand really does in this way of telling (the goal, what helps, where it turns, where the strength comes from, the secret, the proof). No job, no format')
     if start:
         looks = row.get("look") if isinstance(row.get("look"), list) else [row.get("look")]
         check(looks and all(x in LOOKS for x in looks) and len(set(looks)) == len(looks), code + ': say what the watched clips look like, "look": one of ' + ", ".join(LOOKS) + ', or a list of them when its clips differ (take it from the look line of the watched files, never from what this skill draws)')
-    examples, seen, creators = [], set(), set()
+    examples, seen, creators, watcher = [], set(), set(), []
     for e in row["examples"]:
         require(e, "url creator opening middle ending metric audio", code)
-        uid = video(e["url"])[1] if source == "reference" else url_id(platform, e["url"])
+        uid = video(e["url"])[1] if source == "reference" or source == "fresh" and closed(run, platform, source) else url_id(platform, e["url"])
         check(e.get("viewed") is True and uid not in seen, "Require distinct inspected players")
         seen.add(uid)
         creators.add(norm(e["creator"]))
@@ -81,13 +112,17 @@ def trend(run, platform, source, code, row, start):
             check(day(e["posted"]) <= stamp, "Publication later than observation")
         if start:
             seen_file = core.HOME / "state/watched" / (uid + ".json")
-            if seen_file.is_file() and not (positive(e.get("seconds")) and isinstance(e.get("samples"), list) and text(e.get("observed_at"))):
-                doc = read(seen_file)  # what the watcher measured comes from its own file: leave these three out and nothing is typed by hand
+            if seen_file.is_file():
+                doc = read(seen_file)  # what the watcher measured comes from its own file and wins over anything typed by hand
+                watcher.append(str(doc.get("look") or ""))
                 if positive(doc.get("seconds")):
                     marks = [(clock(x.get("start")), clock(x.get("end"))) for x in doc.get("scenes", []) if isinstance(x, dict)]
                     times = [t for a, b in marks for t in (a, b, (a + b) / 2 if None not in (a, b) else None) if t is not None]  # two pictures a second were seen: a scene's middle was looked at too
-                    e.update(seconds=doc["seconds"], samples=sorted({round(min(max(t, 0), doc["seconds"]), 1) for t in times}),
-                             observed_at=datetime.fromtimestamp(seen_file.stat().st_mtime).astimezone().isoformat(timespec="seconds"))
+                    mine = sorted({round(min(max(t, 0), doc["seconds"]), 1) for t in times})
+                    whole = bool(mine) and min(mine) <= doc["seconds"] * .25 and max(mine) >= doc["seconds"] * .75 and any(.25 < t / doc["seconds"] < .75 for t in mine)
+                    typed = positive(e.get("seconds")) and isinstance(e.get("samples"), list) and text(e.get("observed_at"))
+                    if whole or not typed:  # a file that covers the clip wins over anything typed by hand; typed numbers only stand where the file holds less
+                        e.update(seconds=doc["seconds"], samples=mine, observed_at=datetime.fromtimestamp(seen_file.stat().st_mtime).astimezone().isoformat(timespec="seconds"))
             require(e, "access metric_type", code)
             check(isinstance(e.get("samples"), list) and text(e.get("observed_at")), code + ": " + str(e["url"]) + " was never watched. Watch it: python -B -X utf8 adapters/watch.py URL (the scout then takes seconds, samples and observed_at from the watched file)")
             when = datetime.fromisoformat(e["observed_at"])
@@ -105,10 +140,14 @@ def trend(run, platform, source, code, row, start):
         examples.append({k: e.get(k) for k in ("url", "creator", "posted", "metric", "metric_type", "seconds",
                           "opening", "middle", "ending", "audio", "access", "observed_at", "samples")})
     check(examples, "No inspected evidence")
+    if start and any(watcher):  # the label must be what the watcher of the clips wrote down, never what the scout hoped for
+        for label in [x for x in looks if x in SAID]:
+            check(any(re.search(SAID[label], w, re.I) for w in watcher), code + f': the look is given as "{label}", but none of its watched clips was described that way. Their watchers wrote: '
+                  + " | ".join(w[:110] for w in watcher if w)[:420] + ". Take the look from those lines")
     named = dict(name=row["name"]) if text(row.get("name")) else {}
     named.update(look=row["look"]) if start else None
     return dict(named, id=code, area=area, source=source, observed=row["observed"], examples=examples,
-                confidence="single creator hypothesis" if len(creators) < 2 else "multiple creators, assess comparability",
+                confidence=("single creator hypothesis" if len(creators) < 2 else "multiple creators, assess comparability") + ("" if any(e.get("posted") and 0 <= (stamp - day(e["posted"])).days <= 90 for e in row["examples"]) else ", none of its clips is known to be from the last 90 days"),
                 observation_limit=row["structure_basis"], risk=transfer["risk"], appeal=transfer["driver"],
                 proposed=dict(hook=row["opening"], progression=row["pacing"], voice=row["voice"], payoff=row["payoff"]))
 
@@ -205,13 +244,6 @@ def direction(run, key, observed):
         require(choice, "tradeoff priority", key)
         check(choice["priority"] in contributions, "Name the priority in this blend")
         refs = refs[1:]
-    for src, selected in zip(mode.split("+"),proof):
-        if src=="campaign" and "+" in mode:
-            continue
-        times=selected["seconds"] if src=="campaign" else [e["seconds"] for e in selected["examples"]]
-        # one short clip among long ones is no reason to cut the story
-        if not max(min(times),.75*median(times)) <= choice["seconds"] <= max(times):
-            require(choice, "duration_reason changed_beat preserved_rhythm", key)
     facts = choice["facts"]
     unique(facts,1,"Transfer evidence")
     check(set(facts) <= run.b["facts"].keys(), "Unsupported proposed transfer")
@@ -260,7 +292,10 @@ def watched(ident):
     """What a reader saw in this video, on this computer or shipped with a format in formats/. Empty when nobody watched it."""
     path = core.HOME / "state/watched" / (ident + ".json")
     if path.is_file():
-        return read(path)
+        doc = read(path)
+        if str(doc.get("rounds")).strip().isdigit():  # a watcher that wrote "2" has counted (a clip was refused as unwatched over this, 24 Dec 2026)
+            doc["rounds"] = int(doc["rounds"])
+        return doc
     for card in sorted((core.HOME / "formats").glob("*.json")):
         doc = read(card)["watched"].get(ident)
         if doc:
@@ -364,7 +399,7 @@ def recommend(run):
                       "Rank a supported recommendation or skip with a reason")
                 evidence=view["formats"][code]
                 times=evidence["seconds"] if src=="campaign" else [e["seconds"] for e in evidence["examples"]]
-                ordered.append(dict(format=code,observed_seconds=times,look=evidence.get("look"),
+                ordered.append(dict(format=code,observed_seconds=times,look=evidence.get("look"),speaks=(evidence.get("proposed") or evidence).get("voice"),
                                  support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
             check(len({x["recommendation"]["rank"] for x in ordered})==len(ordered),"Resolve tied suggestions")
             results[platform][src]=sorted(ordered,key=lambda r:r["recommendation"]["rank"])

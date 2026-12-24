@@ -49,6 +49,7 @@ worker: {
 - `set`: each setting and what it does, in words. Words on a thing are a setting (`text` or `lines`).
 - `brand: true` on the ONE prop that carries the brand name. Its default text is the brand name with the word for what it is.
 - `words: true` on every kind that shows words or numbers, also fixed ones painted on it (a name on a cart, a number board). The player then never lets them be cut by the edge or lie under the captions.
+- A stage of things only (food, objects, a product) has no actor, and that is fine. Whatever has a face or moves by itself is an actor.
 - Actors (anything with a pose) also get `face` (middle of the face in body units, its width and height), `poses`, `moods`, `gaits`, `points`.
   - A pose is a fixed pose, or a move: `(t, f, args) => pose`, `t` = frames since the move began, `f` = the frame, `args` = what the shot list gave. Times in `args` are in seconds: turn them into frames here. A move must work for every `t` from 0 on and hold its last picture after it ends.
   - The FIRST pose in the list is the neutral one: an actor that a shot list gives no pose stands in it. A pose, a gait and a point must also work for an empty pose `{}` and never give a value that is not a number.

@@ -174,6 +174,7 @@ class Drafts(Base):
         with self.assertRaisesRegex(ValueError,"X1/$"):
             self.scouted(["saved"],clips)
         self.watched()
+        put(half,dict(read(half),rounds="2"))  # a watcher that wrote the number as a word has still counted
         self.scouted(["saved"],clips)
         self.assertEqual(read(self.d/"binding.json")["studied"]["ig-01"]["saved"][0]["engine"],"engine of X0")
 
@@ -193,12 +194,9 @@ class Drafts(Base):
             with self.assertRaises(ValueError):
                 production.keeps_format(run,"ig-01",bad)
 
-    def test_scout_length_is_not_cut_in_silence(self):
+    def test_a_length_is_never_refused(self):  # the owner, 24 Dec: time in a video is never a strict rule
         clips={"X":("How a X becomes a Y","abcde",(31,40,35,38,12))}
-        for source in ("saved","campaign+saved"):
-            with self.assertRaisesRegex(ValueError,"duration_reason"):
-                self.scouted([source],clips,seconds=13)
-        self.scouted(["campaign+saved"],clips,seconds=35)
+        self.scouted(["campaign+saved"],clips,seconds=13)
 
     def test_campaign_alone_on_the_users_words(self):
         self.scouted(["campaign"],{"T":("Tiny house","z",(35,))},seconds=13,campaign_only="Yes, only from our results")

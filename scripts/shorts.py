@@ -152,13 +152,16 @@ def inspect_step(a,run):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=("batch order scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
-        "concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
+    parser.add_argument("action",choices=("batch order trial scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
+        "change swap land concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
     parser.add_argument("--lens",choices=brand.MINDS)
     parser.add_argument("--bundle")
-    parser.add_argument("--words")
+    parser.add_argument("--words",help="change: what should be different in this finished film, in the person's own words. swap: what was wrong with the story that is given up")
+    parser.add_argument("--script",action="store_true",help="change: write the script of this finished film again too, the same story")
+    parser.add_argument("--voice",choices=("told","few","none"),help="change: from now on a narrator tells it, a few lines are spoken, or nobody speaks (writes the script again)")
+    parser.add_argument("--speed",type=float,help="change: how fast this one film is told from now on (1.1 is usual, 1.0 about a tenth slower; writes the script again)")
     parser.add_argument("--media",action="store_true")
     parser.add_argument("--to",choices=("ideas","production"))
     parser.add_argument("--allow-local-media",action="store_true")
@@ -176,6 +179,22 @@ def main():
         if a.action=="batch":
             from batch import batch
             result=batch(a.run,a.lanes,a.only)
+        elif a.action=="change":
+            from batch_judge import asked_for
+            with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
+                result=asked_for(a.run,a.slot,a.words,a.script,a.voice or "",a.speed)
+        elif a.action=="land":
+            from batch_judge import land
+            with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
+                result=land(a.run,a.slot,a.words or "")
+        elif a.action=="swap":
+            from batch_judge import swap
+            with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
+                result=swap(a.run,a.slot,a.words or "")
+        elif a.action=="trial":
+            from trial import trial
+            with exclusive(HOME/"runs"/identifier(a.run)/".work/run.lock"):
+                result=trial(Run(a.run))
         elif a.action=="order":
             from order import order
             check((HOME/"runs"/identifier(a.run)/"order.json").is_file(),f"Write runs/{a.run}/order.json first, copy references/examples/order.json and keep only what the user said")
@@ -184,7 +203,9 @@ def main():
         else:
             result=brand.concept(read(Path(a.run))) if a.action=="concept" else run_command(a,Run(a.run,snapshot=a.action=="status"))
         print(json.dumps(result,ensure_ascii=False,allow_nan=False))
-    except (ValueError,KeyError,IndexError,TypeError,AttributeError,ArithmeticError,OSError,ImportError,subprocess.SubprocessError) as e:
+    except Exception as e:
+        if type(e).__module__!="batch_jobs" and not isinstance(e,(ValueError,KeyError,IndexError,TypeError,AttributeError,ArithmeticError,OSError,ImportError,subprocess.SubprocessError)):
+            raise
         print(json.dumps(dict(status="HOLD",action=a.action,slot=a.slot,reason=f"{type(e).__name__} {e}")))
         return 1
     return 0

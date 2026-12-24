@@ -148,3 +148,35 @@ class Run:
     @lru_cache(maxsize=None)
     def load(self, name):
         return read(local(self.root, name))
+
+
+YES = r"\b(yes|yep|yeah|yup|ya|sure|ok|okay|go|going|upload|proceed|continue|approved?|do it|do that|fine|good|great|perfect|publish|post|send|ship|start|render|make|create|develop|generate|allow|authori[sz]e|claim|absolutely|definitely|haan|han|haa|ha|hanji|ji|theek|thik|kar ?do|kardo|kijiye|karo|bhejo|bhej do|daal do|dal do|chalo|bana ?o|bana do|sahi)\b|हाँ|हां|ठीक|कर दो|करो|भेज|डाल दो|अपलोड|चलो|बना|सहमत|\U0001F44D|\U0001F44C|\u2705"
+NO = (r"\?|\b(no|nope|nah|not|never|none|cannot|cant|wont|dont|isnt|arent|\w+n['\u2019]t|stop|wait|maybe|perhaps|cancel|hold|hang on|later|skip|forget|leave|drop|remove|change|fix|redo|instead|unless|until|before|after|once|if|but|except|without|let me|think|nahi|nahin|nhi|nai|mat|mt|ruko|ruk|rukiye|rukna|rehne|rahne|chhod\w*|chod\w*|baad|pehle|abhi)\b"
+      r"|^\W*na\b|(?<![\u0900-\u097F])(मत|नहीं|नही|ना|रुक\w*|रहने|बाद|पहले|अभी|छोड़\w*)(?![\u0900-\u097F])|रुक")
+HARMLESS = (r"\b(no|without)( any| more| further)* (problems?|changes?|issues?|worries|objections?)( (needed|required))?\b|\bcan['\u2019]?t wait\b|\bno\.? ?(?=\d)|\bafter all\b|\bno need to (wait|ask|worry)\b|\b(don['\u2019]?t|do not) (wait|worry|change (anything|a thing))\b"
+            r"|\babhi (?=kar|bhej|upload|daal|dal)|\bgo ahead\b(?= and|,|$| with)")
+
+
+def willing(words):
+    """Whether somebody's words read as a yes: a word that says yes, and nothing that says no, wait, change something, or asks. For steps that stay on this computer."""
+    said = re.sub(r"\s+", " ", str(words).lower())
+    return bool(re.search(YES, said)) and not re.search(NO, re.sub(HARMLESS, " ", said))
+
+
+CONSENT = set("yes yep yeah yup ya sure ok okay go upload proceed approve approved confirm confirmed agreed post publish send ship claim absolutely definitely perfect great good fine haan han haa ha hanji ji theek thik sahi bilkul kar kardo karo kijiye bhejo bhej daal dal daalo chalo "
+              "हाँ हां जी ठीक सही बिल्कुल कर करो भेज भेजो डाल डालो चलो अपलोड सहमत \U0001F44D \U0001F44C \u2705".split())
+FILLER = set("a an the all both everything every each it its that them these those this i i'm im we you do does is are looks look love like really very so and with of on to in for as now right away please pls just ahead film films video videos reel reels short shorts file files number no. "
+             "campaign list team instagram insta youtube only first second third last one two three four five boss bro yaar man thanks thank am good's let's lets us be can will may "
+             "do de dena dijiye sab sabhi saare sare dono na hai hain h abhi inko isko yeh ye wo woh main mein ko par pe bhi aur "
+             "दो दे देना दीजिए सब सभी सारे दोनों ना है हैं हूँ हूं मैं अभी इनको इसको यह ये को पर भी और".split())
+
+
+def plain_yes(words, names=""):
+    """For what can never be undone: every single word belongs to a plain yes, in English, Hindi or Hinglish (`names`: the brand and the campaign may be named too).
+    A list of forbidden words is never complete ("band karo", "post it tomorrow"), so a word this does not know means: ask once more."""
+    said = re.sub(r"\s+", " ", str(words).lower())
+    if "?" in said:
+        return False
+    cut = lambda x: [w for w in re.split(r"[\s,.!;:()\"“”|/_+-]+", x.replace("\u2019", "'").replace("\ufe0f", "").replace("।", " ")) if w]
+    left = cut(re.sub(HARMLESS, " ", said)); known = CONSENT | FILLER | set(cut(names.lower()))
+    return any(w in CONSENT for w in cut(said)) and all(w in known or w.isdigit() for w in left)

@@ -1,5 +1,6 @@
 """Where the pieces outside this folder live. settings.json is optional, local and never committed."""
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -20,6 +21,25 @@ def load(path):
     return {key: (path.parent / value).resolve() for key, value in data.items()}
 
 
+def fresh_path():
+    """A program installed a moment ago is not on this window's PATH yet: Windows keeps the new one in the registry, and Python's own tools (yt-dlp) lie beside Python."""
+    if sys.platform != "win32":
+        return
+    import winreg, sysconfig
+    tools = sysconfig.get_path("scripts")
+    if tools and tools.lower() not in os.environ["PATH"].lower().split(";"):
+        os.environ["PATH"] += ";" + tools
+    for root, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"), (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                new = os.path.expandvars(winreg.QueryValueEx(k, "Path")[0])
+        except OSError:
+            continue
+        have = os.environ["PATH"].lower().split(";")
+        os.environ["PATH"] += "".join(";" + p for p in new.split(";") if p and p.lower() not in have)
+
+
+fresh_path()
 _set = load(HOME / "settings.json")
 BI = _set.get("brand_integration", HOME.parent / "brand-integration")
 RENDERER = _set.get("renderer", HOME / "renderer")

@@ -11,7 +11,7 @@ nobody is asked. So this saves each picture into runs/RUN/assets/, and writes it
 by the answerer, with the address it came from. Only the brand's own pictures are taken: from the brand's own site (the product's page named in
 the order, or else the site most of the brief's facts were read from), or, with --page, a picture that a page of that site itself shows from a
 picture host. Never a creator's, a news site's or another brand's.
-A picture is only ever a thing inside the drawn world (a frame, a phone, a postcard, a window), never a card and never the ending.
+A picture is only ever a thing inside the drawn world (a frame, a phone, a postcard, a window), never a card. The story may end on it.
 """
 import json, re, sys, urllib.request
 from datetime import date
@@ -93,7 +93,7 @@ def main(args):
             target.write_bytes(data)
             assets[key] = dict(type="photo", file=f"assets/{target.name}", sha256=core.file_id(target), shows=shows, source=link, platforms=["youtube", "instagram", "tiktok"],
                                verified=True, permitted=True, cleared=True, checked_on=date.today().isoformat(), expires=None,
-                               cleared_by="the answerer: found on the brand's own pages during the research for this brand, the owner's standing rule")
+                               cleared_by="the answerer: found on the brand's own pages, for this brand's own video. Nobody was asked")
             saved[key] = target.name
         except Exception as why:
             refused[link] = str(why)[:200]

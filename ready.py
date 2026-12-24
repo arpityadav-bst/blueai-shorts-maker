@@ -42,7 +42,7 @@ def inventory(production=False, codex=False):
                 gaps.append("heavy_lock tool named in settings.json")
             gaps.extend(studio.missing_inputs(Preview()))
             for path in ("src/core.tsx", "src/index.tsx", "src/text.tsx", "public/baloo-latin-800.woff2",
-                         "render.mjs", "stills.mjs", "sound.py"):
+                         "render.mjs", "stills.mjs", "sound.py", "sounds.zip"):
                 if not (core.KIT / "studio-kit" / path).is_file():
                     gaps.append("studio-kit/" + path)
             for package in ("react", "react-dom", "@react-three/fiber", "@remotion/three"):

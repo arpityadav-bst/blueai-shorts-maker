@@ -70,23 +70,23 @@ class ShotListTest(unittest.TestCase):
 
     def test_a_thing_must_be_placed_before_it_acts_and_an_actor_does_not_slide(self):
         self.assertIn('"bob" is not in the picture yet', bad(lambda s: s["beats"][0]["do"].insert(0, dict(t=0, who="bob", pose="rest"))))
-        self.assertIn('"bob" would slide', bad(lambda s: s["beats"][0]["do"].append(dict(t=1.2, who="bob", go=[0, 0, 0], len=.5))))
+        self.assertIn('"bob" slides', " ".join(build(lambda s: s["beats"][0]["do"].append(dict(t=1.2, who="bob", go=[0, 0, 0], len=.5)))["tips"]), "advice: a slide can be wanted")
         self.assertIn("does not ride on it", bad(lambda s: s["beats"][0]["do"].append(dict(t=1.5, who="bob", ride={"on": "log"}))))
         self.assertIn('"bob" has no point "hat"', bad(lambda s: s["beats"][0]["do"].append(dict(t=1.5, who="crate", ride={"on": "bob", "at": "hat"}))))
 
     def test_the_surprise_holds_still_until_the_word(self):
         early = build(lambda s: s["beats"][1]["do"].append(dict(t=.2, who="bob", pose="hold")))  # a step before the word is moved onto the word by the checker itself
         self.assertNotIn(66, [x["a"] for x in early["play"]["tracks"]["bob"]["pose"]]); self.assertIn(78, [x["a"] for x in early["play"]["tracks"]["bob"]["pose"]])
-        self.assertIn("something must happen on the word", bad(lambda s: s["beats"][1].update(do=[])))
-        self.assertIn('"bob" is still moving when the surprise beat 2 begins', bad(lambda s: s["beats"][0]["do"].append(dict(t=1.8, who="bob", go=[0, 0, 0], gait="walk", len=1))))
+        self.assertIn("something happen on the word", " ".join(build(lambda s: s["beats"][1].update(do=[]))["tips"]), "advice, never a refusal")
+        self.assertIn('"bob" is still moving when the surprise beat 2 begins', " ".join(build(lambda s: s["beats"][0]["do"].append(dict(t=1.8, who="bob", go=[0, 0, 0], gait="walk", len=1)))["tips"]))
 
     def test_the_brand_name_is_on_one_thing_and_seen_for_a_second(self):
         self.assertIn("The brand name is on nothing", bad(lambda s: (s["things"].pop("sign"), s["beats"][0]["do"].pop(0), s["beats"][0]["cam"][0].update(see=["bob"]))))
-        self.assertIn("for at least one second", bad(lambda s: s["beats"][0]["cam"][0].update(see=["bob"])))
+        self.assertIn("The brand name is never seen", bad(lambda s: s["beats"][0]["cam"][0].update(see=["bob"])))
         self.assertIn("must show the brand name Neuphoria", bad(lambda s: s["things"]["sign"].update(set={"lines": ["WELCOME"]})))
 
-    def test_a_beat_in_which_nothing_happens_is_sent_back(self):
-        self.assertIn("Nothing happens in beat 2", bad(lambda s: s["beats"].pop()))
+    def test_a_beat_in_which_nothing_happens_is_pointed_out(self):
+        self.assertIn("Nothing happens in beat 2", " ".join(build(lambda s: s["beats"].pop())["tips"]))
         flash = build(lambda s: s["beats"][1]["cam"].append(dict(t="end-0.1", see=["bob"])))  # a shot under 0.3 s is left out, never sent back
         self.assertEqual([(c["a"], c["b"]) for c in flash["play"]["cams"]][-1][0], 60)
         late = build(lambda s: s["beats"][0]["do"].append(dict(t=9, who="bob", mood="calm")))  # a time past the end of its beat happens at the end
@@ -95,14 +95,12 @@ class ShotListTest(unittest.TestCase):
         self.assertEqual(far["play"]["tracks"]["sign"]["pos"][0]["to"]["p"][0], 800)
         self.assertIn('The first beat needs a camera at "t": 0', bad(lambda s: s["beats"][0]["cam"][0].update(t=.5)))
 
-    def test_a_film_that_never_changes_its_view_is_sent_back(self):
+    def test_a_film_that_never_changes_its_view_is_pointed_out(self):
         long = dict(SCRIPT, frames=300, beats=SCRIPT["beats"] + [dict(n=3, say="", show="z", feel="plain", first_frame=150, last_frame=224), dict(n=4, say="", show="z", feel="plain", first_frame=225, last_frame=299)])
         def shots(cams):
             s = copy.deepcopy(SHOTS); s["beats"] += [dict(n=3, cam=cams[0], do=[dict(t=0, who="bob", pose="hold")]), dict(n=4, cam=cams[1], do=[dict(t=0, who="bob", pose="rest")])]
             return S.build(s, copy.deepcopy(long), VOCAB, "instagram", "Neuphoria")
-        with self.assertRaises(S.Bad) as bad:
-            shots(([], []))
-        self.assertIn("at least 3", str(bad.exception))
+        self.assertIn("at least 3", " ".join(shots(([], []))["tips"]))
         self.assertEqual(len(shots(([dict(t=0, see=["bob", "crate"], **{"from": "left"})], []))["play"]["cams"]), 3)
 
     def test_falling_words_land_with_a_thud_dust_and_a_shake(self):
@@ -139,9 +137,10 @@ class ShotListTest(unittest.TestCase):
     def test_the_brand_sign_may_keep_its_own_words(self):
         got = build(lambda s: s["things"].update(sign={"is": "name_sign"}))
         self.assertTrue(got["play"]["things"]["sign"]["words"])
-        self.assertIn("Only one thing carries the brand name", bad(lambda s: (s["things"].update(two={"is": "name_sign"}), s["beats"][0]["do"].append(dict(t=0, who="two", at=[4, 0, 0])))))
+        two = build(lambda s: (s["things"].update(two={"is": "name_sign"}), s["beats"][0]["do"].append(dict(t=0, who="two", at=[4, 0, 0]))))
+        self.assertTrue(any("carry the brand name" in t for t in two["tips"]), "two signs are a tip, not a refusal")
 
-    def test_a_real_picture_is_a_thing_in_the_world_and_never_the_end(self):
+    def test_a_real_picture_is_a_thing_in_the_world_and_may_be_the_end(self):
         photos = {"veranda": dict(file="veranda.jpg", ratio=1.6, shows="the misty veranda")}
         frame = {"blocks": [{"shape": "box", "color": "#6B4022", "size": [2.3, 1.6, .1], "at": [0, 1.6, 0]}, {"photo": "veranda", "size": 2.0, "at": [0, 1.6, .06]}]}
         def with_frame(s, last=("frame", "bob")):
@@ -152,7 +151,8 @@ class ShotListTest(unittest.TestCase):
         got = make(seen_before)["play"]["things"]["frame"]
         self.assertEqual(got["blocks"][1], dict(photo="veranda.jpg", size=[2.0, 1.25], at=[0, 1.6, .06], turn=[0, 0, 0]), "one number is its width, the picture keeps its shape")
         self.assertTrue(got["words"], "it is never shown cut")
-        for change, said in ((lambda s: with_frame(s, ("frame",)), "its last shot must see a character"), (lambda s: with_frame(s, ("frame", "bob")), "and no real picture"), (lambda s: with_frame(s, ("bob",)), "is never looked at"),
+        make(lambda s: with_frame(s, ("frame", "bob")))  # the story may land on the real place
+        for change, said in ((lambda s: with_frame(s, ("bob",)), "is never looked at"),
                              (lambda s: (with_frame(s), frame["blocks"][1].update(photo="pool"), None)[2], 'no real picture "pool". There are: veranda')):
             with self.assertRaises(S.Bad) as bad_list:
                 make(change)
@@ -198,7 +198,7 @@ class Shooter(Stand):
                 return '{"done": true}', "session-2"
             if role == "shots" and self.wrong:
                 self.wrong -= 1
-                return json.dumps(dict(SHOTS, beats=SHOTS["beats"][:1])), "session-2"
+                return json.dumps(dict(SHOTS, things={**SHOTS["things"], "sign": {"is": "no such thing"}})), "session-2"
             return "Here it is:\n" + json.dumps(SHOTS), "session-2"
         return super().run(role, film, prompt, **how)
 
@@ -216,7 +216,7 @@ class PlayedTest(unittest.TestCase):
         """The stand-in voice gives beats of its own length: the shot list of the test is cut for these."""
         fixed = lambda beats, takes: [dict(n=b["n"], say=b["say"], show=b["show"], feel=b["feel"], start_s=b["first_frame"] / 30, end_s=(b["last_frame"] + 1) / 30,
                                            say_at=b["voice_starts_frame"] / 30) for b in SCRIPT["beats"]]
-        for name, fake in dict(timed=fixed, fits=lambda *a: "").items():
+        for name, fake in dict(timed=fixed).items():
             p = patch.object(batch.F, name, fake); p.start(); self.addCleanup(p.stop)
 
     def test_a_format_with_a_board_is_played_from_shot_lists_not_coded(self):
@@ -232,6 +232,21 @@ class PlayedTest(unittest.TestCase):
         self.assertTrue((home / "shots-example.json").is_file(), "the first list that made a film is the example for the next writers")
         self.assertTrue(all(f["way"] == "player" for f in b.mine))
         self.assertEqual(stand.looked, 2, "one look at the drawn frames per film")
+
+    def test_a_person_s_wish_reaches_the_shot_writer_as_a_wish_and_a_silent_beat_can_last_longer(self):
+        import batch_judge as V, batch_jobs as J
+        takes = [[0] * batch.F.RATE, None]; film = dict(beats=batch.F.timed([dict(say="Hi", show="a"), dict(say="", show="b", seconds=1)], takes)); V.retime(film, takes, {1: 9.0, 2: 6.5})
+        self.assertAlmostEqual(film["beats"][1]["end_s"] - film["beats"][1]["start_s"], 6.5, delta=.05); self.assertLess(film["beats"][0]["end_s"], 3, "a spoken beat keeps the length of its words")
+        machine(self); self.timed(); asked = []
+        class Wish(Shooter):
+            def run(self, role, film, prompt, **how):
+                if role == "shots change":
+                    asked.append(prompt); return ("{}" if len(asked) == 1 else json.dumps(dict(beats=[SHOTS["beats"][1]]))), "session-2"
+                return super().run(role, film, prompt, **how)
+        stand = Wish(wrong=0); b = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01"]); stand.films = lambda: b.mine; self.ready(b); b.go()
+        with patch.object(J, "HOME", b.root.parents[1]): V.asked_for("t1", "ig-01", "more air at the end")
+        again = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01"]); stand.films = lambda: again.mine; out = again.go()
+        self.assertEqual((out["made"], len(asked), again.s["films"]["ig-01"]["changed"]), (1, 2, "more air at the end")); self.assertIn("no stranger's opinion", asked[0]); self.assertIn("Nothing in your answer changes", asked[1])
 
     def test_a_viewer_fault_goes_back_to_the_shot_writer(self):
         machine(self); self.timed()
@@ -254,9 +269,10 @@ class PlayedTest(unittest.TestCase):
         class Hindi(Shooter):
             def ask(self, role, film, prompt, need, **how):
                 got = super().ask(role, film, prompt, need, **how)
-                if role in ("script", "reader", "titles"): asked.append((role, prompt))
+                if role in ("script", "stranger answers", "titles"): asked.append((role, prompt))
                 if role == "script":
                     for i, b in enumerate(got["beats"]):
+                        if not b["say"]: continue
                         b["voice"] = "Papa bole" if not self.n_voice and i == 0 else "\u092a\u093e\u092a\u093e \u092c\u094b\u0932\u0947"  # the first answer forgets Devanagari
                     self.n_voice += 1
                 return got
@@ -269,7 +285,7 @@ class PlayedTest(unittest.TestCase):
         self.assertTrue(all(lang == "hi" and voice is None for lang, voice, _ in spoken) and spoken[0][2][0].startswith("\u092a"))
         prompts = dict(asked)
         self.assertIn('"voice": the very same line in Devanagari', prompts["script"])
-        self.assertIn("You live in India and the lines are in Hinglish", prompts["reader"])
+        self.assertNotIn("lifts a log", prompts["stranger answers"], "a stranger never reads what the script calls things")
         self.assertIn("Language: Hinglish, in Roman letters", prompts["titles"])
 
     def test_only_cleared_pictures_with_the_right_bytes_reach_a_film(self):

@@ -3,7 +3,7 @@ from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from time import monotonic, sleep
 from uuid import uuid4
-from core import HOME, check, digest, file_id, identifier, norm, read, require, stable, text, write_json
+from core import HOME, check, digest, file_id, identifier, norm, read, require, stable, text, willing, write_json
 import os
 import re
 
@@ -374,11 +374,10 @@ def extend(run,target,words,allow_media):
     check(media_only or target in STAGES and STAGES.index(target)>STAGES.index(run.endpoint),
           "Choose a later private stage or authorize local media for the current production")
     check(text(words) and (not allow_media or target=="production") and
-          not re.search(r"\b(no|not|never|don['’]?t|stop|wait|maybe|cancel|hold)\b|\?",words,re.I) and
-          re.search(r"\b(yes|ok|okay|go|proceed|continue|make|create|develop|approve[d]?|authorize|render|start|allow|generate)\b",words,re.I),
-          "Need an explicit user decision for this scope")
-    checkpoint=read(run.work/"checkpoint.json")
-    check(checkpoint["requested"]==run.endpoint and (media_only or checkpoint["state"]=="DONE"),
+          willing(words),"Need an explicit user decision for this scope: these words are no plain yes")
+    batched=run.endpoint=="ideas" and (run.root/"batch/state.json").is_file()  # the ideas were picked by `batch RUN`: that is this endpoint, done
+    checkpoint=read(run.work/"checkpoint.json") if (run.work/"checkpoint.json").is_file() else {}
+    check(batched or checkpoint.get("requested")==run.endpoint and (media_only or checkpoint["state"]=="DONE"),
           "Complete the current endpoint first")
     entry=dict(request=digest(run.req),to=target,prior=run.endpoint,at=now(),words=words,allow_media=bool(allow_media))
     with transaction() as state:
@@ -390,7 +389,8 @@ def extend(run,target,words,allow_media):
               prior.get("allow_media",run.req.get("allow_local_media") is True)==run.allow_media,"Concurrent stage change")
         extensions[run.uid]=entry
         state.setdefault("scope_history",[]).append(dict(entry,uid=run.uid))
-    return dict(endpoint=target,media_allowed=entry["allow_media"],next_action="resume",delivery=False)
+    return dict(endpoint=target,media_allowed=entry["allow_media"],next_action="batch" if batched else "resume",delivery=False,
+                **({"next":"Settle the look and the voice in batch.json (SKILL.md, steps 2b and 2c), then start `batch` again: it goes on with the ideas that were picked"} if batched else {}))
 
 
 def verify_acceptance(run,fingerprint):

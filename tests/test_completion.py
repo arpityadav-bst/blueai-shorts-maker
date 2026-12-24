@@ -143,6 +143,8 @@ class Completion(Base):
             with self.assertRaisesRegex(ValueError,"decision"):
                 self.call("extend",to="production",words=phrase,allow_local_media=True)
         self.assertFalse(core.Run("sim").allow_media)
+        for phrase in ("wait, not yet","abhi nahi","no"): self.assertFalse(core.willing(phrase),phrase)
+        for phrase in ("Sure","haan bana do","yes, don't change anything","no problem, go","Go, no need to wait","👍"): self.assertTrue(core.willing(phrase),phrase)
         self.call("extend",to="production",words="Go ahead with local rendering",allow_local_media=True)
         self.assertTrue(self.call("status")["local_media_authorized"])
         after=self.call("resume")

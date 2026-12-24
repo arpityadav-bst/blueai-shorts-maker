@@ -56,6 +56,17 @@
     "limits": "EXAMPLE: what you could not see",
     "status": "observed"
    },
+   "indirect": {
+    "queries": [
+     "test query indirect",
+     "test query indirect two",
+     "test query indirect three"
+    ],
+    "access": "public player",
+    "finding": "EXAMPLE: indirect",
+    "limits": "EXAMPLE: what you could not see",
+    "status": "observed"
+   },
    "adjacent": {
     "queries": [
      "test query adjacent",
@@ -77,6 +88,77 @@
     "finding": "EXAMPLE: wildcard",
     "limits": "EXAMPLE: what you could not see",
     "status": "observed"
+   },
+   "breakout": {
+    "access": "public pages",
+    "status": "observed",
+    "queries": [
+     "test breakout query one",
+     "test breakout query two",
+     "test breakout query three",
+     "test breakout query four",
+     "test breakout query five",
+     "test breakout query six"
+    ],
+    "seen": [
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE0",
+      "kind": "choice",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": true
+     },
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE1",
+      "kind": "choice",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": true
+     },
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE2",
+      "kind": "fight",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": true
+     },
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE3",
+      "kind": "fight",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": false
+     },
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE4",
+      "kind": "animal",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": false
+     },
+     {
+      "url": "https://www.youtube.com/shorts/EXAMPLE5",
+      "kind": "animal",
+      "views": 1000000,
+      "followers": 5000,
+      "comments": 900,
+      "why": "EXAMPLE: what people react to",
+      "comments_read": false
+     }
+    ],
+    "misses": 20,
+    "finding": "EXAMPLE: breakout",
+    "limits": "EXAMPLE: one platform"
    }
   }
  },

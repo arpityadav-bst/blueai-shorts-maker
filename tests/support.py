@@ -184,7 +184,7 @@ class Base(unittest.TestCase):
             for e in [e for r in rows.values() for e in r["examples"]]:
                 ident=e["url"].rstrip("/").split("/")[-1].split("=")[-1]
                 put(self.d.parents[1]/"state/watched"/(ident+".json"),dict(seconds=e["seconds"],rounds=self.rounds,speech="captions",scenes=[dict(start="0:00",picture="rain",spoken="so")],
-                    **{k:k+" of "+ident for k in scout.STUDY.split()}))
+                    **dict({k:k+" of "+ident for k in scout.STUDY.split()},look="simple 3D shapes over real footage of people, with a flat 2D title card: "+ident)))
 
     def call(self,action="advance",**kw):
         if self.watch and (self.d/"saved.json").exists():
@@ -408,3 +408,10 @@ class Base(unittest.TestCase):
         with patch.dict(globals(),output=draft):
             self.answer(list(brand.MINDS)*2)
         self.assertCountEqual([j["role"] for j in self.queue().values()],["smart-critique"]*2)
+
+
+def breakout_row():
+    """What a real breakout hunt writes down, invented for the tests."""
+    kinds = ("choice", "choice", "fight", "fight", "animal", "animal")
+    return dict(access="public", status="observed", queries=[f"breakout {i}" for i in range(6)], finding="f", limits="l", misses=20,
+                seen=[dict(url=f"https://www.youtube.com/shorts/b{i}", kind=k, views=900000, followers=900, why="people pick a side", comments_read=i < 3) for i, k in enumerate(kinds)])

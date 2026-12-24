@@ -292,7 +292,7 @@ def package(run,key):
         check(0<=cue[1]<p["duration_s"],"Audio cue outside script")
     resources = {n:file_id(path) for n,path in files.items()}
     studio=KIT/"studio-kit"
-    for name in ("src/index.tsx","render.mjs","stills.mjs","sound.py","public/baloo-latin-800.woff2"):
+    for name in ("src/index.tsx","render.mjs","stills.mjs","sound.py","sounds.zip","public/baloo-latin-800.woff2"):
         resources[name]=file_id(studio/name)
     assets={k:run.b["assets"][k] for k in p["assets_used"]}
     voice,caps=narration(run,key,p)

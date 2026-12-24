@@ -3,8 +3,9 @@
   python -B -X utf8 adapters/look_sample.py RUN           says what it would make and what that costs. Makes nothing.
   python -B -X utf8 adapters/look_sample.py RUN --make    makes them. Run this only after the user said yes to the cost.
   python -B -X utf8 adapters/look_sample.py RUN --passed "anime::what the blind viewer said"   the viewer's verdict on a picture that passed.
-  python -B -X utf8 adapters/look_sample.py RUN --sheet   one sheet of the pictures a blind viewer passed: of every look side by side, each with its maker and cost.
-                                                           Add "frames": {"3d plain": "path.jpg", "3d high fidelity": "path.jpg"} to looks.json to put the looks made here beside them.
+  python -B -X utf8 adapters/look_sample.py RUN --sheet   one sheet of every look side by side: the two 3D grades this skill draws (one frame each, taken from this
+                                                           brand's own films, or from another film made on this computer when it has none yet) and the pictures a blind
+                                                           viewer passed, each with its maker and cost. Works without looks.json when only the drawn looks are shown.
   python -B -X utf8 adapters/look_sample.py RUN --make --only anime    makes that one again after the blind viewer refused it.
                                                            A new try costs the same again: count it into the cost you tell the user.
                                                            Two tries a look, never more. Refused twice: delete it and tell the user it could not be shown.
@@ -32,7 +33,8 @@ MODELS = {"good": ("fal-ai/nano-banana", 0.0398, dict(aspect_ratio="9:16", outpu
 STYLE = {
     "real footage": "a frame from a phone video of real people, natural daylight, handheld, candid, slightly imperfect, true colours",
     "photos": "a real photograph, natural light, candid, true colours",
-    "anime": "a screenshot from a Japanese anime TV series, cel animation, clean thin line art, flat cel shading, large anime eyes, painted background",
+    "anime": ("a frame from a big-budget modern anime feature film: hand drawn cel animation, clean confident line art, rich cel shading with two shadow steps, dramatic cinematic light with rim light and glow, "
+              "very expressive exaggerated anime faces with large lively eyes, anime hair drawn in sharp clumps with highlight shapes, a detailed painted background with depth, saturated colour"),
     "2d flat": "a flat 2D cartoon frame for grown-ups, thick clean outlines, flat bright colours, simple shapes, every figure a tall grown adult",
     "3d glossy": "a frame from a big-studio 3D animated family film, big expressive eyes, soft skin, detailed cloth and hair, warm cinematic light",
     "screen recording": "a phone screen recording, a clean app screen held in a hand",
@@ -79,6 +81,35 @@ def picture(prompt, secret, model, more):
         return data.read()
 
 
+def drawn(folder):
+    """One frame of each look this skill draws itself (plain 3D, high fidelity 3D), so the art style question is asked with pictures and not in words.
+    Taken from this brand's own films when it has some, else from any film made on this computer, and the sheet says which."""
+    import subprocess
+    def brand_of(run):
+        for name in ("brief.json", "order.json"):
+            if (run / name).is_file():
+                return str(json.loads((run / name).read_text(encoding="utf-8")).get("brand") or "")
+        return ""
+    mine, found = brand_of(folder).strip().lower(), {}
+    for state in sorted(ROOT.glob("runs/*/batch/state.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        run = state.parents[1]
+        doc = json.loads(state.read_text(encoding="utf-8"))
+        look = "3d high fidelity" if str(doc.get("grade") or "").lower() in ("high", "fine") else "3d plain"
+        film = next((run / "films" / (k + ".mp4") for k, f in doc.get("films", {}).items() if f.get("state") == "done" and f.get("way") != "clips" and (run / "films" / (k + ".mp4")).is_file()), None)  # a film from bought clips is not one of the looks drawn here
+        own = bool(mine) and brand_of(run).strip().lower() == mine
+        if film and (look not in found or own and not found[look][1]):
+            found[look] = (film, own, brand_of(run))
+    (folder / "looks").mkdir(parents=True, exist_ok=True)
+    out = {}
+    for look, (film, own, whose) in found.items():
+        target = folder / "looks" / (look.replace(" ", "-") + ".jpg")
+        length = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(film)], capture_output=True, text=True).stdout.strip()
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{float(length or 10) * .4:.2f}", "-i", str(film), "-frames:v", "1", "-q:v", "3", str(target)], capture_output=True)
+        if target.is_file():
+            out[look + (" (this brand's own film)" if own else f" (a film for {whose}, to show the grade)")] = str(target)
+    return out
+
+
 def sheet(out, made, model, price, extra):
     """One picture of all the looks side by side, each with its look, its maker and its cost underneath, so they are compared at a glance."""
     try:
@@ -86,7 +117,7 @@ def sheet(out, made, model, price, extra):
     except ImportError:
         return None
     rows = [(name, Path(path), "made here in code, no extra cost") for name, path in (extra or {}).items() if Path(path).is_file()]
-    rows += [(look, Path(path), f"{model.split('/', 1)[1]} on fal.ai, {price * 100:.1f} US cents a picture; films in this look are not built here") for look, path in made.items() if Path(path).is_file()]
+    rows += [(look, Path(path), f"{model.split('/', 1)[1]} on fal.ai, {price * 100:.1f} US cents a picture; a film in this look is about 11 moving clips, priced by adapters/fal_media.py") for look, path in made.items() if Path(path).is_file()]
     if not rows:
         return None
     w, h, band = 432, 768, 96
@@ -97,6 +128,8 @@ def sheet(out, made, model, price, extra):
     except OSError:
         big = small = ImageFont.load_default()
     for i, (name, path, line) in enumerate(rows):
+        if " (" in name:  # the look is the heading, where the frame comes from goes into the small print
+            name, _, note = name.partition(" ("); line = note.rstrip(")") + ". " + line[0].upper() + line[1:]
         shot = Image.open(path).convert("RGB")
         shot.thumbnail((w, h))
         page.paste(shot, (i * w + (w - shot.width) // 2, (h - shot.height) // 2))
@@ -128,8 +161,10 @@ def main(args):
     try:
         doc, prompts = plan(folder)
     except ValueError as why:
-        print(json.dumps(dict(status="HOLD", reason=str(why)), ensure_ascii=False))
-        return 1
+        if "--sheet" not in args:
+            print(json.dumps(dict(status="HOLD", reason=str(why)), ensure_ascii=False))
+            return 1
+        doc, prompts = {}, {}  # a sheet of the looks drawn here needs no looks.json: that file is only for the looks fal would make
     if "--passed" in args:  # the blind viewer's verdict on one picture, in the viewer's words
         look, _, words = (args[args.index("--passed") + 1] if args.index("--passed") + 1 < len(args) else "").partition("::")
         index = folder / "looks" / "index.json"
@@ -146,11 +181,12 @@ def main(args):
         done = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else {}
         seen = done.get("viewer", {})
         kept = {look: path for look, path in done.get("made", {}).items() if Path(path).is_file() and str(seen.get(look, "")).strip()}  # only what a blind viewer passed
-        if not kept and not doc.get("frames"):
-            print(json.dumps(dict(status="HOLD", reason='No picture has a blind viewer\'s verdict yet. After the viewer looked: --passed "LOOK::what the viewer said" for each one that passed, and delete the others'), ensure_ascii=False))
+        own = {**drawn(folder), **(doc.get("frames") or {})}
+        if not kept and not own:
+            print(json.dumps(dict(status="HOLD", reason='No film has been made on this computer yet, so the two 3D grades can only be told in words (SKILL.md, Looks). And no picture has a blind viewer\'s verdict yet. After the viewer looked: --passed "LOOK::what the viewer said" for each one that passed, and delete the others'), ensure_ascii=False))
             return 1
-        where = sheet(folder / "looks", kept, next(iter(done.get("made_with", {}).values()), MODEL), MODELS["good"][1] if "nano" in str(done.get("made_with", {})) else PER_PICTURE, doc.get("frames"))
-        print(json.dumps(dict(status="SHEET" if where else "HOLD", sheet=where, shows=list((doc.get("frames") or {})) + list(kept)), ensure_ascii=False))
+        where = sheet(folder / "looks", kept, next(iter(done.get("made_with", {}).values()), MODEL), MODELS["good"][1] if "nano" in str(done.get("made_with", {})) else PER_PICTURE, own)
+        print(json.dumps(dict(status="SHEET" if where else "HOLD", sheet=where, shows=list(own) + list(kept), say="Send this sheet with the art style question"), ensure_ascii=False))
         return 0 if where else 1
     if only:
         if only not in prompts:

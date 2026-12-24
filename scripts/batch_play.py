@@ -2,11 +2,11 @@
 shots.py checks it, studio-kit/src/player.tsx draws it and frames it.
 
 Here: the board of a format (made once from its stage, tested with a parade that shows everything on it), and one film from its shot list."""
-import json, shutil, sys
+import json, shutil, subprocess, sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-import core, studio, shots as S, batch_film as F, batch_jobs as J
+import core, studio, shots as S, batch_film as F, batch_jobs as J, batch_round
 from batch_jobs import Fault
 
 HOME = Path(__file__).resolve().parents[1]
@@ -33,7 +33,7 @@ Check every kind, pose, mood and gait against its own note, as someone who must 
 
 If nothing must change, answer exactly DONE and change nothing."""
 
-SHOTS = """Stage ONE short vertical video for {platform} as a shot list. A player draws it in bright 3D cartoon, a narrator reads the lines, and the captions are added by themselves. You write no code and no captions.
+SHOTS = """Stage ONE short vertical video for {platform} as a shot list. A player draws it in bright 3D cartoon. Where a beat has a line, a narrator reads it and its caption is added by itself; a film without lines lives from its pictures, sounds and music alone. You write no code and no captions.
 
 HOW A SHOT LIST WORKS
 {rules}
@@ -41,7 +41,7 @@ HOW A SHOT LIST WORKS
 WHAT THIS STAGE HAS (ready and tested)
 {stage}
 
-THE SCRIPT. For each beat: "seconds" is its length, "say" the narrator's line, "show" what must be SEEN, "word_at" the second inside the beat at which the narrator starts.
+THE SCRIPT. For each beat: "seconds" is its length, "say" the narrator's line (empty = nobody speaks), "show" what must be SEEN, "word_at" the second inside the beat at which the narrator starts.
 {script}
 
 The brand name sits on: {name_on}
@@ -65,22 +65,37 @@ Send only what changes, as {{"things": {{...}}, "beats": [...]}}: each beat you 
 
 SHOTS_LOOK = """Your shot list was drawn. The files {names} in this folder show its frames, each with its frame number and second; the red shade is where the app's own buttons and text cover the picture. Read them all.
 
-Check every beat of the script against these frames as a strict animation supervisor: does each action of "show" really happen in the picture, with its cause and its result? Does anything hide what matters, stand inside another thing, float, face the wrong way, or stay too small to read? Can the brand name be read whole where it is shown? Is the surprise beat still until the word?
+Check every beat of the script against these frames as a good animation supervisor: does each action of "show" really happen in the picture, with its cause and its result? Does anything hide what matters, stand inside another thing, float, face the wrong way, or stay too small to read? Can the brand name be read whole where it is shown? Is the surprise beat still until the word?
+{camera}
+Then look again as its film director: which three shots are the weakest as PICTURES? Flat from the front, everything at one distance, a face too small to read, a hit without weight, a pose that is only standing, an empty half. Make those three better: another side or height of the camera, closer, another lens, something near in front, a stronger pose, light and music that turn with the story. What was MEASURED is advice: you are the director, follow it where the film gains.
 
-If nothing must change, answer {{"done": true}}. Fix only real faults a viewer would notice, not matters of taste.
+If all of it is right and strong, answer {{"done": true}}.
 
 Send only what changes, as {{"things": {{...}}, "beats": [...]}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
 
-SHOTS_REDO = """A person who knew nothing about this video watched the finished film. This must change:
+SHOTS_REDO = """A person who knew nothing about this video watched the finished film and said this:
 
 {fix}
 
 What they saw and said:
 {seen}
 
-The spoken lines are recorded and stay as they are. Keep everything that worked.
+Something broken is always mended. Everything else is advice, and advice is followed unless you have a better reason: what was not understood gets clearer, what was dull gets livelier, what looked wrong gets right. A remark that starts with "Said again by another viewer" came from two strangers or came back after a mending: a patch will not do, that moment goes or is shown in another way. The spoken lines are recorded and stay as they are. Send only beats that stand behind a remark: a beat nobody stumbled over stays exactly as it is.
 
-Send only what changes, as {{"things": {{...}}, "beats": [...]}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
+Send only what changes, as {{"things": {{...}}, "beats": [...], "answered": [{{"remark": "in a few words", "answer": "what you did about it, or why you left it"}}]}}, with an answer for EVERY remark: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
+
+
+SHOTS_CHANGE = """The film you staged is finished. The person it was made for watched it and wants this changed:
+
+{note}
+
+This is no stranger's opinion: it is what the film is made for, so do it, and do what the note is after, not only its words. When it says a moment is dull, unclear or too long, find out why and make that moment good. Keep what already works. The spoken lines are recorded and stay as they are.
+
+A beat WITHOUT spoken words may last as long as you want: send "seconds" for it, for example {{"seconds": {{"5": 3.4}}}}. Write the steps of that beat for its new length.
+Show nothing about the place or product that is not in this list:
+{facts}
+
+Send only what changes, as {{"things": {{...}}, "beats": [...], "seconds": {{...}}}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
 
 
 def ready(home):
@@ -113,7 +128,8 @@ def sound(vocab):
     """What a board must have before any story can use it."""
     bad = []
     kinds = vocab.get("kinds") or {}
-    if not any(q["actor"] and q["face"] and q["poses"] and q["gaits"] for q in kinds.values()):
+    acting = [q for q in kinds.values() if q["actor"]]  # a film of things only (food, objects, a product) has nobody who acts, and gets its shot list too
+    if acting and not any(q["face"] and q["poses"] and q["gaits"] for q in acting):
         bad.append("No kind is a full actor: at least one needs face, poses and gaits")
     if sum(q["brand"] for q in kinds.values()) != 1:
         bad.append("Exactly one kind carries the brand name (brand: true)")
@@ -206,6 +222,8 @@ def board(B, home):
             core.write_json(home / "board.tmp", vocab, replace=True); (home / "board.tmp").replace(home / "board.json")  # last: this file says the board is ready
     except J.Limit:
         raise
+    except (J.Killed, subprocess.TimeoutExpired) as error:  # the machine's fault, not the board's: the next film of the format tries again
+        B.note("faults.jsonl", film=home.name, fault="The board is tried again with the next film: " + str(error)[:300], trace="")
     except Exception as error:
         (home / "board.failed").write_text(f"{type(error).__name__} {error}"[:2000] + "\n\nDelete this file to let the next batch try again.\n", encoding="utf-8")
         B.note("faults.jsonl", film=home.name, fault=("No board could be made for this format, so its films are coded one by one: " + str(error))[:1500], trace="")
@@ -263,8 +281,10 @@ class Player:
         shown = ("\nA SHOT LIST THAT PASSED ON THIS STAGE, for another story. Copy how it is staged and framed, never what happens in it:\n" + example.read_text(encoding="utf-8") + "\n") if example.is_file() and example.stat().st_size < EXAMPLE else ""
         prompt = SHOTS.format(platform=self.card["platform"], rules=(HOME / "references/shots.md").read_text(encoding="utf-8"), stage=S.words(self.vocab),
                               script=json.dumps(beats, ensure_ascii=False, indent=1), name_on=self.script.get("brand_name_on") or "a sign in the set", brand=self.script["brand"], example=shown,
-                              photos=("\nREAL PICTURES you may put on a block of a new thing (see \"photo\" in the rules), by id, with what each shows and its width divided by its height:\n"
+                              photos=(("\nREAL PICTURES you may put on a block of a new thing (see \"photo\" in the rules), by id, with what each shows and its width divided by its height:\n"
                                       + "\n".join(f"- {k} ({p['ratio']:g}): {p['shows']}" for k, p in self.photos.items()) + "\n") if self.photos else "")
+                                      + (f"\n{self.script['after_your_last_frame']}.\n" if self.script.get("after_your_last_frame") else "")
+                                      + ("\nA stranger who was told this script still stumbled here. Solve it in the picture wherever you can (sooner, bigger, longer, plainer):\n- " + "\n- ".join(str(x)[:300] for x in self.script["strangers_stumbled_here"]) + "\n" if self.script.get("strangers_stumbled_here") else "") + batch_round.often(self.B, "film"))
         film["session"] = None
         data, film["session"] = asked(self.B, "shots", self.key, prompt, desk)
         film["way"] = "player"; self.take(data); self.B.save()
@@ -275,10 +295,10 @@ class Player:
         more = {"stage.tsx": self.home / "stage.tsx", "board.tsx": self.home / "board.tsx", "play.json": desk / "play.json"}
         for last in (False, False, True):
             folder = F.stage(B.root / "brief.json", self.key, f"batch-{B.root.name}-{film['slot']}-t{film['tries']}", frames, SCENE, self.got["cues"], desk.parent / "voice.wav", more, {k: p["row"] for k, p in self.photos.items()})
-            faults = F.measure(folder, self.key, frames, self.card["platform"], [S.CAPTIONS])
+            self.camera = list(self.got.get("tips") or []); faults = F.measure(folder, self.key, frames, self.card["platform"], [S.CAPTIONS], self.camera)
             if faults and "Under the app's buttons" not in faults:
                 raise Fault("The player could not play this shot list: " + faults)
-            if not faults or last:  # what is still cut after two corrections is for the viewer and the answerer
+            if not faults or last:  # what is still cut after two corrections is for the viewer
                 return folder
             data, film["session"] = asked(B, "shots repair", self.key, SHOTS_MEASURED.format(faults=S.measured(faults, self.script)), desk, film["session"])
             if {"beats", "things"} & set(data):
@@ -290,17 +310,33 @@ class Player:
             folder = self.built()
             if n == rounds:
                 break
-            names = F.draw(folder, self.key, self.got["look"], self.desk, self.card["platform"])
-            data, self.film["session"] = asked(self.B, "shots look", self.key, SHOTS_LOOK.format(names=", ".join(names)), self.desk, self.film["session"], tools="Read")
+            names = F.draw(folder, self.key, self.got["look"], self.desk, self.card["platform"]); frames = self.script["frames"]
+            odd = batch_round.eyes(self.B, self.film, folder, frames, self.film["beats"])
+            data, self.film["session"] = asked(self.B, "shots look", self.key, SHOTS_LOOK.format(names=", ".join(names), camera=(("\nMEASURED: " + " ".join(self.camera) + "\n") if self.camera else "") + batch_round.kept(self.B, self.film, folder, self.got["look"], frames) + batch_round.stood_out(odd)), self.desk, self.film["session"], tools="Read")
             if data.get("done") or not ({"beats", "things"} & set(data)):
                 break
             self.take(data)
         return folder
 
     def redo(self, fix, recap):
-        data, self.film["session"] = asked(self.B, "shots redo", self.key, SHOTS_REDO.format(fix=fix, seen=recap[:900]), self.desk, self.film["session"])
+        data, self.film["session"] = asked(self.B, "shots redo", self.key, SHOTS_REDO.format(fix=fix, seen=recap[:batch_round.LONG]), self.desk, self.film["session"])
+        said = data.pop("answered", None)
         if {"beats", "things"} & set(data):
             self.take(data)
+        return said
+
+    def change(self, note):
+        """What the person who ordered the film asked for. Returns the new lengths of silent beats, {number: seconds}."""
+        asked_ = SHOTS_CHANGE.format(note=note, facts="\n".join("- " + str(f["statement"]) for f in self.B.brief["facts"].values()))
+        for last in (False, True):
+            data, self.film["session"] = asked(self.B, "shots change", self.key, asked_, self.desk, self.film["session"])
+            longer = {int(k): float(v) for k, v in (data.get("seconds") or {}).items() if str(k).isdigit() and isinstance(v, (int, float)) and v > 0} if isinstance(data.get("seconds"), dict) else {}
+            if {"beats", "things"} & set(data):
+                self.take(data)
+            if longer or {"beats", "things"} & set(data):
+                return longer
+            asked_ = "Nothing in your answer changes the film, and the person is waiting for the change. Send the beats that must change, in the same shape."
+        raise Fault("The shot writer changed nothing, asked twice")
 
     def keep(self):
         """The first shot list that made a film a stranger followed becomes the example for the next writers."""

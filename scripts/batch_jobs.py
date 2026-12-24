@@ -2,6 +2,7 @@
 
 Nothing here asks the user anything. A reply in the wrong form is asked for again once, in the same session, then the job runs once more fresh."""
 import json, re, shutil, subprocess, threading, time
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
@@ -20,12 +21,26 @@ class Fault(Exception):
     """Something this film cannot get past. The batch replaces the film and writes the fault down."""
 
 
+def written(brief):
+    """The language of titles and captions. A film nobody speaks in still has a title: the market's own way of writing, else English."""
+    said = str(brief.get("language") or "").strip()
+    return said if said and not said.lower().startswith("no words") else "English"
+
+
 def yes(value):
     """A yes, also when it comes with a few more words or as a JSON true."""
     text = str(value).strip().lower()
     if value is True or text == "true":
         return True
+    if text.startswith("yes"):
+        return not re.search(r"\bbut\b|^yes\W+(and|or) no\b", text)  # "yes, no loose ends" is a yes
     return not re.search(r"\b(no|but)\b", text) and (text.startswith("y") or bool(re.search(r"\byes\b", text)))
+
+
+def no(value):
+    """A plain no at the start, or no idea at all. "Yes, but ..." is a remark and never a no."""
+    text = str(value).strip().lower()
+    return value in (None, False) or not text or bool(re.match(r"(no|not|nope|false|cannot|can.t|unclear)\b", text))
 
 
 def exactly(value, word):
@@ -39,7 +54,7 @@ def seen(value):
     text = "" if value in (None, False) else str(value).strip()
     if re.fullmatch(r"(|no|none|nothing|nope|nil|false|n/?a|-+|not seen|not that i saw|not applicable|no,? (none|nothing)( seen)?|none seen)[.!]?", text.lower()):
         return ""  # only a bare no. "No, but the caption is cut at 9 s" is something seen
-    if re.match(r"(no|none)\b", text.lower()) and not re.search(r"\d|\b(but|except|only|apart|though)\b", text.lower()):
+    if re.match(r"(no|none|nobody|nothing|no one)\b", text.lower()) and not re.search(r"\d|\b(but|except|only|apart|though|although|however|could|might|maybe|perhaps|possibly|may be|almost|teen\w*|very young|quite young)\b", text.lower()):
         return ""  # "No children", "None visible": a no with nothing behind it
     return "seen, but the viewer did not say where" if text.lower().rstrip(".") in ("yes", "true", "y") else text
 
@@ -52,8 +67,36 @@ def parse(reply):
     return data
 
 
+class Stop(Fault):
+    """Something no other idea can cure (a look that cannot be made): the batch stops at once and says so, nothing more is written or bought."""
+
+
 class Limit(Fault):
     """The batch used up its number of jobs. It stops as it is and goes on from there when started again."""
+
+
+class Killed(Fault):
+    """A job that ended without a word."""
+
+
+class Busy(Fault):
+    """The service did not answer: overloaded, or no network. No fault of the skill or of a film, so it is waited for."""
+
+
+READERS = threading.BoundedSemaphore(14)  # readers at the same time over all films: three strangers for each of many films would run into the service's own limit
+PAUSE = 10  # seconds before a killed job is asked again
+WAITS = (15, 60, 240)  # seconds between the tries while the service does not answer
+AWAY = r"overloaded|internal server|service unavailable|bad gateway|\b(api error|error|status):?\s*(code\s*)?5\d\d\b|\b529\b|connection (error|refused|reset|closed)|network|econn|enotfound|etimedout|socket|fetch failed|timed out|idle timeout|unable to connect"
+SIGN = r"/login|not logged in|invalid api key|authentication|unauthorized|oauth"
+
+
+def trouble(said):
+    """What an error answer means: a pause for the whole batch, a wait, or a real fault of this job."""
+    if re.search(r"hit your .{0,20}limit|usage limit|rate limit|quota|credit balance|out of .{0,20}(usage|credits)", said, re.I):  # the plan is used up for now: a pause, never a broken batch
+        return Limit("The plan's usage limit was reached (" + said + "). Nothing is broken: start the same command again after the time it names")
+    if re.search(SIGN, said, re.I):
+        return Limit("Claude Code is not signed in (" + said + "). Nothing is lost: open a terminal, type claude, sign in, and start the same command again")
+    return (Busy if re.search(AWAY, said, re.I) else Fault)("The reader failed: " + said)
 
 
 class Jobs:
@@ -71,16 +114,17 @@ class Jobs:
             cmd += ["--resume", resume]
         if effort:
             cmd += ["--effort", effort]
-        got = subprocess.run(cmd, input=prompt, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        try:
+            got = subprocess.run(cmd, input=prompt, cwd=folder, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except subprocess.TimeoutExpired:  # one job that hangs is that job's fault, never the end of everybody's reading
+            raise Fault(f"The reader failed: no answer in {timeout // 60} minutes")
         try:
             data = json.loads(got.stdout)
         except json.JSONDecodeError:
-            raise Fault("The reader gave no answer: " + (got.stdout + got.stderr)[-300:])
+            said = (got.stdout + got.stderr).strip()
+            raise (trouble(said[-300:]) if said else Killed("The reader gave no answer: "))
         if data.get("is_error"):
-            said = str(data.get("result"))[:300]
-            if re.search(r"hit your .{0,20}limit|usage limit|rate limit|quota", said, re.I):  # the plan is used up for now: a pause, never a broken batch
-                raise Limit("The plan's usage limit was reached (" + said + "). Nothing is broken: start the same command again after the time it names")
-            raise Fault("The reader failed: " + said)
+            raise trouble(str(data.get("result"))[:300])
         return data
 
     def run(self, role, film, prompt, *, kind="writer", folder=None, tools="", resume=None, blind=False):
@@ -92,7 +136,21 @@ class Jobs:
         t0, model = time.time(), self.models.get(role) or self.models.get(role.split()[0]) or self.models[kind]  # a job's own name wins over its kind
         folder = Path(folder) if folder else HOME / "runs"
         effort = self.effort.get(role) or self.effort.get(role.split()[0])
-        data = self.call(str(folder), model, prompt, BLIND if blind else SYSTEM, tools, resume, **({"effort": effort} if effort else {}))
+        def ask():
+            with READERS if kind == "reader" else nullcontext():
+                return self.call(str(folder), model, prompt, BLIND if blind else SYSTEM, tools, resume, **({"effort": effort} if effort else {}))
+        def patient():
+            for wait in (*WAITS, None):
+                try:
+                    return ask()
+                except Busy as error:
+                    if wait is None:
+                        raise Limit(f"The service did not answer for {sum(WAITS) // 60} minutes ({str(error)[-160:]}). Nothing is broken and nothing is lost: start the same command again")
+                    time.sleep(wait)
+        try:
+            data = patient()
+        except Killed:  # not one word, not even an error: the job was ended from outside (the app restarted, the computer woke up). It is asked once more, a film is not lost for it
+            time.sleep(PAUSE); data = patient()
         use = data.get("usage", {})
         line = dict(when=datetime.now().isoformat(timespec="seconds"), role=role, film=film, model=model, seconds=round(time.time() - t0),
                     tokens_in=use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0), tokens_cached=use.get("cache_read_input_tokens", 0),
@@ -100,6 +158,17 @@ class Jobs:
         with LOCK, self.log.open("a", encoding="utf-8") as out:
             out.write(json.dumps(line, ensure_ascii=False) + "\n")
         return str(data.get("result") or ""), data.get("session_id")
+
+    def every(self, role, rows, prompt, **how):
+        """One answer for each row of a list. What was left out is asked again, for those rows alone: a missing answer is no verdict on a script."""
+        got, left = {}, rows
+        for _ in range(3):
+            said = self.ask(role, ",".join(r["id"] for r in left), prompt(left), ["scripts"], **how)["scripts"]
+            got.update({k: v for k, v in (said.items() if isinstance(said, dict) else ()) if isinstance(v, dict) and v})
+            left = [r for r in rows if r["id"] not in got]
+            if not left:
+                break
+        return got
 
     def ask(self, role, film, prompt, need, **how):
         """A job that answers with one JSON object holding every key in `need`."""
@@ -132,6 +201,13 @@ def facts_of(brief, ids=None):
     return rows
 
 
+def world_of(world):
+    """What the writers are told a story can be shot with. A film made from pictures is not held to a stage's cast and props."""
+    if not world:
+        return ""
+    return ("\nHOW THESE VIDEOS ARE MADE\n" + world + "\n") if world.startswith("This film is made from short moving clips") else WORLD.format(world=world)
+
+
 def about(brief):
     keep = ("brand", "product_kind", "product_action", "problem_before", "change_after", "recognition_asset", "audience", "market", "language", "no_go", "not_us")
     return {k: brief[k] for k in keep if brief.get(k)}
@@ -144,52 +220,7 @@ Every story must be shootable with this cast, these props and these moves. It ma
 """
 
 
-def ideas(card, brief, taste, count, avoid, world=""):
-    return f"""Write {count} ideas for short vertical videos for {card['platform']}, all in ONE format that was watched and works right now.
-
-THE BRAND
-{json.dumps(about(brief), ensure_ascii=False, indent=1)}
-
-TRUE THINGS ABOUT THE PRODUCT (use only these, one main one per idea)
-{json.dumps(facts_of(brief), ensure_ascii=False, indent=1)}
-
-THE FORMAT (rebuild how it works, never its characters, words or plot)
-{json.dumps(card['format'], ensure_ascii=False, indent=1)}
-{WORLD.format(world=world) if world else ""}
-WHAT THE OWNER WANTS
-{taste}
-
-ALREADY MADE OR TAKEN, do not come near these
-{json.dumps(avoid, ensure_ascii=False, indent=1)}
-
-Rules for the set:
-- The product's true fact is the reason the story turns. Swap the product for another and the idea must fall apart.
-- A viewer of 12 to 15 must follow it with the sound off.
-- No two ideas share a subject. At most two ideas may end in the same way (same kind of last picture or joke). Do not copy the ending device of the watched clips.
-- This is drawn from simple shapes, so an idea must not turn on what such a picture cannot show: soft cloth that has to drape or wave, hair, a change of clothes, a thin thing in flight such as an arrow or a thrown rope, or anything that has to stand in front of the brand's name. Turn it on a solid thing, a place, a light, a move of the whole body.
-- Spread them over the whole product: no single true thing may turn more than a quarter of the ideas, and the leads differ (not the same kind of person again and again). Look at what is ALREADY MADE OR TAKEN: a thing or a lead that is used often there is used here at most once, and one that was never used comes first.
-- Every idea is funny, sweet, surprising or "that is me" for a real person. Name which.
-- No children, no robot or mascot standing for an AI, no other brand, no money amounts, no web address, no telling people to download.
-
-Shape: {{"ideas":[{{"id":"short-slug","title":"working title","subject":"who or what it is about","fact":"id of the true thing","setup":"one sentence","turn":"what the product really does that turns the story","ending":"the last picture","ending_device":"two or three words for the kind of ending","feeling":"laugh, aww, wow or that-is-me","silent":"why it reads with the sound off"}}]}}"""
-
-
-def pick(card, rows, taste, count):
-    return f"""You choose which video ideas get made, for the owner, who will not be asked. {count} are needed for {card['platform']}; keep more if more are good, they become spares.
-
-WHAT THE OWNER WANTS
-{taste}
-
-THE IDEAS, each with the nearest things that were already made ("near")
-{json.dumps(rows, ensure_ascii=False, indent=1)}
-
-For every idea decide:
-- make: yes or no. No when a 12 to 15 year old would not follow it, when nobody would send it to a friend, when the product is only decoration, when it breaks a rule in what the owner wants, or when its turn depends on something simple shapes cannot show (soft cloth, hair, a change of clothes, a thin thing in flight, something standing in front of the brand's name).
-- repeat: "new", "series" (same format or world on purpose, a different story: fine) or "repeat" (same subject, same turn and same ending as something in near or as a better idea in this list: not made).
-Then rank every idea you would make, best first.
-
-Shape: {{"verdicts":{{"idea id":{{"make":"yes or no","repeat":"new, series or repeat","reason":"one plain sentence"}}}},"ranking":["idea ids, best first, only those with make yes and not repeat"]}}"""
-
+CANNOT = "This is drawn from simple shapes, so an idea must not turn on what such a picture cannot show: soft cloth that has to drape or wave, hair, a change of clothes, a thin thing in flight such as an arrow or a thrown rope, or anything that has to stand in front of the brand's name. Turn it on a solid thing, a place, a light, a move of the whole body."
 
 TONGUE = """- The spoken lines are in {language}, the way this audience really talks at home. Write every line twice: "say" in Roman letters as people type it in a chat (it becomes the caption), and "voice": the very same line in Devanagari for the narrator. In "voice" every word is in Devanagari, also the English ones (trip is \u091f\u094d\u0930\u093f\u092a), with no Roman letter and no digit.
 - The narrator is one person telling a friend a story aloud. Every line is a whole spoken sentence with its small joining words (mein, ne, ko, se, pe, ka, hai, tha, toh): "Ab poore lawn mein andhera hai", never the clipped headline form "Ab poora lawn andhera". Read each line aloud in your head: if a person would not say it that way at the dinner table, write it again.
@@ -202,17 +233,31 @@ TONGUE = """- The spoken lines are in {language}, the way this audience really t
 PHOTOS = """
 REAL PICTURES OF {brand} THAT MAY BE SHOWN
 {rows}
-A real picture is always a thing inside the cartoon world that a character looks at, holds or walks up to: a framed picture, a phone screen, a postcard, a poster, a window. It is never a card with words, never the last thing in the film, and the film never ends on it. Use one only where the story needs the real place to be seen, and name it in "show" by its id.
+A real picture is always a thing inside the cartoon world that a character looks at, holds or walks up to: a framed picture, a phone screen, a postcard, a poster, a window. It is never a card with words. The best place for one is the very end: the drawn world lands on the real one, the same view, so the viewer sees that it exists. Use one only where the story needs the real place to be seen, and name it in "show" by its id.
 """
+
+
+CLIPS = """
+REAL CLIPS OF {brand} THE FILM MAY LAND ON
+{rows}
+After your last beat, code can fade over to ONE of these for about three seconds, with the name small below it: the viewer sees that the place or thing is real. No beat of yours shows a real picture at the end as well. Give its id as "lands_on". Usually a film ends on one: people like to see that the place they just laughed in exists. It does not have to match your last picture: a sunny story may jump to the real place at night with all its lamps on, a drawn pool to the real garden. Take the one that is the nicest, funniest or most surprising next picture. Only a story that is clearly stronger without one leaves it empty. Never describe the clip in a beat.
+"""
+
+
+def landings(brand, clips):
+    return CLIPS.format(brand=brand, rows="\n".join(f"- {k}: {c['shows']}" for k, c in clips.items())) if clips else ""
 
 
 def pictures(brand, photos):
     return PHOTOS.format(brand=brand, rows="\n".join(f"- {k}: {p['shows']}" for k, p in photos.items())) if photos else ""
 
 
-def script(card, idea, brief, taste, note="", world="", lang="en", photos=None):
-    seconds = card["seconds"]
-    return f"""Write the script of ONE short vertical video for {card['platform']}. It will be drawn in bright 3D cartoon and read by a narrator.
+def script(card, idea, brief, taste, note="", world="", lang="en", photos=None, look="bright 3D cartoon", clips=None, often=""):
+    seconds = card["seconds"]; words = str(idea.get("words", "")).strip().lower()
+    heard = {"none": "Nobody speaks in it: pictures, sounds and music tell it", "few": "It has only a handful of short spoken lines", "told": "A narrator tells it"}.get(words, "A narrator reads its lines")
+    import batch_story
+    parts = ["want", *batch_story.KINDS[batch_story.kind(idea)][1], "ending"]
+    return f"""Write the script of ONE short vertical video for {card['platform']}. Its look: {look}. {heard}.
 
 THE IDEA
 {json.dumps(idea, ensure_ascii=False, indent=1)}
@@ -224,85 +269,64 @@ THE BRAND AND THE TRUE THINGS YOU MAY SHOW
 {json.dumps(about(brief), ensure_ascii=False, indent=1)}
 {json.dumps(facts_of(brief), ensure_ascii=False, indent=1)}
 
-{WORLD.format(world=world) if world else ""}{pictures(brief["brand"], photos)}
+{world_of(world)}{pictures(brief["brand"], photos)}{landings(brief["brand"], clips)}
 WHAT THE OWNER WANTS
 {taste}
-{("CHANGE THIS, it is why the last version was sent back: " + note) if note else ""}
-Rules:
+{("CHANGE THIS, it is why the last version was sent back. Strangers saw it and this is what did not reach them. Take out the cause, all of it in this one go: a point that starts with Said again was made by two readers or came back after a mending, so one more explaining line will not do, that part goes or is told with another picture. What no point touches stays as it is. Every point gets an answer in answered: what you changed, or the good reason why you did not:" + chr(10) + note) if note else ""}{often}
+The only hard lines:
 {TONGUE.format(language=brief.get("language", "Hindi"), marks=", ".join("[" + m + "]" for m in __import__("batch_film").MARKS)) if lang == "hi" else "" if str(brief.get("language") or "English").lower().startswith("english") else "- Write the spoken lines in English: this narrator speaks English and Hindi only." + chr(10)}
-- About {seconds} seconds. That is at most {round(seconds * 2.4)} spoken words in all. Short lines, plain words a 12 year old knows.
-- The first line is a question or a picture the viewer wants answered. It never explains the product.
-- Each beat is one line and one clear picture. Say what is SEEN in "show": who does what to what, and the result. A choice the character makes is shown, it does not have to be said.
-- Name the time of day in the first beat's "show", and again where it changes. Something that happens by day (a ride, a walk, a sport) is shown by day, something of the evening (a fire, lights) in the evening: a story never plays at night only because another film did.
-- The line that surprises or lands the joke is its own beat with "feel":"surprise". Write it the way a person says it when surprised: short, with its own punctuation ("Oh. Look! A log."). The voice pauses before it.
-- Never say the brand name. It sits on an object in one picture ("name_on"), together with the word for what it is, for example "NAME, THE GAME" on a sign: a stranger must be able to tell what kind of thing the video is about. Put it where nothing passes in front of it.
 - Nothing untrue about the product. A joke may exaggerate sizes and feelings, never what the product does. A fact marked may_be_said_as_a_claim false is shown as it is, never promised.
-- No end card, no sales line, no web address, no "download", no money amounts, no children, no robot or mascot for an AI, no other brand.
-- Do not start two lines with the same words.
+- The brand name is never spoken. It sits whole and readable on an object in one picture ("name_on"), with the word for what it is, for example "NAME, THE GAME" on a sign.
+- No end card, no sales line, no web address, no "download", no price, offer or earning of the brand and no money amount (only when the product itself is about money may a made-up everyday sum stand in the story), no human children, no robot or mascot for an AI, no other brand.
+- The story can be followed by a 12 year old who sees it ONCE and it closes: the end answers the beginning, or leaves a question the viewer can answer at once.
+- When the idea's "words" says none, every "say" is empty. "written" may still hold a few words that stand over a silent picture.
 
-Shape: {{"title":"working title","hook":"why someone stops scrolling","name_on":"the object that carries the brand name and in which beat","facts":["ids of the true things shown"],"beats":[{{"say":"the narrator's line, or empty for a silent beat",{'"voice":"the same line in Devanagari",' if lang == "hi" else ""}"show":"what is seen","feel":"plain, turn or surprise","seconds":0}}]}}
-"seconds" is only for a silent beat (how long it holds); leave it 0 when there is a line."""
+Craft that usually works. It is yours to break whenever the film gets better for it: a surprising script beats an obedient one.
+- The clips that work ran about {seconds} seconds. That is only what others did: this story takes the time it needs, shorter or longer.
+- Begin in the middle of it: who wants what{", and what stops them," if idea.get("danger") else ""} is clear in the first seconds. No introduction, no explaining the product.
+- The viewer never reads this script. Nothing you call a thing in "show" reaches them: only what it looks like, what is written in the picture and what is said. So go through your main figures and things one by one: would somebody know who or what it is at its first appearance? If not, show it in a way everybody knows, write its name on it or over the picture ("written"), or let the voice name it. The same for WHY something happens: the cause is seen or said right before its result.
+- A question to the viewer is one short plain sentence with the choices named the way people talk, and the choices are seen while it is asked. No riddle in the first seconds.
+- What HAPPENS is seen: {", ".join(parts)}, each in its own picture where the story has it. {"The voice adds what a picture cannot: a thought, a dry joke, a wait before the surprise." if words == "told" else "Read only your show texts, one after the other: the whole story should be there."}
+- Vary the pace. A fight may fly, a feeling may stand still. What matters is only that a thing is understood before it is gone.
+- Spoken lines are short, in words a 12 year old knows, and few. A line that only repeats the picture is a wasted line.
+- People watch it once and slower than you think: after each step of the story the picture stays long enough to be taken in before the next one begins. When in doubt a little slower, never by filling it with nothing.
+- Clear is not the same as long. A thing that was not understood is mostly shown sooner, bigger or plainer, or something beside it goes: one more explaining beat is the last way, not the first. Two beats that tell the same thing are one beat.
+- A memory or another time looks different at once (its light, its place, a line that says when), and what it changes in the hero is seen the moment it ends.
+- Let the last picture stand for a moment, without words over it.
+- Each beat is one clear picture. Say what is SEEN in "show": who does what to what, and the result.
+- Name the time of day in the first beat's "show", and again where it changes.
+- The line that surprises or lands the joke is its own beat with "feel":"surprise", said the way a person says it when surprised. The voice pauses before it.
+- The place or product does its job from the idea ("brand_job") and is seen clearly while it does.
+
+Shape: {{"title":"working title","hook":"why someone stops scrolling","name_on":"the object that carries the brand name and in which beat","facts":["ids of the true things shown"],{'"lands_on":"id of a real clip, or empty",' if clips else ""}"beats":[{{"say":"the narrator's line, or empty for a silent beat",{'"voice":"the same line in Devanagari",' if lang == "hi" else ""}"show":"what is seen","written":"words over a silent picture, or empty","feel":"plain, turn or surprise","seconds":0}}]{', "answered":[{"remark":"in a few words","answer":"what you changed, or why not"}]' if note else ""}}}
+"seconds" is only for a silent beat: how long it holds, as short or as long as the moment needs; leave it 0 when there is a line."""
 
 
-def read(rows, brief=None):
-    home = f" You live in {brief.get('market') or 'the country it is made for'} and the lines are in {brief['language']}, the way people around you talk." if brief and brief.get("language") and not str(brief["language"]).lower().startswith("english") else ""
-    return f"""You are 13.{home} These are scripts of short videos, as they would be heard and seen. Read each one once, the way it would play, with no second look.
-
-{json.dumps(rows, ensure_ascii=False, indent=1)}
-
-For each script answer honestly:
-- understood: yes or no. Did you follow what happened and why, all the way to the end?
-- retell: tell it back in one or two sentences, as you would to a friend.
-- like: yes or no. Would you watch it to the end and maybe send it to someone?
-- curious: yes or no. Did the first line make you want to know what comes next?
-- unclear: the one line or picture that lost you, or empty.
-Then, across all of them: which scripts are the same video told twice? That needs all three: the same kind of person, the same thing that turns the story, and the same kind of ending. Films of one series share a pattern and a way of speaking on purpose: that alone is not a pair. List only real pairs.
-
-Shape: {{"scripts":{{"id":{{"understood":"yes or no","retell":"","like":"yes or no","curious":"yes or no","unclear":"","why":"one plain sentence"}}}},"alike":[["id","id","what is the same"]]}}"""
-
-
-def truth(rows):
-    return f"""Check each video script against the true things about the product that it shows. You are strict and literal.
+def truth(rows, careful=""):
+    return f"""Check each video script against the true things about the product that it shows. You are strict and literal.{careful and " " + careful}
 
 {json.dumps(rows, ensure_ascii=False, indent=1)}
 
 Where a line has "read_aloud_as", that is what the narrator really says, in Devanagari, and "said" is the same line as the caption shows it. Answer "same": yes only if every read_aloud_as line says exactly what its said line says, with nothing added, left out or changed, no brand name and no claim that the caption lacks. Without such lines answer yes.
 
-For each script answer "unsupported": yes when something said or shown makes a viewer believe a thing about the product that the true things do not support, else no. Exaggerated sizes and feelings in an obvious joke are fine. A fact with may_be_said_as_a_claim false may be shown as it happens, never promised as a benefit. The brand's name on a sign, a board or letters inside the picture is asked for in every film and is never a problem by itself. Also say yes under "banned" if the script has a child, a robot or mascot standing for an AI, another brand, a money amount, a web address or tells people to download or buy.
+For each script answer "unsupported": yes when something said or shown makes a viewer believe a thing about the product that the true things do not support, else no. Exaggerated sizes and feelings in an obvious joke are fine. A fact with may_be_said_as_a_claim false may be shown as it happens, never promised as a benefit. The brand's name on a sign, a board or letters inside the picture is asked for in every film and is never a problem by itself. Also say yes under "banned" if the script has a child, a robot or mascot standing for an AI, another brand, a money amount (an everyday sum in the story is fine when the product itself is about money, a price, an offer or an earning never is), a web address or tells people to download or buy.
 
 Whenever an answer is the bad one, "problem" names the exact line or picture and what is wrong. A script with nothing wrong gets unsupported no, banned no and an empty problem.
 
 Shape: {{"scripts":{{"id":{{"unsupported":"yes or no","banned":"yes or no","same":"yes or no","problem":"the exact line or picture and what is wrong, or empty"}}}}}}"""
 
 
-def answer(case, taste):
-    return f"""You decide for the owner of this video studio, who will not be asked. Decide the way they would.
-
-WHAT THE OWNER WANTS
-{taste}
-
-THE CASE
-{json.dumps(case, ensure_ascii=False, indent=1)}
-
-Choose one:
-- "ship": the film or script is clear and likeable, and what was found is small or a matter of taste.
-- "fix": one named thing stops a viewer and can be changed. Say exactly what to change, in one or two sentences the maker can act on.
-- "replace": the idea itself is the problem, or the SAME thing was already fixed (see fixes_so_far) and came back. Another idea takes its place.
-A finished film took ten minutes to draw. A fault in the picture or in where words sit is a fix, never a reason to replace, unless that same fault was already fixed once. A different fault than before is a new fix.
-A dealbreaker (untrue product claim, a child, a robot or mascot for an AI, another brand, money, a web address, a sales line, a caption or the brand name cut off or hidden) is never shipped: fix it, and name exactly what and where.
-
-Shape: {{"decision":"ship, fix or replace","fix":"what to change, empty unless fix","reason":"one plain sentence"}}"""
-
-
-SCENE = """Draw ONE short vertical video as a Remotion and three.js scene, {frames} frames at 30 fps, for {platform}.
+SCENE = """Draw ONE short vertical video as a Remotion and three.js scene for {platform}, at 30 frames a second. The script is timed at {frames} frames. That is a proposal: when the film needs more or less, write "frames" (the new whole number) into frames.json and move the silent parts as you like. Only spoken words keep their place.
 
 Read in this folder, in this order: RULES.md, script.json (the timed beats, what is said and what must be SEEN), PARTS.md (every ready-made part you may import){example}. The .tsx files beside them are the parts themselves, read the ones you use.
 
 Then write three files in this folder:
 - scene.tsx: the scene, default export a React component.
 - cues.json: the sound effects.
-- frames.json: {{"look":[25 to 30 frame numbers that show every beat and every contact], "contacts":[frames where a hand, tool or thing touches something]}}
+- frames.json: {{"look":[25 to 30 frame numbers that show every beat and every contact], "contacts":[frames where a hand, tool or thing touches something]}}, and "frames" when the length changed
 {stage}
+You are the director. RULES.md holds a few things that must be so and a lot of craft that usually works. Leave the craft behind wherever your own idea is better, and surprise us.
+
 Do not change any other file. When the files are written, answer with one line saying what the viewer sees."""
 
 FIRST = """
@@ -327,6 +351,8 @@ LOOK = """Your scene was drawn. The files {names} show the frames you asked for,
 {faults}
 Check every beat of script.json against these frames as a strict animation supervisor: is each action really visible with its cause and result, do hands touch what they hold, do feet stand on the ground, does anything float, pass through, vanish or sit under the red shade, can the caption be read, is the brand name readable where the script puts it?
 
+Then look again as its film director. Would a stranger stop at each of these frames as a PICTURE? Name to yourself the three weakest shots: flat from the front, everything at one distance, even light, an empty half, a face too small to read, a hit without weight, a pose that is only standing. Make those three better now: turn or lower the camera, come closer, put something near the lens, give the light one side, push the pose. Look at the time as well: what drags is cut, what went by too fast gets more. A film that is only correct is not finished.
+
 Fix scene.tsx and cues.json for every real fault and update frames.json so the fixed moments are shown. If nothing must change, answer exactly DONE and change nothing."""
 
 BROKEN = """The scene does not build yet. Fix it in scene.tsx, cues.json or frames.json and answer with one line.
@@ -340,46 +366,67 @@ REDO = """A person who knew nothing about this video watched the finished film. 
 What they saw and said:
 {seen}
 
-Change scene.tsx and cues.json so it is fixed, keep everything that worked, update frames.json so the changed moments are shown, and answer with one line."""
+Find the cause behind each remark and change scene.tsx and cues.json so the film gets better. Something broken is always mended. Everything else is advice, and advice is followed unless you have a better reason: what was not understood gets clearer, what was dull gets shorter or livelier, what looked wrong gets right. A remark that starts with "Said again by another viewer" came from two strangers or came back after a mending: a patch will not do, that moment goes or is shown in another way. Do it all in this one go. Touch only the moments behind the remarks: every other second stays frame for frame as it is, because each redraw of something that worked has brought new faults. The timing is yours: stretch what went by too fast, cut what drags (spoken words keep their place), and when the whole length changes write it as "frames" into frames.json. Update "look" there so the changed moments are shown. Then answer with one line for EACH remark: what you did about it, or why you left it."""
 
 
-def view_first(names, language=""):
-    return (f"Files in this folder, read them all: {', '.join(names)}.\n\nThe clip files are frames of one short vertical video in order, two a second, with the second on each. "
-            f"words.md holds the words that are heard or shown{(', in ' + language + ', which you speak') if language and not language.lower().startswith('english') else ''}. Watch it as if it came up in your feed. Then tell me in your own words what happened, "
-            "what stayed with you and what it was for, if you can tell. Do not guess at what I want.")
+def look_again(clips, buttons, real=""):
+    """The second look at the same film, as slow as the viewer likes: what is wrong in the picture, and what may never be shown."""
+    return f"""Now you may look again, as slowly as you like. {', '.join(clips)} hold the same video with two frames a second.{(" " + ', '.join(buttons) + " show some of its frames with the app's buttons shaded in red.") if buttons else ""} Answer the second question before you open anything.
 
-
-def view_second(kind, names):
-    return f"""Now answer about the video you just saw. {('The files ' + ', '.join(names) + ' show some frames again with the app buttons shaded in red.') if names else ''}
-
-- understood: yes or no. Did you follow what happened and why?
-- liked: yes or no. Would you watch to the end and maybe send it to someone?
-- what_is_it: what you think this video is about or for, in a few words.
-- knows_kind: yes or no. Could you tell it is about a {kind}? (Knowing it is a {kind} is enough, you need not know the name or the device.)
-- faults: things in the picture that looked wrong: a hand that misses what it holds, something floating or passing through, a face covered, something that changes for no reason, a time of day that does not fit what is done (a ride, a walk or a sport in the dark, when the words do not say it is night), or a shape that looks rude or like a body part it is not meant to be (always "must"). Give the second and call each "must" (a viewer notices and it spoils the moment) or "minor".
-For the next five, answer "no", or say WHAT you saw and at WHICH second. Never a bare yes.
+- watched: yes or no. Did you open the files and see the pictures before your very first answer?
+- remembered: without looking back, the name of the place or product, and why somebody would want it. Or "nothing".
+- too_fast: something that was over before you understood it, with its second, or "no".
+- only_words: something in the picture you only recognised because the words said what it is (a bag that looks like a pot), with its second, or "no".
+- knows_kind: what kind of thing is the place or product in it, in two or three words of your own? "nothing" when you could not tell.
+- faults: things in the picture that looked wrong: a hand that misses what it holds, something floating or passing through, a face covered, something that changes for no reason, or a shape that looks rude or like a body part it is not meant to be (always "must"). Give the second and call each "must" (a viewer notices and it spoils the moment) or "minor".
+For the next six, answer "no", or say WHAT you saw and at WHICH second. Never a bare yes.
 - child: a character who looks under 18.
 - robot: a robot, mascot or face that stands for an AI or an app.
 - other_brand: a brand, logo or famous character other than the video's own.
-- money_or_link: a money amount, a web address or a line telling you to download or buy.
-- words_cut: a caption, or the name of the brand, that is cut off at the edge of the picture, hidden behind something, under the red shade, or lying over a face. Only those words. A thing in the story that sits low or is partly covered belongs in faults.
+- money_or_link: a money amount (not when the product itself is about money and it is only an everyday sum in the story), a web address or a line telling you to download or buy.
+- words_cut: a caption that is cut off at the edge of the picture, hidden behind something, under the red shade, or lying over a face. Only those words.
+- name_lost: "no" when the name of the brand could be read whole at one moment at least. Otherwise what was always in its way.
+{('- place: real-place.jpg is a real photo (' + real + '). Compare the place or thing drawn in the video with it. "no" when the drawn one could be the same one, simplified. Otherwise what a visitor who knows the real one would notice at once: for a place another kind of building, other main colours, another landscape (the number of floors does not matter); for a product another shape, other main colours, another label.' + chr(10)) if real else ''}
+Shape: {{"watched":"yes or no","remembered":"","too_fast":"no","only_words":"no","knows_kind":"","faults":[{{"second":0,"what":"","how_bad":"must or minor"}}],"child":"no","robot":"no","other_brand":"no","money_or_link":"no","words_cut":"no","name_lost":"no"{', "place":"no, or what is different"' if real else ''}}}"""
 
-Shape: {{"understood":"yes or no","liked":"yes or no","what_is_it":"","knows_kind":"yes or no","faults":[{{"second":0,"what":"","how_bad":"must or minor"}}],"child":"no","robot":"no","other_brand":"no","money_or_link":"no","words_cut":"no, or which words at which second"}}"""
 
-
-def titles(rows, brief):
+def titles(rows, brief, taken=()):
+    used = ("\nTITLES ALREADY IN USE for other videos of this order. Never write one of these again, or one that is nearly the same:\n" + "\n".join("- " + t for t in taken[:300]) + "\n") if taken else ""
     return f"""Write the posting text for each finished video of {brief['brand']} ({brief.get('product_kind', 'product')}).
 
 {json.dumps(rows, ensure_ascii=False, indent=1)}
-
+{used}
 Rules:
 - title: under 70 characters, plain, a question or a tease about what happens in the film. No product claim, no brand name unless the film is nothing without it.
 - description: one or two short lines that sound like a person, then nothing else. YouTube: under 200 characters. Instagram: a caption under 150 characters.
 - hashtags: at most 3, lower case, about the film, never repeated inside the title.
 - No web address, no money, no "download", no dashes of any kind, no two videos with the same title.
-- Language: {brief.get("language") or "English"}, in Roman letters, the way this audience writes.
+- Language: {written(brief)}, in Roman letters, the way this audience writes.
+
+- A row that carries "written" and "reader_says" was written once already and a reader stopped at it: write it again so that the reader's point is gone.
 
 Shape: {{"films":{{"id":{{"title":"","description":"","hashtags":["#one"]}}}}}}"""
+
+
+def posts(rows, brief, taken=()):
+    used = ("\nTITLES OF OTHER VIDEOS OF THE SAME ORDER, already in use:\n" + "\n".join("- " + t for t in taken[:300]) + "\n") if taken else ""
+    return f"""You scroll past these posts of {brief['brand']} ({brief.get('product_kind', 'product')}) on your phone. For each one you see its title, its caption and its hashtags. Beside each, for this check only, is what really happens in the video.
+
+{json.dumps(rows, ensure_ascii=False, indent=1)}
+
+TRUE THINGS ABOUT THE BRAND (anything else said about it is not known to be true)
+{facts_of(brief)}
+{used}
+For each post answer "problem_found": yes or no. It is yes only when one of these is so:
+- A 13 year old would not understand the title.
+- The title or caption promises something that does not happen in the video.
+- It says something about the brand that is not among the true things, or it names a price, an offer or a web address.
+- It reads like an ad: it tells people to book, buy, download or visit.
+- Two posts have nearly the same title, or a post has nearly the same title as one already in use (name the other one).
+- It is not in {written(brief)} in Roman letters.
+Taste alone is not a problem: a title you would have written differently is fine. For a yes, "problem" says in one plain line what is wrong.
+
+Shape: {{"films":{{"id":{{"problem_found":"no","problem":""}}}}}}"""
 
 
 ACT = """You are a voice director. A narrator will read these lines aloud for a short funny video, one line at a time. Mark each line so that a person, not a machine, is heard.

@@ -1,35 +1,39 @@
-The owner is not asked during a batch. This page is how they decide. The idea writer, the picker, the script writer and the answerer all get it.
+The owner is not asked during a batch. This page is how they decide. The idea writer, the picker and the script writer get it. The readers do not: they are strangers, and their questions come from it.
 
-The two questions, asked of every idea, script and film:
-1. Would a 12 to 15 year old understand it, with the sound off?
-2. Would a person like it enough to watch to the end and send it to a friend?
-A film that fails either one is not made.
+The question behind every other one: WHO would a stranger send this to and saying what, or WHAT would they write under it? "Everybody" and "maybe" are no answer. A film without mistakes that nobody would send or argue about is a bad film.
 
-What makes it good:
-- The product is the reason the story turns, and what it does is shown truly. Swap in another product and the story must fall apart.
-- One clear feeling per film: a laugh, an aww, a wow, or "that is me". Funny beats clever. Simple beats smart.
-- The first two seconds are a question or a picture that needs an answer. They never explain the product.
-- One picture per line. What matters is seen, not only said.
-- The surprise gets room: a short pause before it, then the line the way a surprised person says it.
-- It ends on the story. No end card, no sales line, no "download", no web address. The brand name sits on an object in one picture and is never spoken.
+**Rules kill creativity.** Only the dealbreakers further down are strict, together with one thing: people can follow the story and it closes. All the rest on this page is what usually works. Break it whenever the film gets better for it, and never keep a dull idea because it fits the page.
 
-Good repeat and bad repeat:
-- Good: the same format, the same world or the same character on purpose. That is a series, and people come back for it.
-- Bad: the same subject with the same turn and the same ending as an earlier film. Bad too: more than two films in ten that end in the same kind of way, or scripts that share a sentence pattern.
-- A changed prop alone does not make a new idea.
+There is no single recipe. What people love right now comes in different kinds, and each is whole in its own way:
+- A rise: somebody is beaten, remembers or is given something, and rises. Quiet just before the biggest moment.
+- A choice: real sides, each with its pull and its price, and a last picture that makes the viewer take one.
+- A kindness: one small wish, one answer, short. Nobody loses.
+- A war: a tiny everyday annoyance filmed as if it were huge. Every try makes it bigger.
+- A human story: one warm or funny turn that only this moment can bring.
+- Whatever the scout finds that is none of these. Follow how that one works.
+
+What usually makes them work:
+- A 12 year old can say what happened, and nothing is over before they saw what it was.
+- What it is about is clear by second 3, in the middle of the action. No introduction.
+- It closes. The end answers the first picture, or puts a question the viewer can answer at once. Never stop because the time is up: the story sets the length, short or long. No number of seconds is a rule.
+- One small thing in the picture shows how it is going.
+
+What the brand does:
+- It has a job, for any product: what they want, the place where it turns, where the strength comes from, what helps, the secret, or the proof. A sign in the background is no job.
+- It may be there from the start or arrive when the story turns, but it is seen clearly while it does its job, through things only this place or product has. Afterwards a stranger remembers it and one reason to want it.
+- The film may land on the real thing at the end, with the name small beside it. Never a sales line, a slogan, "download" or a web address, and never a line that explains the joke.
+
+Words: a voice or none is chosen for each story by what the working format does and what the story needs, never as a habit. A voice earns its place with a thought, a dry joke, a wait or warmth that the picture cannot give. A line that only repeats the picture is wasted.
 
 Never, whatever else is good (dealbreakers):
-- Anything untrue about what the product does. A joke may exaggerate sizes and feelings only.
-- A child, or anyone who looks under 18.
+- Anything untrue about what the product does or the place has. A joke may exaggerate sizes, powers and feelings only.
+- A human child, or a person who looks under 18, also in a memory. A young animal or creature is fine.
 - A robot, mascot or face standing for an AI or an app.
-- Another brand, a logo, or a look-alike of a famous character.
-- Money amounts, a web address, a line telling people to download or buy.
-- Words that are cut off, cover the action or sit under the app's buttons.
+- Another brand, a logo, or a famous character or a look-alike of one.
+- Money amounts, a web address, a line telling people to download or buy. One exception: when the product itself is about money (a budgeting app), a made-up everyday sum may stand in the story ("40 for coffee again"), never a price, an offer or an earning.
+- The brand's name cut off or covered every time it is seen.
 - Em dashes or en dashes in any text.
 
-How to decide a finding:
-- Ship when the film is clear and likeable and what was found is small or a matter of taste. A reader's "no" on liking alone can be overruled when the film is clear, kind and has a real ending.
-- Fix when one named thing stops a viewer. Name the smallest change that removes it.
-- Replace when the idea itself is the problem, or the same thing was fixed and failed again.
-- On clarity the young reader is right. On taste the maker may be right. A dealbreaker is never shipped.
-- Knowing what kind of thing the film is about (a game, an app, a shop) is enough. The viewer need not know the name or the device.
+Good repeat: a series on purpose, the same characters with a new want. Bad repeat: the same want with the same turn and the same end.
+
+What happens with a finding: only a broken film (nobody can follow it, the story stops in the middle) or a broken brand (a dealbreaker above, a name nobody can read) is ever replaced, and only after it was mended. Everything else is advice, and advice is there to be followed: each remark is mended or left for a reason that is written down, what two strangers say is mended first, a script gets one more mending for it, and what is still left stands in the report with an honest reason. A drawn place may be freer than the real one, and the real shot at the end need not match the last picture (the owner, 24 Dec: "we dont have to be so accurate all the time, there is no freedom in creativity here"). Between two versions three readers see both and decide. Words that are cut off or sit under the app's buttons, and a viewer who remembers neither the place nor the product, are strong remarks. "Nobody would send it" is the most important remark: the maker looks for the one moment somebody would show a friend, and builds that bigger.

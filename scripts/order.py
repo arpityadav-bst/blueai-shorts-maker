@@ -88,7 +88,7 @@ def request(o, h, folder, slots, plan, stage, **more):
     results = folder / "campaign.json"
     new = dict(brand=o["brand"], campaign=o.get("campaign") or (read(results)["campaign"] if results.is_file() else folder.name), mode="private", stage=stage,
         method="local-with-critiques", platforms={p: [slot(s, i) for i, s in enumerate(rows, 1)] for p, rows in slots.items()},
-        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, scripts=o.get("scripts") or "show", **more))
+        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, scripts=o.get("scripts") or "show", **({"end_card": "yes"} if o.get("end_card") == "yes" else {}), **more))
     if any(s == "campaign" for rows in slots.values() for s in rows):
         new["campaign_only"] = o["agreed"]["words"]
     if sum(map(len, slots.values())) > o["formats"] or more:
@@ -115,9 +115,11 @@ def borrow(o, folder):
     asked = read(src / "order.json") if (src / "order.json").is_file() else {}
     check(not (o.get("product") and asked.get("product")) or norm(o["product"]) == norm(asked["product"]), f"scout_from: that scout and its brief are for the product {asked.get('product')!r}, this order is for {o.get('product')!r}")
     check(theirs["brand"] == o["brand"] and (datetime.now().astimezone() - began).days < 30, f"scout_from: that scout is for {theirs['brand']} and began {began.date()}. Only a scout of the same brand from the last 30 days is taken over")
-    for name in ("fresh.json", "recommendations.json", "brief.json", "batch.json"):  # batch.json: the look and the voice the user chose for this brand
+    for name in ("fresh.json", "recommendations.json", "brief.json", "batch.json", "trial.json"):  # batch.json: the look and the voice the user chose for this brand
         if (src / name).is_file() and not (folder / name).exists():
             shutil.copyfile(src / name, folder / name)
+            if name == "batch.json":  # the look and the voice hold for the brand. A yes to money, the amount and how far that order went were for that order alone
+                write_json(folder / name, {k: v for k, v in read(folder / name).items() if k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes")}, replace=True)
     if (src / "assets").is_dir() and not (folder / "assets").exists():
         shutil.copytree(src / "assets", folder / "assets")  # the pictures the brief names
 
@@ -137,7 +139,7 @@ def brand_notes(brand):
 
 def noted(brand, word):
     """What the standing notes settle for every order of a brand, as data. A notes file may hold one line `order: {...}` (platform, market, look,
-    formats, formats_from, product, product_source) and one line `batch: {...}` (voice, voice_yes, speed, art_style, grade): the answers the
+    formats, formats_from, product, product_source, end_card) and one line `batch: {...}` (voice, voice_yes, speed, art_style, grade): the answers the
     owner already gave, so they are never asked again. A brand's own file wins over _all.md."""
     import re
     found = {}
@@ -160,12 +162,12 @@ def from_notes(raw):
     if advice and not raw.get("formats") and advice.is_file():  # a reused scout: as many formats as it recommends, nothing is scouted again for one more
         ranked = [len([1 for row in rows.values() if isinstance(row, dict) and row.get("status") == "recommend"]) for sources in read(advice).get("platforms", {}).values() for rows in sources.values()]
         if ranked and min(ranked) > 0:
-            asked["formats"] = min(ranked); took.append("formats (the reused scout recommends " + str(min(ranked)) + ")")
+            most = min(min(ranked), sum(n for n in (raw.get("videos") or {}).values() if isinstance(n, int)) or 1); asked["formats"] = most; took.append(f"formats ({most}, the reused scout recommends {min(ranked)})")
     for key, value in noted(raw.get("brand", ""), "order").items():
         v = asked.get("videos") or {}
         if key == "platform" and isinstance(value, str) and value in PLATFORMS and "any" in v:
             asked["videos"] = {value: v["any"]}; took.append("platform")
-        elif key in ("market", "look", "formats_from", "product", "product_source") and not asked.get(key):
+        elif key in ("market", "look", "formats_from", "product", "product_source", "end_card") and not asked.get(key):
             asked[key] = value; took.append(key)
         elif key == "formats" and not asked.get("formats") and type(value) is int:
             asked[key] = value; took.append(key)
@@ -210,11 +212,13 @@ def look(name):
         o, slots = frozen["order"], frozen["slots"]
     else:
         check(not (folder / "binding.json").exists(), "This run already started on the agreed plan. Put order.json back, or start a new run for the new wish")
+        if split_up and frozen and not raw.get("end_card"):  # an order whose parts already started keeps what it had: it is not asked about an end card now
+            raw = dict(raw, end_card=frozen["order"].get("end_card") or "no")
         found = settled(raw, h, plan)
         if "state" in found:
             return found
         o, slots = found["order"], found["slots"]
-        check(not split_up or fixed(o) == fixed(frozen["order"]), "The parts already started. More films or formats can be added, the brand, product, market, stop and the script rule cannot change")
+        check(not split_up or fixed(o) == fixed(frozen["order"]), "The parts already started. More films or formats can be added, the brand, product, market, stop, the script rule and the end card cannot change")
     big = sum(o["videos"].values()) > ONE_RUN
     if (folder / "binding.json").exists():
         return dict(state="GO", next=[step(o) + " " + name])
@@ -240,7 +244,7 @@ def settled(raw, h, plan):
         o = settle(o, h)
     open_ = questions(o, h)
     if open_:
-        return dict(state="ASK", have=told(h, o), questions=open_[:4], then="Ask these as they are, the user may also answer in their own words. "
+        return dict(state="ASK", have=told(h, o), questions=open_, then="Ask all of these now, in one go (four at a time if your question tool takes no more), as they are. The user may also answer in their own words. "
                     "Write each answer into its field of order.json, for a style into means, then run order again")
     needs = []
     if text(o.get("product")) and VAGUE.search(o["product"]) and not text(o.get("product_source")):
@@ -276,7 +280,7 @@ def settled(raw, h, plan):
 
 def fixed(o):
     """What a started large order can never change. More films or formats may still be added."""
-    return dict(brand=o["brand"], product=o.get("product"), market=o.get("market"), stop=o["stop"], scripts=o.get("scripts") or "show")
+    return dict(brand=o["brand"], product=o.get("product"), market=o.get("market"), stop=o["stop"], scripts=o.get("scripts") or "show", end_card=o.get("end_card") or "no")
 
 
 def title(folder, platform, source, code):
@@ -295,15 +299,18 @@ def pick(name, o, chosen=()):
     from scout import recommend, report
     run = Run(name)
     seen, advice = report(run), recommend(run)
+    import trial
+    if not chosen and trial.needed(run, advice):
+        return dict(state="TRIAL", next=f"trial {name}", then=trial.ask_for(run) + f". Then run order {name} again: it offers the formats in that order")
     have_ = {(p["platform"], p["source"], p["format"]) for p in chosen}
     before = read(run.root / "formats.json")["evidence_id"] == seen["evidence_id"] if chosen else False
     offer = []
     for p, rows in advice["platforms"].items():
         for s, ranked in rows.items():
-            for x in ranked:
+            for x in trial.ranked(run, advice, p, s, ranked):
                 if (p, s, x["format"]) not in have_:
                     one = read(run.root / (s + ".json"))["platforms" if s == "campaign" else "formats"][p][x["format"]]
-                    offer.append(dict(platform=p, source=s, format=x["format"], name=title(run.root, p, s, x["format"]), why=x["recommendation"]["reason"], seconds=x["observed_seconds"],
+                    offer.append(dict(platform=p, source=s, format=x["format"], name=title(run.root, p, s, x["format"]), why=trial.why(run, p, x["format"]) or x["recommendation"]["reason"], seconds=x["observed_seconds"],
                                       watch=[e["url"] for e in one.get("examples", [])][:2], **({"note": "not chosen last time"} if before else {})))
     going = standing(chosen)
     left = {p: n - sum(c["videos"] for c in going if c["platform"] == p) for p, n in o["videos"].items()}
@@ -317,7 +324,7 @@ def pick(name, o, chosen=()):
         ways = ["a new format: add its pick after the ones in formats.json and set evidence_id there to " + seen["evidence_id"] if offer else "a new format. None is left from the last scout. " + more,
                 "more films of a format already chosen: raise videos in its pick", "fewer films: lower videos and formats in order.json"]
         return dict(out, state="PICK", formats=offer, page=seen["report"], tell="These films have no format yet: " + ", ".join(many(n, p) for p, n in left.items()) + ". Ask the user which way", ways=ways)
-    how = "Take them in the scout's order, as many as agreed, and tell the user which and why, with their links. Ask only if the user said they want to pick themselves. "
+    how = "Take them in the order shown, as many as agreed, and tell the user which and why, with their links. Ask only if the user said they want to pick themselves. "
     return dict(out, state="PICK", formats=offer, page=seen["report"], **({"short": short + ["Tell the user. " + more + ". Or lower formats in order.json and make more films of each"]} if short else {}),
         then="Before the parts are made: the art style and the voice are settled and written into batch.json (SKILL.md, steps 2b and 2c), every part copies it. " + how + 'Write formats.json: {"evidence_id": "' + seen["evidence_id"] + '", "words": "the exact words", "picks": [{"platform", "source", "format", "videos"}]}, then run order again')
 
@@ -326,8 +333,27 @@ def started(run):
     return (core.HOME / "runs" / run / "binding.json").exists()
 
 
+def settings(folder, d, o):
+    """The art style, the grade, the voice and the other settings of the order hold for every part, also when chosen later. What was set for one part alone stays."""
+    if not (folder / "batch.json").is_file():
+        return
+    want, part = read(folder / "batch.json"), core.HOME / "runs" / d["run"]
+    if type(want.get("spend_limit_usd")) in (int, float):  # the amount the user agreed to is for the whole order: each part gets its share by its number of films
+        want["spend_limit_usd"] = round(want["spend_limit_usd"] * d["videos"] / max(1, sum(o["videos"].values())), 2)
+    has = read(part / "batch.json") if (part / "batch.json").is_file() else {}
+    last = read(part / ".work/order-settings.json") if (part / ".work/order-settings.json").is_file() else {}
+    if last:  # what still stands as the order wrote it follows the order, what somebody changed in this part alone stays
+        new = {k: v for k, v in has.items() if k in want or k not in last or v != last[k]}
+        new.update({k: v for k, v in want.items() if k not in has or has[k] == last.get(k)})
+    else:
+        new = {**has, **want}
+    (part / ".work").mkdir(parents=True, exist_ok=True)
+    write_json(part / "batch.json", new, replace=True); write_json(part / ".work/order-settings.json", want, replace=True)
+
+
 def parts(name, o, h, folder):
     """One small run per chosen format. Once a part has its direction it is never touched again, before that its films may still move."""
+    import trial
     chosen = read(folder / "formats.json")
     require(chosen, "words evidence_id", "formats.json")
     picks = chosen["picks"]
@@ -338,7 +364,9 @@ def parts(name, o, h, folder):
     check(begun == keys[:len(begun)], "Keep the picks already there, in the same order. Add new ones after them, or give one a skip with the user's words")
     check(all(type(p["videos"]) is int and p["videos"] > 0 for p in picks), "Every picked format needs its number of films")
     going = standing(picks)
-    check(len(going) <= o["formats"] and (begun or len(going) == o["formats"]),
+    found = read(folder / "recommendations.json").get("platforms") if (folder / "recommendations.json").is_file() else {}
+    good = {(p, s, code) for p, rows in (found or {}).items() for s, said in rows.items() for code, x in said.items() if x.get("status") == "recommend" and not trial.hollow(trial.of(folder), p, s, code)} | {tuple(k) for k in keys}
+    check(len(going) <= o["formats"] and (begun or len(going) >= min(o["formats"], len(good))),  # fewer only when the scout found no more good ones
           f"The plan says {o['formats']} formats, formats.json has {len(going)}. Change one of them, a changed order needs a new yes")
     open_ = False
     for p, n in o["videos"].items():
@@ -373,6 +401,9 @@ def parts(name, o, h, folder):
         rows += mine
     for d in write:
         make_part(name, o, h, folder, d, chosen["words"])
+    for d in rows:  # a look or a voice settled after the parts were made reaches every part that has not begun its films
+        if d not in write and not (core.HOME / "runs" / d["run"] / "batch/state.json").is_file():
+            settings(folder, d, o)
     write_json(folder / "parts.json", dict(parts=rows), replace=True)
     result = progress(rows, {tuple(k): p.get("skip") for k, p in zip(keys, picks)}, o, h)
     if not open_:
@@ -408,8 +439,7 @@ def make_part(name, o, h, folder, d, words):
             if src.is_file() and folder.resolve() in src.parents:
                 dst = part / src.relative_to(folder.resolve()); dst.parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(src, dst)
         write_json(part / "request.json", {k: main[k] for k in ("research_started",) if k in main}, replace=True)
-    if (folder / "batch.json").is_file():  # the art style, the grade, the voice and the other settings of the order hold for every part, also when chosen later
-        shutil.copyfile(folder / "batch.json", part / "batch.json")
+    settings(folder, d, o)
     check(not re.search(r"(?<!no )(?<!not )\b(hindi|hinglish)\b", str(o.get("market", "")), re.I) or re.match(r"\W*(hindi|hinglish)\b", str(read(folder / "brief.json").get("language", "")), re.I),
           f'The order says "{o.get("market")}" but brief.json has no "language": "Hinglish" (or "Hindi"), so the narrator would speak English. Put the language into the brief')
     request(dict(o, formats=1, same_story=False, campaign=main["campaign"], agreed=dict(o["agreed"], words=words)), h, part,
@@ -426,7 +456,7 @@ def evidence(name):
 
 def step(o):
     """After the formats are bound: the batch makes every film in one go, unless the user asked to approve each script."""
-    return "batch" if o["stop"] == "films" and o.get("scripts") != "wait" else "advance"
+    return "batch" if o["stop"] in ("films", "ideas") and o.get("scripts") != "wait" else "advance"
 
 
 def progress(rows, skipped, o, h):
@@ -444,7 +474,7 @@ def progress(rows, skipped, o, h):
                 write_json(folder / "request.json", req, replace=True)
         made = folder / "batch/state.json"
         if step(o) == "batch" and (made.is_file() or (folder / "binding.json").exists()):  # the batch makes every film of a part in one go
-            films = sum(f["state"] == "done" for f in read(made)["films"].values()) if made.is_file() else 0
+            films = sum(bool(f.get("idea")) if o["stop"] == "ideas" else f["state"] == "done" for f in read(made)["films"].values()) if made.is_file() else 0
             short = made.is_file() and all(f["state"] in ("done", "short") for f in read(made)["films"].values())  # it ran to its end and some films gave up: the next part goes first
             out.append(dict(about, made=films, state="done" if films >= r["videos"] else "short, the report says why" if short else "in progress" if made.is_file() else "ready for its films"))
             if films < r["videos"]:
@@ -481,11 +511,15 @@ def followed(run):
           "The order or the request changed after the yes. Run order " + run.root.name)
 
 
-def kept(run):
+def kept(run, advice):
     """At binding: the films use as many formats as agreed, and every reference is used."""
+    import trial
     row = run.req.get("order")
     if not row or row.get("part"):
         return
     agreed, picks = read(run.root / ".work/agreed.json")["order"], run.load("choices.json")["slots"]
     used = {(s["platform"] if s["source"] != "reference" else "", src, picks[k][src]) for k, s in run.slots.items() for src in s["source"].split("+") if src != "campaign" or s["source"] == "campaign"}
-    check(len(used) == agreed["formats"], f"The user agreed to {agreed['formats']} formats, choices.json uses {len(used)}. Choose again, or change formats in order.json and ask for a new yes")
+    places = {u[:2] for u in used}
+    good = {(p if s != "reference" else "", s, x["format"]) for p, rows in advice["platforms"].items() for s, ranked in rows.items() for x in ranked if not trial.hollow(trial.of(run.root), p, s, x["format"])} | used
+    good = {g for g in good if g[:2] in places}  # fewer than agreed is right only when the scout found no more: a weak format is never used to reach a number, and nobody is asked for it
+    check(min(agreed["formats"], len(good)) <= len(used) <= max(agreed["formats"], len(places)), f"The user agreed to {agreed['formats']} formats, choices.json uses {len(used)}. Choose again, or change formats in order.json and ask for a new yes")

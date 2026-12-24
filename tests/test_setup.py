@@ -22,6 +22,17 @@ class Setup(unittest.TestCase):
             with self.subTest(bad=bad),self.assertRaises(ValueError):
                 self.settings(**bad)
 
+    def test_a_new_computer_is_told_once_what_it_lacks_and_nothing_is_fetched_without_a_yes(self):
+        import io, json, contextlib; sys.path.insert(0,str(Path(__file__).resolve().parents[1])); import setup
+        with patch.object(setup.shutil,"which",return_value=None),patch.object(setup.importlib.util,"find_spec",return_value=None),patch.object(setup,"speaks",return_value=False),\
+             patch.object(setup,"model_here",return_value=False),patch.object(setup,"run") as ran,patch.object(sys,"argv",["setup.py"]):
+            out=io.StringIO()
+            with contextlib.redirect_stdout(out): setup.main()
+            got=json.loads(out.getvalue())
+        self.assertIn("npm install -g @anthropic-ai/claude-code",got["say"])  # the missing command is said at the start, not after the downloads
+        self.assertEqual(got["status"],"ASK"); self.assertGreater(got["megabytes"],500); ran.assert_not_called()
+        for part in ("git","ffmpeg","node","Python parts"): self.assertTrue(any(part in x for x in got["missing"]),part)
+
     def test_shared_lock_order(self):
         tool=self.root/"lock.py"
         tool.write_text("",encoding="utf-8")

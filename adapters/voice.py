@@ -115,12 +115,26 @@ def speak(lines, folder, a, keep=None, speeds=None):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", source, *(["-filter:a", f"atempo={tempo:.3f}"] if abs(tempo - 1) > .005 else []), "-ac", "1", "-ar", str(RATE), str(ready)], check=True)
         with wave.open(str(ready)) as w:
             sound = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(float) / 32768
-        loud = np.flatnonzero(np.abs(sound) > .012)
+        loud = np.flatnonzero(np.abs(sound) > .006)
         if not len(loud):
             sys.exit(f"Line {i + 1} came out silent: {lines[i]}")
-        sound = sound[max(0, loud[0] - RATE // 50):loud[-1] + RATE // 12]
+        rest, last = len(sound) - loud[-1], loud[-1] - max(0, loud[0] - RATE // 50)
+        sound = np.concatenate([sound[max(0, loud[0] - RATE // 50):loud[-1] + RATE * 3 // 10], np.zeros(max(0, loud[-1] + RATE * 3 // 10 - len(sound)))])  # the breath after the last word stays: a line cut on its last letter sounds broken off
+        hard = rest < RATE * 6 // 100  # half of the bought lines end right on the last letter, with no breath recorded
+        if hard:
+            sound = room(sound, last)
+        soft = RATE // 5; sound[-soft:] *= np.linspace(1, 0, soft) ** .7
         out.append(sound / np.abs(sound).max() * .8)
     return out
+
+
+def room(sound, last):
+    """The last fifth of a second rings on softly, as in a room, so a recording that stops dead still ends like a spoken word."""
+    import numpy as np
+    end = sound[max(0, last - RATE // 5):last].copy(); fall = min(RATE // 50, len(end)); sound = sound.copy(); sound[last - fall:last] *= np.linspace(1, .1, fall)
+    for ms in (11, 23, 37, 53, 71, 97, 127, 163, 197):
+        at = last - len(end) + RATE * ms // 1000; echo = np.convolve(end, np.ones(9) / 9, "same") * .32 * np.exp(-ms / 70) * np.linspace(0, 1, len(end)); n = min(len(echo), len(sound) - at); sound[at:at + n] += echo[:n]
+    return sound
 
 
 def take(keep, text, a):
@@ -172,6 +186,11 @@ def captions(spoken, times):
         last = i + 1 == len(spoken) or spoken[i + 1][1] != start
         if last or word[-1] in ".,?!" or len(group) == 4 or sum(len(g[0]) for g in group) > 15:
             stop = round((end + .1) * FPS) if last else round(times[i + 1] * FPS)
+            old = caps[-1] if caps and len(group) == 1 and spoken[i - 1][1] == start and caps[-1]["w"][-1][0][-1] not in ".,?!" else None  # the last word of a line never stands on the screen alone
+            if old and sum(len(w) for w, _ in old["w"]) + len(word) <= 20:
+                old["w"].append(group[0]); old["b"] = max(stop, group[0][1] + 2); group = []; continue
+            if old and len(old["w"]) > 2:
+                group.insert(0, old["w"].pop()); old["b"] = group[0][1]
             caps.append(dict(a=group[0][1], b=max(stop, group[-1][1] + 2), w=group, who="N")); group = []
     for one, two in zip(caps, caps[1:]):
         one["b"] = min(one["b"], two["a"])

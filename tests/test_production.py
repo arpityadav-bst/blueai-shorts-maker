@@ -260,10 +260,9 @@ class Production(Base):
         b.update(product_kind="lunch box",product_action="Keeps the salad apart from the bread",kind_words=["lunch box"])
         brief(b)
         b.update(product_kind="vitamin box")
-        with self.assertRaisesRegex(ValueError,"'vitamin' may need a specialist"):
-            brief(b)
-        b.update(specialist_review="cleared",specialist_evidence="Asked the brand, it is a plain plastic box")
-        brief(b)
+        brief(b)  # 24 Dec: a bank or a diet biscuit could not get through at all. The truth checker is told to be careful, nothing is refused
+        from batch_judge import careful
+        self.assertIn("vitamin",careful(b)); self.assertEqual(careful(dict(b,product_kind="lunch box")),"")
 
     def test_unsupported_amenity(self):
         p=finish_plan(brand.template("plan"))
@@ -402,6 +401,16 @@ class Production(Base):
         raw["coverage"]=dict(instagram={a:dict(access="public player",finding="recorded",limits="synthetic",
             queries=["travel","family trip","ghumne chalo"] if a=="adjacent" else [a,a+" two",a+" three"],status="observed" if a=="adjacent" else "no matches") for a in scout.AREAS})
         put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"fresh reader"):  # a scout from before the breakout hunt goes on without it
+            self.call("scout")
+        put(self.d/"request.json",dict(self.req,platforms=dict(instagram=["fresh"]),research_started="2026-12-24T00:30:00+05:30"))
+        with self.assertRaisesRegex(ValueError,"no \"breakout\" area"):  # what explodes right now, brand or no brand, was never looked at
+            self.call("scout")
+        bare=dict(support.breakout_row(),misses=0); raw["coverage"]["instagram"]["breakout"]=bare; put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"misses"):  # hits alone are luck
+            self.call("scout")
+        raw["coverage"]["instagram"]["breakout"]=support.breakout_row()
+        put(self.d/"fresh.json",raw)
         with self.assertRaisesRegex(ValueError,"fresh reader"):  # the search words were never checked by anyone
             self.call("scout")
         raw["search_plan"]=dict(checked_by="a fresh reader",added=["ghumne chalo","picnic season"])
@@ -409,15 +418,14 @@ class Production(Base):
         with self.assertRaisesRegex(ValueError,"never run"):  # what the fresh reader named cannot be dropped
             self.call("scout")
         raw["search_plan"]["added"]=["ghumne chalo"]
-        raw["coverage"]["instagram"]["adjacent"]["queries"].append("3D animation funny")
-        put(self.d/"fresh.json",raw)
-        with self.assertRaisesRegex(ValueError,"may not name a look"):  # a search chosen by what the skill draws
-            self.call("scout")
-        raw["coverage"]["instagram"]["adjacent"]["queries"].pop()
-        put(self.d/"fresh.json",raw)
+        raw["search_plan"]["added"].append("ai anime fight"); raw["coverage"]["instagram"]["adjacent"]["queries"].append("ai anime fight")  # no art style is a banned word: the scout goes on to the next check
         src["look"]="what we draw best"
         put(self.d/"fresh.json",raw)
         with self.assertRaisesRegex(ValueError,"look like"):  # the look comes from the watched clips, in the fixed words
+            self.call("scout")
+        src["look"]="anime"
+        put(self.d/"fresh.json",raw)
+        with self.assertRaisesRegex(ValueError,"none of its watched clips was described that way"):  # a label the watcher of the clips never wrote
             self.call("scout")
         src["look"]="real footage"
         put(self.d/"fresh.json",raw)
