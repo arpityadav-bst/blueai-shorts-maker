@@ -153,7 +153,7 @@ def inspect_step(a,run):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("batch order trial scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
-        "change swap land concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
+        "change swap land again review setting looks pair sheet brand-report concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
     parser.add_argument("--lens",choices=brand.MINDS)
@@ -171,6 +171,21 @@ def main():
     parser.add_argument("--operation",choices=("sample","render"))
     parser.add_argument("--lanes",type=int,help="batch: films worked on at the same time")
     parser.add_argument("--only",help="batch: only these films, comma separated")
+    parser.add_argument("--out", help="again: the file to write, as an absolute path")
+    parser.add_argument("--life", type=int, help="again: how alive the player draws it (0 is as before)")
+    parser.add_argument("--look3d", help="again: the 3D look it is drawn in")
+    parser.add_argument("--landing", choices=LANDINGS, default="today", help="again: how it lands on the real place or thing")
+    parser.add_argument("--captions", choices=("held",), help="again: written words stay as long as they need to be read")
+    parser.add_argument("--still", type=int, help="again: this beat is a still photo")
+    parser.add_argument("--frames", help="again: only these frames as pictures, for example 0,120,600")
+    parser.add_argument("--played", action="store_true", help="review: built again by shot list from its finished script and voice")
+    parser.add_argument("--parade", action="store_true", help="setting: draw the test film of its board")
+    parser.add_argument("--board", action="store_true", help="setting: make its board")
+    parser.add_argument("--mend", action="store_true", help="setting: mend how its people and place are drawn, by its list of remarks")
+    parser.add_argument("--look", action="store_true", help="setting: two strangers look at the test film of its board")
+    parser.add_argument("--readers", type=int, default=9, help="pair: how many readers look")
+    parser.add_argument("--a", help="pair: RUN/SLOT whose words and beats belong to the first file")
+    parser.add_argument("--b", help="pair: the same for the second file")
     a=parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8",errors="replace")
     try:
@@ -191,6 +206,15 @@ def main():
             from batch_judge import swap
             with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
                 result=swap(a.run,a.slot,a.words or "")
+        elif a.action in ("again","review","setting","looks","pair"):
+            from batch_tools import TOOLS  # only for its own commands: a batch never loads it
+            result=TOOLS[a.action](a)
+        elif a.action=="sheet":
+            from face import sheet
+            result=sheet(a.run)
+        elif a.action=="brand-report":  # RUN is the brand's name here
+            from brand_report import write
+            result=write(a.run)
         elif a.action=="trial":
             from trial import trial
             with exclusive(HOME/"runs"/identifier(a.run)/".work/run.lock"):

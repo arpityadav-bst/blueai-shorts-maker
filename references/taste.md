@@ -1,4 +1,4 @@
-The owner is not asked during a batch. This page is how they decide. The idea writer, the picker and the script writer get it. The readers do not: they are strangers, and their questions come from it.
+The owner is not asked during a batch. This page is how they decide. The idea writer, the picker, the script writer and the answerer get it. The readers do not: they are strangers, and their questions come from it.
 
 The question behind every other one: WHO would a stranger send this to and saying what, or WHAT would they write under it? "Everybody" and "maybe" are no answer. A film without mistakes that nobody would send or argue about is a bad film.
 
@@ -21,7 +21,7 @@ What usually makes them work:
 What the brand does:
 - It has a job, for any product: what they want, the place where it turns, where the strength comes from, what helps, the secret, or the proof. A sign in the background is no job.
 - It may be there from the start or arrive when the story turns, but it is seen clearly while it does its job, through things only this place or product has. Afterwards a stranger remembers it and one reason to want it.
-- The film may land on the real thing at the end, with the name small beside it. Never a sales line, a slogan, "download" or a web address, and never a line that explains the joke.
+- The film may land on the real thing at the end, with the name small beside it. Never a sales line, a slogan, "download" or a web address, and hardly ever a line that explains the joke.
 
 Words: a voice or none is chosen for each story by what the working format does and what the story needs, never as a habit. A voice earns its place with a thought, a dry joke, a wait or warmth that the picture cannot give. A line that only repeats the picture is wasted.
 
@@ -32,8 +32,9 @@ Never, whatever else is good (dealbreakers):
 - Another brand, a logo, or a famous character or a look-alike of one.
 - Money amounts, a web address, a line telling people to download or buy. One exception: when the product itself is about money (a budgeting app), a made-up everyday sum may stand in the story ("40 for coffee again"), never a price, an offer or an earning.
 - The brand's name cut off or covered every time it is seen.
-- Em dashes or en dashes in any text.
+
+House style: no em dashes or en dashes in any text. Code takes them out or sends the text back; no film is lost over it.
 
 Good repeat: a series on purpose, the same characters with a new want. Bad repeat: the same want with the same turn and the same end.
 
-What happens with a finding: only a broken film (nobody can follow it, the story stops in the middle) or a broken brand (a dealbreaker above, a name nobody can read) is ever replaced, and only after it was mended. Everything else is advice, and advice is there to be followed: each remark is mended or left for a reason that is written down, what two strangers say is mended first, a script gets one more mending for it, and what is still left stands in the report with an honest reason. A drawn place may be freer than the real one, and the real shot at the end need not match the last picture (the owner, 24 Dec: "we dont have to be so accurate all the time, there is no freedom in creativity here"). Between two versions three readers see both and decide. Words that are cut off or sit under the app's buttons, and a viewer who remembers neither the place nor the product, are strong remarks. "Nobody would send it" is the most important remark: the maker looks for the one moment somebody would show a friend, and builds that bigger.
+What happens with a finding: only a broken film (nobody can follow it, the story stops in the middle) or a broken brand (a dealbreaker above, a name nobody can read) is ever replaced, and only after it was mended. Everything else is advice, and advice is there to be followed: each remark is mended or left for a reason that is written down, what two strangers say is mended first, a script gets one more mending for it, and what is still left stands in the report with an honest reason. A drawn place or thing may be freer than the real one (never better in a way that promises something), and the real shot at the end need not match the last picture (the owner, 24 Dec: "we dont have to be so accurate all the time, there is no freedom in creativity here"). Between two versions three readers see both and decide. Words that are cut off or sit under the app's buttons, and a viewer who remembers neither the place nor the product, are strong remarks. "Nobody would send it" is the most important remark: the maker looks for the one moment somebody would show a friend, and builds that bigger.

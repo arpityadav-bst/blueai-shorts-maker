@@ -94,16 +94,19 @@ def settled(kind, vo):
     return [r for n, r in enumerate(out) if n + 1 == len(out) or out[n + 1][1] > r[1]]
 
 
-def bed(kind, secs, tune=0):
-    """The music: a harp, a pulsing cello, drums and cello for a war, or a list of [kind, second] that changes with the story. It always comes home at the end."""
+def bed(kind, secs, tune=0, home=True):
+    """The music: a harp, a pulsing cello, drums and cello for a war, or a list of [kind, second] that changes with the story. It always comes home at the end: here, or
+    (home=False) in what is joined on after the last picture: then it runs on and steps back under it."""
     out = np.zeros(int(secs * SR) + SR * 6)
     parts = [[kind, 0.0]] if isinstance(kind, str) else [[k, float(at)] for k, at in kind]
-    close = max(0, secs - 1.6)  # the last picture is held: there the music comes home on one full chord and rings out, it is never cut off
+    close = max(0, secs - 1.6) if home else secs  # the last picture is held: there the music comes home on one full chord and rings out, it is never cut off
     for n, (name, at) in enumerate(parts):
         end = min(close, parts[n + 1][1]) if n + 1 < len(parts) else close
         if end > at:
             part = dict(war=war, night=night, warm=harp, tense=tense, none=air)[name](end - at, tune); p = int(at * SR); out[p:p + len(part)] += part[:len(out) - p]
-    if parts[-1][0] not in ("none", "night"):
+    if not home:
+        k = min(SR, len(out)); at = max(0, int(secs * SR) - k); out[at:at + k] *= np.linspace(1, .3, k)
+    elif parts[-1][0] not in ("none", "night"):
         for i, half in enumerate(HOME_NOTES if parts[-1][0] != "tense" else (0, 7, 12, 15)):
             a, p = note("harp", half, 4) * .7, int((close + i * .09) * SR); out[p:p + len(a)] += a[:len(out) - p]
     return out
@@ -163,7 +166,7 @@ def main():
     src = f"out/{name}_vo.wav"
     if os.path.exists(src):
         w = wave.open(src); a = np.frombuffer(w.readframes(w.getnframes()), "<i2") / 32768; vo[:len(a)] = a[:n]
-    music = bed(settled(cues.get("bed", "warm"), vo), secs, sum(map(ord, name)))[:n]
+    music = bed(settled(cues.get("bed", "warm"), vo), secs, sum(map(ord, name)), not cues.get("lands"))[:n]
     nwin=SR//5
     def smooth(x):
         a=np.cumsum(np.pad(x.astype(float),(nwin//2+1,nwin//2-1)))

@@ -5,7 +5,7 @@ in the pictures and for what may never be shown."""
 import re, shutil, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import core, batch_clear as C, batch_film as F, batch_jobs as J, batch_judge as V, batch_round as R, batch_story as S
+import core, batch_clear as C, batch_eyes, batch_film as F, batch_jobs as J, batch_judge as V, batch_remarks as M, batch_round as R, batch_story as S, batch_upstream as U
 
 
 def tongue(self):
@@ -38,9 +38,9 @@ def seeable(f):
     return isinstance(rows, list) and len(rows) >= len(f["beats"]) and all(isinstance(x, str) and x.strip() for x in rows[:len(f["beats"])])
 
 
-def replies(self, role, film, **how):
+def replies(self, role, film, over="", **how):
     """A stranger's answers to every question. What was left out is asked for once more. Whether it finished and whether they would send it then stay open; for a question about the story the marker has what they told."""
-    said = self.jobs.ask(role, film["slot"], C.ask(film["key"]), ["answers"], **how)["answers"]
+    said = self.jobs.ask(role, film["slot"], C.ask(film["key"], over), ["answers"], **how)["answers"]
     left = C.silent(film["key"], said)
     if left:
         more = self.jobs.ask(role, film["slot"], C.ask(film["key"]) + "\n\nYou left these out, answer them too: " + ", ".join(left), ["answers"], **how)["answers"]
@@ -60,21 +60,21 @@ def sends(said):
 
 def marked(self, rows):
     """The marker's word on each stranger, by the row's id. rows: (film, id, told, answers)."""
-    marks = self.jobs.every("marker", [dict(id=i, key=C.questions(f["key"]), told=told, answers=said, before=(f.get("past") or [])[-30:]) for f, i, told, said in rows], C.mark, kind="reader", blind=True) if rows else {}
+    marks = self.jobs.every("marker", [dict(id=i, key=C.questions(f["key"]), told=told, answers=said, before=M.texts((f.get("past") or [])[-30:])) for f, i, told, said in rows], C.mark, kind="reader", blind=True) if rows else {}
     return {i: marks[i] for f, i, *_ in rows if C.marked(f["key"], marks.get(i))}
 
 
 def scripts(self, films, chunk=10):
     """Every script told back by strangers, who only get what an eye sees and an ear hears: several at its first reading, one after a mending. The truth is checked beside it."""
     out = {}
-    def one(f):
-        """What one stranger said about this script."""
+    def one(f, muted=False):
+        """What one stranger said about this script. muted: nobody tells them what is spoken."""
         if not C.questions(f.get("key")) or not seeable(f):
             return None
         spoken, seen = [b["say"] for b in f["beats"]], f["key"]["camera"]
-        lines = "\n".join(f"{i}. {x}" + (f' (a voice says: "{b["say"]}")' if b["say"] else f' (written over the picture: "{b["written"]}")' if b.get("written") else "") for i, (x, b) in enumerate(zip(seen, f["beats"]), 1))
-        told, session = self.jobs.run("stranger", f["slot"], C.FIRST.format(speak=tongue(self), what="It is played to you here picture after picture, each for a second or two" + ("" if any(spoken) else "; nobody speaks in it") + ":\n" + lines), kind="reader", blind=True)
-        return told, replies(self, "stranger answers", f, kind="reader", blind=True, resume=session)
+        lines = "\n".join(f"{i}. {x}" + ("" if b["say"] and muted else f' (a voice says: "{b["say"]}")' if b["say"] else f' (written over the picture: "{b["written"]}")' if b.get("written") else "") for i, (x, b) in enumerate(zip(seen, f["beats"]), 1))
+        told, session = self.jobs.run("stranger", f["slot"], C.FIRST.format(speak=tongue(self), what=(U.MUTE if muted else "It is played to you here picture after picture, each for a second or two") + ("" if muted else "" if any(spoken) else "; nobody speaks in it") + ":\n" + lines), kind="reader", blind=True)
+        return told, replies(self, "stranger answers", f, U.OVER if self.up and not muted else "", kind="reader", blind=True, resume=session)
     def ask(f, n):
         try:
             return R.many(lambda: one(f), n)
@@ -87,15 +87,27 @@ def scripts(self, films, chunk=10):
         with ThreadPoolExecutor(self.lanes) as pool:
             told = list(pool.map(lambda x: ask(x[0], x[1]), some))
         rows = [(f, f"{f['slot']}#{first + i}", *t) for (f, _, first), them in zip(some, told) for i, t in enumerate(them)]
-        marks = marked(self, rows)
-        return {f["slot"]: [dict(told=t, marks=marks[i], stopped=stopped(s), sent=sends(s)) for g, i, t, s in rows if g is f and i in marks] for f, *_ in some}
+        marks = marked(self, [(f, i, t, {k: v for k, v in s.items() if k not in ("over", "spare")} if isinstance(s, dict) else s) for f, i, t, s in rows])
+        return {f["slot"]: [dict(told=t, marks=marks[i], stopped=stopped(s), sent=sends(s), **({"length": s} if self.up else {})) for g, i, t, s in rows if g is f and i in marks] for f, *_ in some}
+    def mute(f):
+        """One of the first strangers gets the pictures without the voice. What they tell shows what the pictures carry alone: a hint, no verdict."""
+        f.pop("muted", None)
+        try:
+            told, said = one(f, True); mark = marked(self, [(f, "0", told, said)]).get("0")
+            if mark: f["muted"] = dict(told=" ".join(told.split()), share=round(C.score(f["key"], mark["marks"])[0], 2))
+        except (J.Limit, J.Stop):
+            raise
+        except (J.Fault, TypeError):
+            pass  # a hint that did not come
     def part(some):
         facts = [dict(id=f["slot"], script=[dict(said=b["say"], shown=b["show"], **({"read_aloud_as": b["voice"]} if b.get("voice") else {}), **({"written": b["written"]} if b.get("written") else {})) for b in f["beats"]], true_things=J.facts_of(self.brief)) for f in some]  # every true thing of the brand: a script may show one it did not list
         bar = lambda f: C.BAR if f["fixes"] else C.SCRIPT_BAR
-        with ThreadPoolExecutor(2) as two:
-            truth = two.submit(self.jobs.every, "truth", facts, lambda x: J.truth(x, V.careful(self.brief)), kind="reader", blind=True)
+        quiet = [f for f in some if "mute_retell" in self.build["readers"] and not f["fixes"] and any(b["say"] for b in f["beats"])]
+        with ThreadPoolExecutor(2 + len(quiet)) as two:
+            truth = two.submit(self.jobs.every, "truth", facts, lambda x: J.truth(x, V.careful(self.brief), self.up), kind="reader", blind=True)
             two.submit(keys, self, some, True).result()
-            given = hear([(f, R.CHECK if f["fixes"] else R.FIRST, 1) for f in some])
+            silently = [two.submit(mute, f) for f in quiet if seeable(f) and C.questions(f.get("key"))]
+            given = hear([(f, R.CHECK if f["fixes"] else R.FIRST - (f in quiet), 1) for f in some]); [x.result() for x in silently]
             doubt = [f for f in some if len(given[f["slot"]]) == 1 and (given[f["slot"]][0]["stopped"] or C.score(f["key"], given[f["slot"]][0]["marks"]["marks"])[0] < bar(f))]
             silent = [f for f in some if not given[f["slot"]] and f.get("broken") and seeable(f)]  # it was written again because nobody could follow it: another reader is asked
             given.update(hear([(f, 1, 7) for f in silent]) if silent else {})
@@ -103,13 +115,16 @@ def scripts(self, films, chunk=10):
             truth = truth.result()
         def judged(f):
             key, t = f["slot"], truth.get(f["slot"])
-            if not t: raise J.Limit(f"The truth checker gave no answer for {key}, asked three times. No film is made from an unchecked script")
+            if not t: raise J.Limit(f"The truth checker gave no answer for {key}, asked three times. No film is made from an unchecked script", "unread")
             share, found, sent = R.verdict(self, f, given[key], bar(f), "script") if given[key] else (None, list(f["broken"]) if isinstance(f.get("broken"), list) and f["broken"] else [V.UNREAD], True)  # nobody read the mended one: what was broken is not taken as gone, and only this film pays for it
+            if self.up:
+                shared, f["alone"] = U.length(f["beats"], [g.get("length") for g in given[key]])
+                found += [M.record(x, f["beats"], said_by=many) for many, x in shared]
             wrong = [J.seen(t[k]) for k in ("unsupported", "banned") if J.seen(t.get(k))] if all(t.get(k) is not None and str(t[k]).strip() for k in ("unsupported", "banned")) else ["the checker gave no answer for this script"]  # no answer, or "no, but", is not a pass
             if wrong: found.append(f"Truth or a banned thing: {t.get('problem') or ''} {'; '.join(wrong)}".replace(":  ", ": "))
             if self.lang == "hi" and str(t.get("same") if t.get("same") is not None else "").strip() and J.no(t["same"]): found.append(f"The caption and the spoken line do not say the same: {t.get('problem') or t.get('same')}")
             f["understood"] = share; f["reads"] = f.get("reads", 0) + 1
-            f["broken"] = [x for x in found if x.startswith(C.LOST)]
+            f["broken"] = [x for x in found if M.starts(x, C.LOST)]
             out[key] = dict(found=found, sent=sent, retell=C.really(f["key"]) or f["idea"]["ending"], told=given[key][0]["told"] if given[key] else "")
         with ThreadPoolExecutor(self.lanes) as pool:
             list(pool.map(judged, some))
@@ -126,20 +141,22 @@ def answered(row, real=""):
     return isinstance(row, dict) and isinstance(row.get("faults"), list) and all(row.get(k) is not None and str(row[k]).strip() for k in (*ASKED, *(["place"] if real else [])))
 
 
-def stranger(self, film, video, sheets, files, real):
+def stranger(self, film, video, sheets, files, real, end=None):
     """One viewer, one film, seen once. Returns what they told, their answers, and what they found when they looked again."""
     name = film["slot"]
     for _ in range(2):  # a viewer who never saw the frames has no verdict to give, good or bad: another one watches the film
         room = Path(tempfile.mkdtemp(prefix="clip-"))  # a folder whose name says nothing
         try:
-            once = C.glimpses(video, room, film["beats"])
-            told, session = self.jobs.run("viewer", name, C.FIRST.format(speak=tongue(self), what=C.PLAY.format(files=", ".join(once))), kind="reader", folder=room, tools="Read", blind=True)
+            once = C.glimpses(video, room, film["beats"], **({} if end is None else dict(end=end)))
+            told, session = self.jobs.run("viewer", name, C.FIRST.format(speak=tongue(self), what=(C.PLAY if end is None else C.PLAY_TRUE).format(files=", ".join(once))), kind="reader", folder=room, tools="Read", blind=True)
             how = dict(kind="reader", folder=room, tools="Read", blind=True, resume=session)
             said = replies(self, "viewer answers", film, **how)
             for one in Path(sheets).glob("*"):  # the slow pictures come into the room only now: while they told and answered there was nothing to look up
                 (room / one.name).write_bytes(one.read_bytes())
+            again = J.look_again(files["clip"], files["buttons"], real)
+            if end is not None: again = again.replace("with two frames a second.", "with two frames a second, closer together at its start and near its end, the true second on each.")
             for _ in range(2):
-                got = self.jobs.ask("viewer looks again", name, J.look_again(files["clip"], files["buttons"], real), ["watched"], **how)
+                got = self.jobs.ask("viewer looks again", name, again, ["watched"], **how)
                 if answered(got, real):
                     break
             else:
@@ -184,33 +201,49 @@ def saw(got, real):
     """What one viewer found wrong when they looked again, as lines for the maker."""
     found = [f"Picture fault at {x.get('second')} s: {x.get('what')}" for x in got.get("faults") or [] if isinstance(x, dict) and str(x.get("how_bad", "")).lower().startswith("must")]
     if J.seen(got.get("words_cut")): found.append("Picture fault, words cut off or covered: " + J.seen(got["words_cut"])[:240])
-    if real and J.seen(got.get("place")): found.append("The drawn place is not the real one: " + J.seen(got["place"])[:300])
+    if real and J.seen(got.get("place")): found.append("The drawn place or thing is not the real one: " + J.seen(got["place"])[:300])
     if J.seen(got.get("only_words")): found.append("Picture fault, only the words told the viewer what it is: " + J.seen(got["only_words"])[:240])
     if J.seen(got.get("too_fast")): found.append("Picture fault, over before the viewer understood it, give it more time: " + J.seen(got["too_fast"])[:240])
     return found
+
+
+def untrue(self, film, video):
+    """A picture can promise what no word says (reader "promise"): what a stranger takes as promised is held against the true facts, like a spoken line."""
+    import batch_ask as A
+    if not A.on(self, "promise"): return []
+    if A.UNCHECKED in (film.get("doubts") or []): film["doubts"].remove(A.UNCHECKED)
+    try:
+        rows, wrong = A.promise(self.jobs, film, video, self.brief, V.careful(self.brief) or "", batch_eyes.drawn(self, film, video) if film.get("landed") else None)
+    except (J.Limit, J.Stop):
+        raise
+    except Exception as error:
+        self.note("faults.jsonl", film=film["slot"], fault="Nobody could say what the film promises: " + str(error)[-300:]); film["doubts"] = [*(film.get("doubts") or []), A.UNCHECKED]; return []  # said in the report, no reason to redraw
+    film["promises"] = rows
+    return [f"{A.UNTRUE}: {wrong[:400]}"] if wrong else []
 
 
 def film(self, film, video, cues, folder, first=False):
     """What strangers find: whether they understood it, things to mend, things that may never be shown, and whether anybody would send it. Several watch the first version,
     one watches a mended one. The first film of a format, the one that draws the place, is also held against a real picture of it when the brief has one."""
     card, slot = self.cards[film["slot"]], film["slot"]
-    files = F.sheets(video, folder, film["beats"], cues, card["platform"])
+    end = batch_eyes.drawn(self, film, video) if self.build["eyes"] else None  # the true pictures of the film, dense at its start and at the join
+    files = F.sheets(video, folder, film["beats"], cues, card["platform"], **({} if end is None else dict(end=end)))
     real = F.real_beside(next(iter(self.photos[card["platform"]].values()), None) if first else None, folder)
     keys(self, [film])
     if not C.questions(film["key"]):
         raise J.Fault(f"Nobody could write the questions for {slot}")
     given = []
     def watch(n):
-        them = R.many(lambda: stranger(self, film, video, folder, files, real), n)
+        them = R.many(lambda: stranger(self, film, video, folder, files, real, end), n)
         rows = [(film, f"{slot}#{len(given) + i}", told, said) for i, (told, said, _) in enumerate(them, 1)]; marks = marked(self, rows)
         for (_, i, told, said), (*_, got) in zip(rows, them):
             if i not in marks: continue
-            if film.get("landed"):
+            if film.get("landed") and not self.build["route"]:  # with it the wish to swipe at the real clip is a remark on the join
                 marks[i]["remarks"] = [r for r in marks[i].get("remarks") or [] if not (isinstance(r, dict) and str(r.get("kind")).startswith("leaves") and after_the_story(r.get("second"), video))]
             nothing = S.untold(got["remembered"]) or str(got["remembered"]).strip().lower().startswith("nothing")
             given.append(dict(told=told, answers=said, marks=marks[i], stopped=stopped(said), sent=sends(said), got=got, saw=saw(got, real), whole=[x for x, on in ((KIND, not same_kind(self, got["knows_kind"])), (V.MISSED, nothing)) if on]))
     before = film.get("seen") or []
-    watch((2 if any(x.startswith("Never allowed") for x in before[-1]["found"]) else R.CHECK) if before else R.FIRST)  # a thing that may never be shown is not taken as gone on one word
+    watch((2 if any(M.starts(x, "Never allowed") for x in before[-1]["found"]) else R.CHECK) if before else R.FIRST)  # a thing that may never be shown is not taken as gone on one word
     if not given:
         raise J.Fault(f"The marker gave no marks for {slot}")
     if len(given) == 1 and (given[0]["stopped"] or C.score(film["key"], given[0]["marks"]["marks"])[0] < C.BAR):
@@ -222,9 +255,9 @@ def film(self, film, video, cues, folder, first=False):
             pass  # nobody else could look: what the first one said stands
     never = {k: J.seen(g["got"][k]) for g in reversed(given) for k in NEVER if k != "name_lost" and J.seen(g["got"][k])}
     if R.most([bool(J.seen(g["got"]["name_lost"])) for g in given]): never["name_lost"] = next(J.seen(g["got"]["name_lost"]) for g in given if J.seen(g["got"]["name_lost"]))  # one who could read it proves that it can be read
-    share, found, sent = R.verdict(self, film, given, C.BAR, "film", [f"Never allowed, {NEVER[k]}: {x}" for k, x in never.items()])
+    share, found, sent = R.verdict(self, film, given, C.BAR, "film", [f"Never allowed, {NEVER[k]}: {x}" for k, x in never.items()] + untrue(self, film, video))
     film["understood"], film["viewers"] = share, len(given)
     film["dirty"] = R.most([bool(g["saw"]) for g in given]) or any(x.startswith("The drawn place") for g in given for x in g["saw"])  # whether the pictures themselves were at fault, not only the story
     recap = given[0]["told"] if len(given) == 1 else "\n".join(f"Viewer {i}: {g['told'][:R.LONG // len(given)]}" for i, g in enumerate(given, 1))
-    core.write_json(folder.parent / "viewer.json", dict(understood=share, found=found, sent=sent, viewers=[{k: g[k] for k in ("told", "answers", "marks", "got", "stopped", "sent")} for g in given], sound=dict(effects=files["effects"], loudness=files["loudness"])), replace=True)
+    core.write_json(folder.parent / "viewer.json", dict(understood=share, found=M.texts(found), sent=sent, viewers=[{k: g[k] for k in ("told", "answers", "marks", "got", "stopped", "sent")} for g in given], sound=dict(effects=files["effects"], loudness=files["loudness"])), replace=True)
     return found, recap, sent

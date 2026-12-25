@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { ThreeCanvas } from "@remotion/three";
 import { Cam, H, Lights, Rig, V3, W } from "./core";
 import { BOX, CONE, CYL, Cloud, Fine as M, Flower, LOW, Lawn, SPH, Words, bark, grass, needles, rings, rnd, sand, wood } from "./fine";
@@ -65,13 +65,15 @@ const Land: React.FC = () => <>
 </>;
 
 const CAM: Cam = { pos: [3.314229788665079, 4.696941090436654, 13.389582544371871], at: [-1.4296373903782333, 0.5223379728785398, -5.585886171801379], fov: 40 };
-const Look: React.FC = () => <AbsoluteFill style={{ background: "linear-gradient(#3E9DF5 0%, #6FC0FF 22%, #A9DEFF 40%, #FFE9BE 52%, #FFD58F 60%)" }}>
+const Look: React.FC = () => { const near = Math.min(1, useCurrentFrame() / 300) * 0.16;  // the camera comes a little closer over ten seconds: a picture never stands quite still
+  const cam: Cam = { ...CAM, pos: CAM.pos.map((v, i) => v + (CAM.at[i] - v) * near) as V3 };
+  return <AbsoluteFill style={{ background: "linear-gradient(#3E9DF5 0%, #6FC0FF 22%, #A9DEFF 40%, #FFE9BE 52%, #FFD58F 60%)" }}>
   <AbsoluteFill style={{ background: "radial-gradient(circle at 78% 17%, rgba(255,250,220,0.95) 0%, rgba(255,240,190,0.55) 5%, rgba(255,235,180,0) 18%)" }} />
   <ThreeCanvas width={W} height={H} shadows flat camera={{ fov: 40 }}>
-    <Rig cam={CAM} /><Lights at={[0, 0, 0]} />
+    <Rig cam={cam} /><Lights at={[0, 0, 0]} />
     <directionalLight position={[-7, 6, -9]} intensity={1.5} color="#BFE4FF" /><directionalLight position={[5, 2.5, 9]} intensity={0.45} color="#FFE3B8" />
     <fog attach="fog" args={["#FFE6BC", 26, 150]} />
     <Land />
-    <Sign p={[-2.5, 0, -2.6]} lines={["NEUPHORIA,", "THE GAME"]} /><Pine p={[1.7, 0, -1.3]} s={1.22} seed={2} /><Pile p={[-1.75, 0, 0.7]} /><Stump p={[1.55, 0, 0.9]} />
-  </ThreeCanvas></AbsoluteFill>;
+    <Sign p={[-2.5, 0, -2.6]} lines={["THE LAST", "CLEARING"]} /><Pine p={[1.7, 0, -1.3]} s={1.22} seed={2} /><Pile p={[-1.75, 0, 0.7]} /><Stump p={[1.55, 0, 0.9]} />
+  </ThreeCanvas></AbsoluteFill>; };
 export default Look;

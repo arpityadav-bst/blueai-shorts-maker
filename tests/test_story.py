@@ -65,7 +65,7 @@ class Story(unittest.TestCase):
         with TemporaryDirectory() as t:
             b = batch.Batch.__new__(batch.Batch); b.root = b.dir = Path(t); b.lock = threading.RLock(); b.refill = threading.Lock(); b.jobs = Jobs(); b.stop = ""; b.paint = None; b.cfg = {}; b.taste = ""; b.brief = dict(brand="Sunny", facts=dict(f1=dict(statement="it is a log"))); b.lanes = 1
             b.cards = dict(a=dict(group="g", platform="instagram", format={})); b.s = dict(pool={}, used=[], films=dict(a=dict(slot="a", group="g", state="idea", tries=0))); b.mine = list(b.s["films"].values())
-            b.lessons, b.own, b.spare, b.seen, b.paused = {}, {}, {}, {}, False; b.home = lambda card: Path(t);  b.past = lambda: []; b.world = lambda card: ""; b.save = lambda: None; b.clean = lambda film: None
+            b.lessons, b.own, b.spare, b.seen, b.paused = {}, {}, {}, {}, False; b.home = lambda card: Path(t);  b.past = lambda: []; b.world = lambda card: ""; b.build = batch.core.switches({}); b.save = lambda: None; b.clean = lambda film: None
             b.ideas()
         self.assertEqual([r for r, _, _ in asked], ["ideas", "picker", "ideas", "picker"]); self.assertIn("nobody loses anything", asked[2][2])
         self.assertEqual(b.s["films"]["a"]["idea"]["kind"], "rise"); self.assertTrue(b.s["films"]["a"]["idea"]["id"].startswith("g."))
@@ -163,7 +163,7 @@ class Story(unittest.TestCase):
     def test_the_stranger_never_reads_what_the_script_calls_things(self):
         asked = []
         class Desk:
-            brief, lang, lanes = dict(facts={}, language="Hinglish"), "hi", 2; every, run = J.Jobs.every, lambda self, role, who, prompt, **k: asked.append(prompt) or ("told", "s")
+            brief, lang, lanes, build, up = dict(facts={}, language="Hinglish"), "hi", 2, dict(readers=[]), None; every, run = J.Jobs.every, lambda self, role, who, prompt, **k: asked.append(prompt) or ("told", "s")
             def ask(self, role, who, prompt, need, **how):
                 if role == "key": return dict(scripts=dict(a=dict(TestKey, camera=["a brown block", "a grey ball"])))
                 if role == "truth": return dict(scripts=dict(a=dict(unsupported="no", banned="no", same="yes", problem="")))
@@ -178,12 +178,12 @@ class Story(unittest.TestCase):
     def test_advice_is_mended_or_gets_a_reason(self):
         import batch_judge as V
         class Desk:
-            taste, brief = "warm", {}
+            taste, brief, build = "warm", {}, {}
             def ask(self, role, who, prompt, need, **how): self.prompt = prompt; return dict(mend=["2", "9"], left={"1": "the joke needs it"})
         b = Desk(); b.jobs = b; film = dict(slot="a", idea={}, answered=["did it"]); told = ["The viewer, dull: x", f"{C.AGAIN}, unclear: y"]
         self.assertEqual(V.weigh(b, film, told, True), told[1:]); self.assertEqual(film["why_left"], {told[0]: "the joke needs it"})
         self.assertEqual(V.weigh(b, film, told, False), []); self.assertIn("No reason was given", film["why_left"][told[1]])
-        self.assertIn("WHY IT STAYED: the joke needs it", V.reasons(film, dict(found=told, sent=True))[0]); self.assertEqual(V.weigh(b, film, [], True), [])
+        self.assertIn("WHY IT STAYED: the joke needs it", V.reasons(film, dict(found=told, sent=True))[0]["text"]); self.assertEqual(V.weigh(b, film, [], True), [])
 
     def test_a_story_nobody_gets_from_its_pictures_gets_a_narrator(self):
         import batch_judge as V

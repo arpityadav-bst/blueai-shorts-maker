@@ -203,6 +203,39 @@ class Shooter(Stand):
         return super().run(role, film, prompt, **how)
 
 
+class LifeTest(unittest.TestCase):
+    """What a film drawn with life may say and gets told. How it looks is measured on real films (tests/player_bench.py --life 1)."""
+
+    def make(self, change=lambda s: None, life=1):
+        s = copy.deepcopy(SHOTS); change(s); return S.build(s, copy.deepcopy(SCRIPT), VOCAB, "instagram", "Neuphoria", life=life)
+
+    def test_new_words_exist_only_with_life(self):
+        def new(s): s["beats"][0]["cam"][0].update(move="pull", still=True); s["beats"][0]["do"].append(dict(t=.5, who="bob", still=True))
+        got = self.make(new)["play"]; self.assertEqual((got["cams"][0]["move"], got["cams"][0]["still"], got["tracks"]["bob"]["still"]), ("pull", True, [dict(a=15, v=True)]))
+        with self.assertRaises(S.Bad) as bad: self.make(new, 0)
+        self.assertIn("unknown still", str(bad.exception)); self.assertIn("hold, follow or push", str(bad.exception)); self.assertNotIn("holds", self.make(life=0)["play"])
+        self.assertEqual(self.make(life=0)["play"], build(lambda s: None)["play"], "without life the film is letter for letter what it was")
+
+    def test_a_surprise_tells_the_player_where_to_hold(self):
+        beats = [b for b in SCRIPT["beats"] if S.surprised(b)]; self.assertTrue(beats, "the test's script has a surprise")
+        self.assertEqual(self.make()["play"]["holds"], [[b["first_frame"], b["voice_starts_frame"], b["last_frame"] + 1] for b in beats])
+
+    def test_living_people_in_a_photo_are_named_until_they_are_still(self):
+        def photo(s, **more):
+            s["things"].update(photo1=dict(blocks=[dict(shape="box", color="#FFFFFF", size=[2, 2, .1], at=[0, 1, 0])]), ann={"is": "worker"})
+            s["beats"][0]["do"] += [dict(t=0, who="photo1", at=[0, 0, 0]), dict(t=0, who="ann", ride=dict(on="photo1", at=[0, 0, .1]), **more)]
+        self.assertIn('"photo1" is a photo by its name, and ann', " ".join(self.make(photo)["tips"])); self.assertNotIn("is a photo by its name", " ".join(self.make(lambda s: photo(s, still=True))["tips"] + self.make(photo, 0)["tips"]))
+
+    def test_the_page_says_whether_people_stir_by_themselves(self):
+        self.assertEqual(S.words(VOCAB), S.words(dict(VOCAB, life=True)), "nothing about it without the switch"); self.assertIn("shift their weight", S.words(dict(VOCAB, life=True), life=1)); self.assertIn("nothing beyond what a pose does", S.words(VOCAB, life=1))
+
+    def test_hints_are_plain_lines(self):
+        import batch_facts
+        p = dict(shots=18, hold_share=.94, close_face_share=.11, nobody_acts=[[1, 2.5], [5.2, 9.8]], first_pose_s=dict(wife=9.0, bob=2.0)); got = batch_facts.hints(p)
+        self.assertEqual(got, ["The camera stands still in 17 of 18 shots.", "A face fills a third of the picture in 2 of 18 shots.", "Nobody on screen does anything from 5.2 to 9.8 s.", "Nobody on screen does anything from 1.0 to 2.5 s.", '"wife" stands in the first pose for 9 s on screen.'])
+        self.assertEqual(batch_facts.hints(dict(p, hold_share=.5, close_face_share=.3, nobody_acts=[], first_pose_s={})), [])
+
+
 class PlayedTest(unittest.TestCase):
     setUp, go = TB.BatchTest.setUp, TB.BatchTest.go
 
@@ -232,6 +265,22 @@ class PlayedTest(unittest.TestCase):
         self.assertTrue((home / "shots-example.json").is_file(), "the first list that made a film is the example for the next writers")
         self.assertTrue(all(f["way"] == "player" for f in b.mine))
         self.assertEqual(stand.looked, 2, "one look at the drawn frames per film")
+
+    def test_with_life_writers_take_turns_with_the_lists_that_passed(self):
+        import batch_facts, batch_play as P
+        machine(self); self.timed(); seen = []
+        class Look(Shooter):
+            def run(self, role, film, prompt, **how):
+                if role in ("shots", "shots look"): seen.append((role, prompt))
+                return super().run(role, film, prompt, **how)
+        with patch.object(batch_facts, "play_facts", lambda folder: dict(shots=18, hold_share=.94, close_face_share=1, nobody_acts=[], first_pose_s={})):
+            stand = Look(wrong=0); b = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01", "ig-02"]); stand.films = lambda: b.mine; b.build["life"] = 1; home = self.ready(b)
+            for n, side in enumerate(("left", "low")):
+                s = copy.deepcopy(SHOTS); s["beats"][0]["cam"][0]["from"] = side; (home / f"shots-example{'-2' if n else ''}.json").write_text(json.dumps(s), encoding="utf-8")
+            b.go()
+        self.assertEqual(sorted(f["example"] for f in b.mine), ["shots-example-2.json", "shots-example.json"], "each film another one")
+        self.assertTrue(all("More words for a film that lives" in p for r, p in seen if r == "shots")); self.assertTrue(all("The camera stands still in 17 of 18 shots." in p for r, p in seen if r == "shots look"))
+        self.assertTrue((home / "shots-example-3.json").is_file(), "a third opening joins"); self.assertFalse((home / "shots-example-4.json").exists(), "the same opening twice teaches nothing new")
 
     def test_a_person_s_wish_reaches_the_shot_writer_as_a_wish_and_a_silent_beat_can_last_longer(self):
         import batch_judge as V, batch_jobs as J

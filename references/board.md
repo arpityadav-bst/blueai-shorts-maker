@@ -26,6 +26,8 @@ export const BOARD: Board = {
 - **kinds**: everything a story can put in the picture. One entry per kind of thing.
 - **fx**: short effects at a point (dust, chips, sparks). `at` is the frame it begins. The dust burst is named `puff`: the player uses it by that name when a thing lands or vanishes.
 
+- **life** (may be left out): `life: (f, seed) => ({ side: 0.02 * Math.sin((f + seed * 97) / 31), head: [0, 0.05 * Math.sin((f + seed * 97) / 40), 0] })`. What a body does when nobody tells it anything: a slow shift of weight, a head that drifts. Its numbers are ADDED to those of the pose under the same names, so use names your poses have and give small numbers (a head turn of 0.03 to 0.06, a lean of about 0.02). `seed` differs from person to person. Leave the hands out, they hold things. Leave out breath and blinks when your poses or your drawing have them. Films drawn without life never use it.
+
 ## A kind
 
 ```tsx
@@ -63,6 +65,6 @@ worker: {
 - Poses must be complete: every field filled, so that two poses can be blended field by field. Build each on the stage's neutral pose (`{ ...REST, ... }`).
 - Nothing in the board may depend on a story or on fixed frame numbers.
 - The board changes nothing in `stage.tsx` and never copies its code: it imports.
-- No child, no robot or mascot that stands for an AI, no other brand. Every person is drawn as a grown adult: adult height and build, nobody under about nine tenths of the tallest, no child's proportions (a small round figure reads as a kid and the film is thrown away for it). A person keeps the same clothes and colours through the whole film: a change of costume reads as another person.
+- No child, no robot or mascot that stands for an AI, no other brand. Every person is drawn as a grown adult: adult height and build, nobody under about nine tenths of the tallest, no child's proportions (a small round figure reads as a kid, and the film is sent back for it). A person keeps the same clothes and colours through the whole film: a change of costume reads as another person.
 
 When `board.tsx` is written, answer with one line. It is then compiled and a test film is drawn that shows every kind, pose, mood, gait, face, point and effect. You get those frames back and fix what looks wrong.

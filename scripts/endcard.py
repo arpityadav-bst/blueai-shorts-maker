@@ -2,7 +2,7 @@
 
 The card is the film's own last picture, blurred and darkened, with the brand's name and what it is (both from the brief, so both are true).
 When the brief holds a real picture of the brand (saved by adapters/brand_photos.py and cleared there), the card shows it like a postcard: a
-white border, a slight tilt, a soft shadow. For a resort that is the place, for another brand its product. Without such a picture the card is
+white border, a slight tilt, a soft shadow. For a place that is the place itself, for any other brand its product. Without such a picture the card is
 the name alone. No web address, no sales line. The story is not touched: the card is joined on after the last frame.
 
   python -B -X utf8 scripts/endcard.py FILM.mp4 "Brand name" ["what it is"] [PHOTO]      tries it on one film, writes FILM.card.mp4 beside it"""
@@ -12,6 +12,7 @@ from pathlib import Path
 HOME = Path(__file__).resolve().parents[1]
 FONT = HOME / "studio-kit/public/baloo-latin-800.woff2"
 SECONDS, BLEND = 2.0, 0.35
+LEAD = .8  # with the join "lead" the clip's chord and air begin this long before its picture
 
 
 def facts(video):
@@ -30,7 +31,7 @@ def photo_of(root, brief):
     return None
 
 
-def picture(last, out, brand, kind="", photo=None):
+def picture(last, out, brand, kind="", photo=None, wide=.84):
     """The card as one picture: the last frame behind, a postcard of the brand's own photo when there is one, the name in the caption font, the kind under it."""
     from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
     back = Image.open(last).convert("RGB")
@@ -51,13 +52,13 @@ def picture(last, out, brand, kind="", photo=None):
         middle = y + card.height + h * .07
     draw = ImageDraw.Draw(back)
     size = w // 8 if not photo else w // 10
-    while size > 24 and ImageFont.truetype(str(FONT), size).getlength(brand) > w * .84:
+    while size > 24 and ImageFont.truetype(str(FONT), size).getlength(brand) > w * wide:
         size -= 4
     name = ImageFont.truetype(str(FONT), size)
     draw.text((w / 2, middle), brand, font=name, fill="white", anchor="mm")
     if kind:
         small = ImageFont.truetype(str(FONT), max(22, size * 2 // 5))
-        while small.size > 20 and small.getlength(kind) > w * .84:
+        while small.size > 20 and small.getlength(kind) > w * wide:
             small = ImageFont.truetype(str(FONT), small.size - 2)
         draw.text((w / 2, middle + size * .95), kind, font=small, fill=(255, 255, 255, 215), anchor="mm")
     back.save(out)
@@ -79,9 +80,10 @@ def ring(seconds, shows=""):
     return out * numpy.minimum((seconds - numpy.arange(n) / sound.SR) * 2, 1)
 
 
-def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=None, shows="", name_at=.625):
-    """The drawn story lands on the real place: a real clip of the brand (cleared, no guest's face) right after the last picture, with the name and what it is
-    small at the bottom. Its sound is ring() above, never the clip's own (it can hold somebody's song). Returns the new length."""
+def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=None, shows="", name_at=.625, named=True, lead=False, said=0):
+    """The drawn story lands on the real place or thing: a real clip of the brand (cleared, no stranger's face) right after the last picture, with the name and what it is
+    small at the bottom. Its sound is ring() above, never the clip's own (it can hold somebody's song). Returns the new length.
+    named: False when the name can be read in the clip itself. lead: its sound begins under the last drawn picture, after the last spoken word (`said`, in seconds), and the name comes half way through the clip."""
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     import numpy, wave
     video = Path(video); w, h, fps, length = facts(video)
@@ -97,9 +99,11 @@ def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=Non
         small = ImageFont.truetype(str(FONT), half)
         def write(d, fill, second):
             d.text((w / 2, h * name_at), brand, font=name, fill=fill, anchor="mm"); d.text((w / 2, h * name_at + size * .95), kind, font=small, fill=second, anchor="mm")
-        write(draw, (0, 0, 0, 230), (0, 0, 0, 230)); plate = plate.filter(ImageFilter.GaussianBlur(w // 80)); write(ImageDraw.Draw(plate), (255, 255, 255, 255), (255, 255, 255, 235))
+        at = length - BLEND; early = max(0, min(LEAD, at - said - .1)) if lead else 0; name_in = BLEND + seconds / 2 if lead else .55
+        if named: write(draw, (0, 0, 0, 230), (0, 0, 0, 230)); plate = plate.filter(ImageFilter.GaussianBlur(w // 80)); write(ImageDraw.Draw(plate), (255, 255, 255, 255), (255, 255, 255, 235))
         plate.save(temp / "name.png")
-        chord = ring(seconds + BLEND, shows)
+        chord = ring(seconds + BLEND + early, shows)
+        if early: k = int(min(early, .5) * sound.SR); chord[:k] *= numpy.linspace(0, 1, k)
         with wave.open(str(temp / "chord.wav"), "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(sound.SR); f.writeframes((numpy.clip(chord, -.95, .95) * 32767).astype("<i2").tobytes())
         if Path(clip).suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):  # no real clip: a real photo, and the camera moves slowly into it
@@ -107,13 +111,13 @@ def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=Non
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(clip), "-vf", f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase,crop={w * 2}:{h * 2},zoompan=z='1+0.1*on/{round(whole * fps)}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={round(whole * fps)}:s={w}x{h}:fps={fps},format=yuv420p",
                             "-frames:v", str(round(whole * fps)), "-c:v", "libx264", "-crf", "14", "-preset", "fast", str(temp / "photo.mp4")], check=True)
             clip, start, speed = temp / "photo.mp4", 0.0, 1.0
-        made, at = temp / "landed.mp4", length - BLEND
+        made = temp / "landed.mp4"
         rate = int(max(5000, min(8500, 520_000 / (length + seconds))))  # about a minute stays under 70 MB, as in studio.encode
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-ss", str(start), "-t", str((seconds + BLEND) * speed + .1), "-i", str(clip), "-loop", "1", "-framerate", str(fps), "-t", str(seconds + BLEND), "-i", str(temp / "name.png"), "-i", str(temp / "chord.wav"),
                         "-filter_complex", f"[1:v]setpts=(PTS-STARTPTS)/{speed},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}," + (f"minterpolate=fps={fps}:mi_mode=mci" if speed < 1 else f"fps={fps}") +
-                        f",tpad=stop_mode=clone:stop_duration=1,trim=duration={seconds + BLEND},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[r];[2:v]format=rgba,fade=in:st=0.55:d=0.35:alpha=1[n];[r][n]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[c];"
+                        f",tpad=stop_mode=clone:stop_duration=1,trim=duration={seconds + BLEND},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[r];[2:v]format=rgba,fade=in:st={name_in:g}:d=0.35:alpha=1[n];[r][n]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[c];"
                         f"[0:v]fps={fps},format=yuv420p,setsar=1,settb=AVTB[f];[f][c]xfade=transition=fade:duration={BLEND}:offset={at:.3f},format=yuv420p[v];"
-                        f"[3:a]adelay={int(at * 1000)}:all=1,aresample=48000[k];[0:a]aresample=48000,apad[s];[s][k]amix=inputs=2:duration=first:normalize=0,alimiter=limit=.89:level=false,atrim=duration={length + seconds:.3f}[a]",
+                        f"[3:a]adelay={int((at - early) * 1000)}:all=1,aresample=48000[k];[0:a]aresample=48000,apad[s];[s][k]amix=inputs=2:duration=first:normalize=0,alimiter=limit=.89:level=false,atrim=duration={length + seconds:.3f}[a]",
                         "-map", "[v]", "-map", "[a]", "-r", str(fps), "-t", f"{length + seconds:.3f}", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                         "-c:v", "libx264", "-crf", "17", "-maxrate", f"{rate}k", "-bufsize", f"{rate * 2}k", "-preset", "fast", "-profile:v", "high", "-level:v", "4.0", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", str(made)], check=True)
         target = Path(out) if out else video
@@ -121,14 +125,14 @@ def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=Non
     return round(length + seconds, 3)
 
 
-def add(video, brand, kind="", out=None, photo=None):
+def add(video, brand, kind="", out=None, photo=None, wide=.84):
     """The film with the card joined on. Writes over the film unless out is given. Returns the new length in seconds."""
     video = Path(video)
     w, h, fps, length = facts(video)
     with tempfile.TemporaryDirectory() as temp:
         temp = Path(temp)
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-sseof", "-0.2", "-i", str(video), "-update", "1", "-q:v", "2", str(temp / "last.png")], check=True)
-        picture(temp / "last.png", temp / "card.png", brand, kind, photo)
+        picture(temp / "last.png", temp / "card.png", brand, kind, photo, wide)
         made = temp / "with-card.mp4"
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-loop", "1", "-framerate", str(fps), "-t", str(SECONDS + BLEND), "-i", str(temp / "card.png"),
                         "-filter_complex", f"[1:v]scale={w}:{h},fps={fps},format=yuv420p,setsar=1,settb=AVTB[c];[0:v]fps={fps},format=yuv420p,setsar=1,settb=AVTB[f];[f][c]xfade=transition=fade:duration={BLEND}:offset={length - BLEND:.3f},format=yuv420p[v];[0:a]apad=pad_dur={SECONDS}[a]",

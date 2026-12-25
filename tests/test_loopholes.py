@@ -36,6 +36,14 @@ class Loopholes(unittest.TestCase):
             self.assertIs(V.chosen(b, dict(seen=[dict(old, found=["The viewer: x"]), new, dict(new, video="3.film")]))["video"], "1.film", "the first version is never out of the race")
             self.assertEqual(V.chosen(b, dict(seen=[dict(old, found=["The viewer: x"]), new, dict(new, video="3.film", found=["Never allowed, x: y"])]))["video"], "1.film", "also when the newest one is broken")
 
+    def test_a_version_that_lost_side_by_side_does_not_come_back(self):
+        rows = [dict(video=f"{n}.film", found=["The viewer: x"], sent=True, viewers=3 if n == 1 else 1) for n in (1, 2, 3)]; film = dict(seen=rows[:2]); asked = []
+        for v in rows: (self.home / v["video"]).write_bytes(b"x")
+        def look(batch, film, a, z): asked.append((a["video"], z["video"])); return z
+        with patch.object(V, "side_by_side", look):
+            b = NS(folder=lambda film: self.home); V.chosen(b, film); film["seen"] = rows; V.chosen(b, film)
+        self.assertEqual(asked, [("1.film", "2.film"), ("2.film", "3.film")], "on 25 Dec 2026 a film went back to the version that had lost 3 to 0")
+
     def test_a_script_nobody_could_picture_is_asked_for_again(self):
         got = iter([dict(KEY, camera=dict(a="x", b="y")), KEY]); asked = []
         jobs = NS(every=lambda role, rows, prompt, **how: asked.append(role) or {"a": next(got)})
@@ -46,7 +54,7 @@ class Loopholes(unittest.TestCase):
         """25 Dec: it paused the whole batch before."""
         ask = lambda role, *a, **k: (_ for _ in ()).throw(J.Fault("silent"))
         jobs = NS(every=lambda role, rows, *a, **k: {r["id"]: dict(unsupported="no", banned="no") for r in rows}, run=ask, ask=ask)
-        me = NS(jobs=jobs, lanes=2, brief=dict(brand="B", facts={}), lang="en")
+        me = NS(jobs=jobs, lanes=2, brief=dict(brand="B", facts={}), lang="en", build=dict(readers=[]), up=None)
         out = W.scripts(me, [dict(self.film, slot="a", fixes=1, broken=[W.C.LOST + ": x"]), dict(self.film, slot="b", fixes=0)])
         self.assertTrue(V.broken(out["a"]["found"])); self.assertEqual(out["b"]["found"], [V.UNREAD])
 
@@ -84,9 +92,12 @@ class Loopholes(unittest.TestCase):
     def test_a_borrowed_scout_brings_no_yes_to_money(self):
         src = self.home / "runs/old"; src.mkdir(parents=True); new = self.home / "runs/new"; new.mkdir()
         from datetime import datetime
-        for name, what in (("fresh.json", {}), ("request.json", dict(brand="B", research_started=datetime.now().astimezone().isoformat())), ("batch.json", dict(voice="fal:x", voice_yes="this one", way="clips", cost_yes="yes 5", spend_limit_usd=5, until="scripts"))):
+        for name, what in (("fresh.json", {}), ("request.json", dict(brand="B", research_started=datetime.now().astimezone().isoformat())), ("batch.json", dict(voice="fal:x", voice_yes="this one", way="clips", cost_yes="yes 5", spend_limit_usd=5, until="scripts", purpose="test", purpose_lifted="ok", build=dict(life=1)))):
             (src / name).write_text(json.dumps(what), encoding="utf-8")
         with patch.object(core, "HOME", self.home): order.borrow(dict(scout_from="old", formats_from="fresh", brand="B"), new)
+        late = self.home / "runs/late"; late.mkdir(parents=True); (late / "batch.json").write_text('{"build": {"life": 1}}', encoding="utf-8")
+        with patch.object(core, "HOME", self.home): order.borrow(dict(scout_from="old", formats_from="fresh", brand="B"), late)
+        self.assertEqual(json.loads((late / "batch.json").read_text(encoding="utf-8")), dict(json.loads((new / "batch.json").read_text(encoding="utf-8")), build=dict(life=1)), "a scout borrowed after the run began still brings the look and the voice")
         self.assertEqual(json.loads((new / "batch.json").read_text(encoding="utf-8")), dict(voice="fal:x", voice_yes="this one", way="clips"), "the look is taken over whole, so its cost is asked for again")
 
     def test_a_format_without_one_whole_story_gets_no_film(self):
@@ -99,7 +110,7 @@ class Loopholes(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tried"): scout.breakout({k: v for k, v in dict(row, status="inaccessible").items() if k != "queries"})
 
     def test_a_bought_voice_without_an_agreed_amount_still_has_an_end(self):
-        me = NS(cfg=dict(voice="fal:x"), total=1, dir=self.home, spent=lambda: .1); batch.Batch.afford(me, [dict(say="short")])
+        me = NS(cfg=dict(voice="fal:x"), total=1, dir=self.home, lang="en", spent=lambda: .1); me.money = lambda: batch.Batch.money(me); batch.Batch.afford(me, [dict(say="short")])
         with self.assertRaises(J.Limit): batch.Batch.afford(NS(**{**vars(me), "spent": lambda: .6}), [dict(say="short")])
 
     def test_a_list_that_could_not_be_refreshed_is_said(self):

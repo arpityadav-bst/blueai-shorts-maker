@@ -6,7 +6,7 @@ class Order(Base):
     def setUp(self):
         super().setUp()
         p=patch.object(order,"REQUIRED",True); p.start(); self.addCleanup(p.stop)
-        self.home=self.d.parents[1]
+        self.home=self.d.parents[1]; own=self.home/"state/brand-notes/_all.md"; own.parent.mkdir(parents=True,exist_ok=True); own.write_text("",encoding="utf-8")  # a computer whose owner keeps notes: the shipped rules page has its own test (test_any_brand.py)
 
     def test_what_the_owner_already_said_about_a_brand_rides_on_every_answer(self):
         notes=self.home/"state/brand-notes"; notes.mkdir(parents=True,exist_ok=True)
@@ -71,7 +71,7 @@ class Order(Base):
                 seconds=20,viewed=True,opening="o",middle="m",ending="e",audio="a",observed_at=now.isoformat(),access="public",metric_type="views",samples=[0,10,19]) for i in "12"])
         old=read(folder/"fresh.json") if (folder/"fresh.json").is_file() else dict(brand=read(folder/"order.json")["brand"],formats={},coverage={})
         old["formats"][platform]=rows
-        old["coverage"][platform]={a:dict(queries=["q "+a,"q "+a+" 2","q "+a+" 3"],access="public",finding="f",limits="l",status="observed") for a in scout.AREAS}
+        old["coverage"][platform]={a:dict(queries=["q "+a,"q "+a+" 2","q "+a+" 3"],access="public",finding="f",limits="l",status="observed",none_because="n") for a in scout.AREAS}
         old["coverage"][platform]["breakout"]=support.breakout_row()
         old["search_plan"]=dict(checked_by="a fresh reader",added=[],said="nothing to add")
         put(folder/"fresh.json",old)
@@ -186,7 +186,7 @@ class Order(Base):
     def test_first_run_starts_with_the_shipped_formats(self):
         shipped=read(ROOT/"formats/how-a-x-becomes-a-y.json")
         put(self.home/"formats/x.json",dict(shipped,seen=datetime.now().date().isoformat()))
-        self.assertFalse((self.home/"state").exists())
+        self.assertFalse((self.home/"state/formats").exists() or (self.home/"state/watched").exists())
         got=self.ask(brand="Neuphoria",said="make 1 short",videos=dict(youtube=1),market="India",look="l",product="p")
         self.assertIn("How a X becomes a Y (4 clips watched, checked today)",str(got["have"]))
         self.assertIn("known",self.fields(got)["formats_from"])
@@ -217,7 +217,7 @@ class Order(Base):
         self.assertEqual(read(self.home/"runs/one/request.json")["order"].get("end_card"),"yes")
         got=self.ask("slow",brand="B3",said="s",videos=dict(youtube=2),market="m",product="p",formats_from="fresh",scripts="wait",end_card=None)
         self.assertNotEqual(got["state"],"ASK",got)  # the step by step way has no card, so it does not ask for one
-        got=self.ask("dec",brand="B4",said="make videos, you decide",decide="you decide",end_card=None)  # nothing named: each answer is taken in turn, resting on the ones before
+        got=self.ask("dec",brand="B4",said="make videos, you decide",decide="you decide",decide_covers=["all"],end_card=None)  # nothing named: each answer is taken in turn, resting on the ones before
         self.assertNotEqual(got["state"],"ASK",got)  # "you decide" leaves no question open, the end card included
         plan=self.ask("two",brand="B2",said="s",videos=dict(youtube=2),market="m",product="p",formats_from="fresh")
         self.assertIn("No end card",str(plan["plan"])); self.assertNotIn("end_card",str(read(self.home/"runs/two/order.json").get("agreed","")))
@@ -258,8 +258,8 @@ class Order(Base):
         self.assertFalse((self.home/"runs/big/parts.json").exists())
         counts={**{c:10 for c in "ABCDEFGHI"},"J":10}
         self.picks(evidence,counts)
-        put(self.home/"runs/big/batch.json",dict(art_style="anime",way="pictures",look="anime",cost_yes="yes",spend_limit_usd=60))
-        got=order.order("big")
+        put(self.home/"runs/big/batch.json",dict(art_style="anime",way="pictures",look="anime",cost_yes="yes",spend_limit_usd=60)); put(self.home/"runs/big/brief-more.json",dict(only_here=[dict(what="x")]))
+        got=order.order("big"); self.assertTrue((self.home/"runs/big-f01/brief-more.json").is_file(),"what only this brand has goes with its brief")
         self.assertEqual([(p["run"],p["films"],p["state"]) for p in got["parts"]][0],("big-f01",10,"not started"))
         put(self.home/"runs/big-f03/batch.json",dict(read(self.home/"runs/big-f03/batch.json"),grade="plain")); put(self.home/"runs/big/batch.json",dict(read(self.home/"runs/big/batch.json"),look="oil paint",voice="v2"))
         order.order("big"); late=[read(self.home/"runs"/f"big-f{i:02}"/"batch.json") for i in (3,10)]
@@ -272,13 +272,13 @@ class Order(Base):
         first=read(self.home/"runs/big-f01/request.json")
         got=order.order("big")
         self.assertEqual(got["parts"][0]["state"],"ready for its films")  # its formats are set: the batch makes its films and asks nobody
-        self.assertEqual(got["next"],["batch big-f01"])
+        rest=[f"advance big-f{i:02}" for i in range(2,11)]; self.assertEqual(got["next"],["batch big-f01",*rest],"every part that is free, to run side by side")
         put(self.home/"runs/big-f01/batch/state.json",dict(films={f"yt-{i:02}":dict(state="done" if i<10 else "short") for i in range(1,11)}))
         got=order.order("big")
-        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(9,"short, the report says why",["advance big-f02"]))  # a film that gave up does not hold the other parts back, its part comes again at the end
+        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(9,"short, the report says why",rest))  # a film that gave up does not hold the other parts back, its part comes again at the end
         put(self.home/"runs/big-f01/batch/state.json",dict(films={f"yt-{i:02}":dict(state="done") for i in range(1,11)}))
         got=order.order("big")
-        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(10,"done",["advance big-f02"]))
+        self.assertEqual((got["parts"][0]["made"],got["parts"][0]["state"],got["next"]),(10,"done",rest))
         self.assertIn("a bear buys a boat",(self.home/"runs/big-f02/used-ideas.md").read_text(encoding="utf-8"))
         self.choose("big-f02",{f"yt-{i:02}":"B" for i in range(1,11)})  # the next format goes on while the first waits
         self.assertEqual(read(self.home/"runs/big-f01/request.json"),first)
@@ -448,7 +448,7 @@ class Order(Base):
         self.assertEqual(read(self.home/"runs/job/request.json")["order"]["plan"],before and read(self.home/"runs/job/.work/agreed.json")["plan"])
 
     def test_you_decide_takes_every_recommendation(self):
-        go=self.ask(brand="B",said="you decide",decide="you decide everything",videos=dict(any=100),product="Thing 2")
+        go=self.ask(brand="B",said="you decide",decide="you decide everything",decide_covers=["all"],videos=dict(any=100),product="Thing 2")
         self.assertEqual(go["state"],"GO")
         self.assertIn("100 films for B: 100 YouTube Shorts.",go["plan"])
         self.assertIn("10 formats for 100 films. I pick them and tell you why.",go["plan"])
@@ -492,7 +492,7 @@ class Order(Base):
         self.assertIn("needs a one-time setup, small and free. Saying yes to this plan lets me do it for you",plan)
         with patch.object(wishes,"lacking",lambda:["react","Renderer not set up. See renderer/README.md"]):
             plan=str(order.order("job")["plan"])
-        self.assertIn("one-time setup, free, about 2 GB",plan)
+        self.assertIn("one-time setup, free, up to 3 GB",plan)
         self.assertNotIn("missing",plan)
 
     # What the first real try showed

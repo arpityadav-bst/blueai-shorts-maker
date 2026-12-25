@@ -60,7 +60,7 @@ class VersionsTest(unittest.TestCase):
         """24 Dec, the owner: why did we remove the ending of real footage? we dont have to be so accurate all the time."""
         b, out = self.go(Stand()); import batch_judge as V, endcard, core
         slot, film = next((k, f) for k, f in b.s["films"].items() if f["way"] == "code"); done = b.root / "films" / f"{slot}.mp4"; done.write_bytes(b"drawn"); b.folder(film).mkdir(parents=True, exist_ok=True); joined = []
-        def land(video, clip, brand, kind="", *a, out=None, **k): joined.append((Path(video).read_bytes(), clip)); Path(out).write_bytes(b"drawn+" + clip.encode()); return 33.0
+        def land(video, clip, brand, kind="", *a, out=None, **k): name = Path(clip).name; joined.append((Path(video).read_bytes(), name)); Path(out).write_bytes(b"drawn+" + name.encode()); return 33.0
         real = batch.Batch
         def with_clips(*a, **k): got = real(*a, **k); got.clips = {p: dict(pool=dict(file="pool"), night=dict(file="night")) for p in got.photos}; return got
         with patch.object(batch, "Batch", with_clips), patch.object(endcard, "land", land):

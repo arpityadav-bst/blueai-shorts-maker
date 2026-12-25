@@ -42,7 +42,7 @@ def window(platform):
     return [round(x + .02, 4), round(max(y, .255) + .01, 4), round(r - .025, 4), round(b - .02, 4)]
 
 
-def words(vocab, story=False):
+def words(vocab, story=False, life=0):
     """What a board offers, as the page a writer reads. `story` is the short page for those who write ideas and scripts: what exists, not how it is moved."""
     size = lambda b: f"{b[0]:g} wide, {b[1]:g} tall"
     out = ["PLACES (x is right, y is up, z is towards the viewer, in metres, the ground is y 0)"]
@@ -63,9 +63,34 @@ def words(vocab, story=False):
                 out.append("  can: " + ", ".join(q[key]))
             else:
                 out.append(f"  {label}: " + "; ".join(f"{m} ({note})" if note else m for m, note in q[key].items()))
+    if life and not story and any(q["actor"] for q in vocab["kinds"].values()):
+        out += ["", "WHAT PEOPLE DO WITHOUT BEING TOLD: " + ("they shift their weight a little and their heads drift, each in their own time. So nobody stands like a statue, but it is no action: who feels something still needs a step"
+                                                          if vocab.get("life") else "nothing beyond what a pose does by itself. Somebody who stands long needs a step: a turn, a look, a hand")]
     if not story:
         out += ["", "EFFECTS AT A POINT: " + ("; ".join(f"{n} ({note})" for n, note in vocab["fx"].items()) or "none") + "; shake (the camera shakes, amp 0.1 to 0.5)"]
     return "\n".join(out)
+
+
+def surprised(beat):
+    """The frame of the word a surprise beat waits for, or 0 when it is no such beat."""
+    word = beat.get("voice_starts_frame")
+    return word if str(beat.get("feel")) == "surprise" and word and word - beat["first_frame"] >= 4 else 0
+
+
+def holds(beats):
+    """The surprise beats as the player wants them: [first frame, the word, end]. Until the word nothing stirs."""
+    return [[b["first_frame"], surprised(b), b["last_frame"] + 1] for b in beats if surprised(b)]
+
+
+def photos_alive(tracks, things, kinds):
+    """Things that are a photo or a frame by their name and carry people who live on in it, with those people."""
+    out = {}
+    for name, tr in tracks.items():
+        for seg in tr["pos"] if kinds.get(things[name].get("kind"), {}).get("actor") else []:
+            on = seg["to"].get("on") or seg["to"].get("by")
+            if on and re.search("photo|picture|frame", on) and not any(r["v"] and r["a"] <= seg["a"] + 1 for r in tr.get("still", [])):
+                out.setdefault(on, []).append(name)
+    return {on: list(dict.fromkeys(names)) for on, names in out.items()}
 
 
 def when(beat, t, err):
@@ -120,10 +145,11 @@ def blocks_of(name, rows, err, photos=None):
     return out, [round(max(.2, wide * 2), 3), round(max(.2, hi - lo), 3), round((hi + lo) / 2, 3)]
 
 
-def build(shots, script, vocab, platform, brand, checks=True, photos=None):
-    """play.json, the cues and the frames to look at. Raises Bad with everything that is wrong, also for a list of the wrong shape. `photos`: the real pictures this film may show."""
+def build(shots, script, vocab, platform, brand, checks=True, photos=None, life=0):
+    """play.json, the cues and the frames to look at. Raises Bad with everything that is wrong, also for a list of the wrong shape. `photos`: the real pictures this film may show.
+    `life`: the film is drawn with life, and its list may use the words of references/shots-life.md."""
     try:
-        return compiled(shots, script, vocab, platform, brand, checks, photos or {})
+        return compiled(shots, script, vocab, platform, brand, checks, photos or {}, life)
     except Bad:
         raise
     except (TypeError, KeyError, AttributeError, ValueError, IndexError) as error:
@@ -131,11 +157,11 @@ def build(shots, script, vocab, platform, brand, checks=True, photos=None):
                    '"cam" and "do" are lists of objects, "see" is a list, "set" and "args" are objects, and "is", "who", "pose", "mood", "gait" are plain names'])
 
 
-def compiled(shots, script, vocab, platform, brand, checks, photos):
+def compiled(shots, script, vocab, platform, brand, checks, photos, life=0):
     errors, tips = [], []; err, tip = errors.append, tips.append  # an error cannot be played or breaks the brand; a tip is advice for the director, who may leave it
     if not isinstance(shots, dict) or not isinstance(shots.get("things"), dict) or not isinstance(shots.get("beats"), list):
         raise Bad(['The shot list is one object with "things" (an object) and "beats" (a list)'])
-    beats, frames, kinds = {b["n"]: b for b in script["beats"]}, script["frames"], vocab["kinds"]
+    beats, frames, kinds = {b["n"]: b for b in script["beats"]}, script["frames"], vocab["kinds"]; known = STEP | ({"still"} if life else set())
     things, tracks, state = {}, {}, {}
     for name, t in shots["things"].items():
         if not re.fullmatch(NAME, str(name)) or name in vocab["places"] or not isinstance(t, dict):
@@ -208,14 +234,13 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
             err(f'"beats": every entry needs "n", one of {sorted(beats)}'); continue
         for c in row.get("cam") or []:
             cams.append((when(beat, c.get("t", 0), err), beat["n"], c))
-        word = beat.get("voice_starts_frame")
-        hold = word if str(beat.get("feel")) == "surprise" and word and word - beat["first_frame"] >= 4 else 0  # the surprise: the picture holds still until the word, so an earlier step happens on it
+        hold = surprised(beat)  # the surprise: the picture holds still until the word, so an earlier step happens on it
         todo = sorted(((max(when(beat, s.get("t", 0), err), hold), i, s) for i, s in enumerate(row.get("do") or []) if isinstance(s, dict)), key=lambda x: x[:2])
         did[beat["n"]] = did.get(beat["n"], []) + [a for a, _, _ in todo]
         for a, _, s in todo:
             where, name = f'beat {beat["n"]}, step at {s.get("t", 0)}', s.get("who")
-            if set(s) - STEP:
-                err(f'{where}: unknown {", ".join(sorted(set(s) - STEP))}. A step may hold: {", ".join(sorted(STEP))}'); continue
+            if set(s) - known:
+                err(f'{where}: unknown {", ".join(sorted(set(s) - known))}. A step may hold: {", ".join(sorted(known))}'); continue
             n = round(float(s["len"]) * FPS) if isinstance(s.get("len"), (int, float)) and 0 <= s["len"] <= 20 else None
             look.update({a + 2, a + (n or 0)})
             if "sound" in s:
@@ -304,6 +329,11 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
                     tr["pose"].append(dict(a=a, name=s["pose"], args=s.get("args") if isinstance(s.get("args"), dict) else {}, **cut))
                 else:
                     err(f'{where}: "{name}" has no pose "{s["pose"]}". It has: {", ".join(k.get("poses", {})) or "none, it is a prop"}')
+            if "still" in s:
+                if not k.get("actor"):
+                    err(f'{where}: "still" is for somebody with a body. "{name}" is a prop, it stirs only when a step says so')
+                elif bool(s["still"]) != bool(tr.get("still") and tr["still"][-1]["v"]):
+                    tr.setdefault("still", []).append(dict(a=a, v=bool(s["still"])))
             if "mood" in s:
                 if s["mood"] in k.get("moods", {}):
                     tr["mood"].append(dict(a=a, name=s["mood"], **cut))
@@ -375,11 +405,11 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         if not dir_ or abs(dir_[0]) + abs(dir_[2]) < .05 or dir_[1] < 0:
             err(f'{where}: "from" is one of {", ".join(VIEWS)}, or a direction [x, y, z] with y not below 0 and not straight down'); dir_ = VIEWS["front"]
         room = c.get("room", 1.15); move = c.get("move", "hold"); glide = c.get("glide", 0)
-        if move not in ("hold", "follow", "push"):
-            err(f'{where}: "move" is hold, follow or push'); move = "hold"
+        if move not in ("hold", "follow", "push", *(["pull"] if life else [])):
+            err(f'{where}: "move" is hold, follow{", push or pull" if life else " or push"}'); move = "hold"
         lens = c.get("lens")
         lens = min(65, max(18, lens)) if isinstance(lens, (int, float)) and not isinstance(lens, bool) else None  # an angle from 18 (long, for a face) to 65 (wide, close to something big)
-        shots_out.append(dict(**({"lens": lens} if lens else {}), a=a, b=b, see=see, dir=dir_, room=min(4, max(1, float(room))) if isinstance(room, (int, float)) else 1.15, move=move,
+        shots_out.append(dict(**({"lens": lens} if lens else {}), **({"still": True} if life and c.get("still") else {}), a=a, b=b, see=see, dir=dir_, room=min(4, max(1, float(room))) if isinstance(room, (int, float)) else 1.15, move=move,
                               glide=min(30, max(0, round(float(glide) * FPS))) if isinstance(glide, (int, float)) and i else 0))
         look.add(a + 1)
     if not shots_out or shots_out[0]["a"] != 0:
@@ -405,6 +435,8 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         views = {(tuple(sorted((x.get("id", "place"), x.get("part", "")) for x in s["see"])), tuple(s["dir"])) for s in shots_out}
         if len(script["beats"]) >= 4 and len(views) < 3:
             tip(f'The camera shows the same things from the same side for almost the whole film ({len(views)} different shots). Give it at least 3: wide where a place is new, closer on the one who acts, a face ("name.face") for a reaction')
+        for on, names in photos_alive(tracks, things, kinds).items() if life else ():
+            tip(f'"{on}" is a photo by its name, and {" and ".join(names)} in it breathe and blink. If it is a photo, give them "still": true in the step that puts them there')
         real = [n for n, t in things.items() if t.get("photo")]
         actors = {n for n, t in things.items() if kinds.get(t.get("kind"), {}).get("actor")}
         for n in real:
@@ -435,7 +467,7 @@ def compiled(shots, script, vocab, platform, brand, checks, photos):
         look = sorted({look[round(i * (len(look) - 1) / 35)] for i in range(36)})
     import batch_film
     bed = shots.get("bed", "warm"); bed = bed if batch_film.music(bed) else "warm"  # one kind, or a list that turns with the story
-    return dict(play=dict(frames=frames, window=window(platform), things=things, tracks=tracks, cams=shots_out, fx=sorted(fx, key=lambda x: x["f"])),
+    return dict(play=dict(frames=frames, window=window(platform), things=things, tracks=tracks, cams=shots_out, fx=sorted(fx, key=lambda x: x["f"]), **({"holds": holds(script["beats"])} if life and holds(script["beats"]) else {})),
                 cues=dict(bed=bed, cues=sorted(cues, key=lambda c: c[1])), look=look, tips=tips)
 
 

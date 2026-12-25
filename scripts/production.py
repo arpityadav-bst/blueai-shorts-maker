@@ -133,16 +133,23 @@ def ready(run,key):
     brand.verify_promise(run.bi("script",key),run.load(key+"/promise.json"))
 
 
+def library(brand):
+    """The brand's own things kept from its settings (scripts/batch_library.py). Private: state/ is never in the repository."""
+    return KIT/"state/library"/re.sub("[^a-z0-9]+","-",brand.lower()).strip("-")/"src"
+
+
 @lru_cache(maxsize=None)
 def catalog(brand):
     slug = re.sub("[^a-z0-9]+","-",brand.lower()).strip("-")
     check(slug, "Use an identifiable brand library")
-    src = [KIT/"studio-kit/src",KIT/"brands"/slug/"src"]
+    src = [KIT/"studio-kit/src",KIT/"brands"/slug/"src",library(brand)]
     files, pieces, templates = {},{},{}
     for folder in src:
         for path in folder.glob("*.tsx"):
             if path.name=="index.tsx":
                 continue
+            if folder==src[-1] and path.name in files:
+                continue  # a kept thing never stops a film: the brand's own file of that name goes first
             check(path.name not in files, "Duplicate library module")
             files[path.name]=path
             for symbol in re.findall(r"export\s+(?:function|const|class)\s+(\w+)",path.read_text(encoding="utf-8-sig")):
@@ -290,7 +297,8 @@ def package(run,key):
     check("export default" in src and not re.search(r"<(?:Small|ProductEnding)\b|https?://",src),"Need local scene with natural ending")
     for cue in cues["cues"]:
         check(0<=cue[1]<p["duration_s"],"Audio cue outside script")
-    resources = {n:file_id(path) for n,path in files.items()}
+    kept=library(run.b["brand"])  # a thing kept later must not make a finished film stale: only what this scene names counts
+    resources = {n:file_id(path) for n,path in files.items() if path.parent!=kept or re.search(rf"\b{re.escape(path.stem)}\b",src)}
     studio=KIT/"studio-kit"
     for name in ("src/index.tsx","render.mjs","stills.mjs","sound.py","sounds.zip","public/baloo-latin-800.woff2"):
         resources[name]=file_id(studio/name)

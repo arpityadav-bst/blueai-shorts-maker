@@ -3,6 +3,8 @@
 /state/
 /work/
 /settings.json
+# These checks run on our own finished films and name their runs
+/tests/film_checks.py
 /platform-ui/*/
 .work/
 brief.json

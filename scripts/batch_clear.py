@@ -58,10 +58,11 @@ And with the same names as here:
 ENDS = ("finished", "send", "comment")
 
 
-def ask(k):
+def ask(k, over=""):
     """The questions about one story, and the three that go with every story. All of them stand in the answer's shape: on 24 Dec strangers left the last three out,
-    that silence was read as "it does not finish", and a good story was thrown away for it."""
-    return ASK.format(questions=asked(k) + MORE, shape="".join(f',"{x}":"..."' for x in [*map(str, range(2, len(questions(k)) + 1)), *ENDS]))
+    that silence was read as "it does not finish", and a good story was thrown away for it.
+    over: two more questions for a script (batch_upstream.OVER): where it was over, and what could go. Nobody is asked twice for them."""
+    return ASK.format(questions=asked(k) + MORE + over, shape="".join(f',"{x}":"..."' for x in [*map(str, range(2, len(questions(k)) + 1)), *ENDS, *(("over", "spare") if over else ())]))
 
 
 def silent(k, said):
@@ -70,6 +71,9 @@ def silent(k, said):
 
 
 PLAY = """It lies in this folder. Open these files in this order, each once: {files}. The pictures are what passes your eyes, one for every second, with the second on it. heard.md is what is spoken. Open nothing else."""
+
+
+PLAY_TRUE = """It lies in this folder. Open these files in this order, each once: {files}. The pictures are what passes your eyes, with the true second on each. At the beginning and near the end they stand closer together: nothing is slower there. heard.md is what is spoken, with its seconds. Open nothing else."""
 
 
 def mark(rows):
@@ -133,9 +137,15 @@ def findings(k, given, bar=BAR):
     return round(part, 2), out
 
 
-def glimpses(video, out, beats=(), every=1.0, width=230):
-    """What passes the eyes of somebody who sees a film once: one small picture for every second, and the words with their seconds."""
+def glimpses(video, out, beats=(), every=1.0, width=230, end=None):
+    """What passes the eyes of somebody who sees a film once: one small picture for every second, and the words with their seconds.
+    `end` (switch "eyes"): the second at which the drawn part ends. The pictures are then taken at their true times, from the first frame on (batch_eyes.py)."""
     import media_sheets
+    if end is not None:
+        import batch_eyes
+        names = batch_eyes.sheet(video, out, "seen", end, every, width=width)
+        (out / "heard.md").write_text("\n".join(f"{b.get('say_at', b['start_s']):.1f} s: {b['say']}" for b in beats if b.get("say")) or "Nobody speaks.", encoding="utf-8")
+        return names + ["heard.md"]
     out.mkdir(parents=True, exist_ok=True); temp = Path(tempfile.mkdtemp(prefix="glimpse-"))
     try:
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", f"fps={1 / every}:round=down:start_time=0,scale={width}:-1", str(temp / "%03d.jpg")], check=True)

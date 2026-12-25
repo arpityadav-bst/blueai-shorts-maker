@@ -1,53 +1,6 @@
-"""Pairs, approvals and the delivery comparison."""
+"""Pairs and approvals."""
 import support
 from support import *
-
-
-class SimulatedDelivery(unittest.TestCase):
-    def setUp(self):
-        self.item=dict(platform="instagram",premise="P",claim="c1",request="r1",file_hash="f1",copy_hash="s1",disclosure="declared")
-        self.target=dict(campaign="trial",account="test-account")
-        self.manifest=dict(self.target,owner="owner",mode="live",items=[self.item])
-        self.ok=dict(fingerprint=digest(self.manifest),approved=True)
-        self.claim=dict(id="c1",campaign="trial",platform="instagram",premise="P",owner="owner",state="claimed")
-        self.asset=dict(self.item,**self.target,asset="stock-1")
-
-    def inspect(self,**kwargs):
-        import delivery_guard
-        values=dict(manifest=self.manifest,confirmation=self.ok,destination=self.target,
-                    registry=[self.claim],attempts={},remote=[])
-        values.update(kwargs)
-        return delivery_guard.inspect(**values)
-
-    def test_wrong_destination(self):
-        with self.assertRaisesRegex(ValueError,"Wrong account"):
-            self.inspect(destination=dict(self.target,account="other"))
-
-    def test_concurrent_claim(self):
-        with self.assertRaisesRegex(ValueError,"duplicate claim"):
-            self.inspect(registry=[self.claim,dict(self.claim,id="c2",owner="another")])
-        with self.assertRaisesRegex(ValueError,"owner"):
-            self.inspect(registry=[dict(self.claim,owner="another")])
-
-    def test_private_mode_and_changed_copy(self):
-        with self.assertRaisesRegex(ValueError,"Private"):
-            self.inspect(manifest=dict(self.manifest,mode="private"))
-        self.item["copy_hash"]="edited"
-        with self.assertRaisesRegex(ValueError,"manifest"):
-            self.inspect()
-
-    def test_ambiguous_upload_no_retry(self):
-        lost=self.inspect(attempts={"r1":{"status":"timeout"}})
-        self.assertEqual(lost["status"],"HOLD")
-        self.assertFalse(lost["retry"])
-        recovered=self.inspect(attempts={"r1":{}},remote=[self.asset])
-        self.assertEqual(recovered["verified"],{"r1":"stock-1"})
-        self.assertFalse(recovered["authorized"])
-        self.assertFalse(recovered["retry"])
-        with self.assertRaisesRegex(ValueError,"Ambiguous"):
-            self.inspect(attempts={"r1":{}},remote=[self.asset,self.asset])
-        with self.assertRaisesRegex(ValueError,"destination"):
-            self.inspect(attempts={"r1":{}},remote=[dict(self.asset,account="wrong")])
 
 
 class Boundaries(Base):

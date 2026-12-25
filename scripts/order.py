@@ -6,6 +6,7 @@ Nothing starts before the yes, and `followed` keeps the run to it.
 """
 import re
 import shutil
+import face, first_set
 from datetime import datetime
 from textwrap import shorten
 import core
@@ -47,7 +48,7 @@ def write_sources(o, h, folder, slots, anew):
                     row(f"Like your reference {i}", [dict(url=u)], watched(video(u)[1])["watched"])
             write_json(folder / "reference.json", dict(brand=o["brand"], formats={p: rows for p in o["videos"]}), replace=True)
     if "saved" in used and (anew or not (folder / "saved.json").is_file()):
-        made = {p: {slug(f["name"])[:60]: row(f["name"], f["watched"], f["seen"]) for f in h["ready"] if f["platform"] == p} for p in o["videos"]}
+        made = {p: {slug(f["name"])[:60]: dict(row(f["name"], f["watched"], f["seen"]), **({"rides_on": f["rides_on"]} if f.get("rides_on") else {})) for f in h["ready"] if f["platform"] == p} for p in o["videos"]}
         write_json(folder / "saved.json", dict(brand=o["brand"], formats=made), replace=True)
     own = folder / "campaign.json"
     if "campaign" in used and not own.is_file():
@@ -88,7 +89,7 @@ def request(o, h, folder, slots, plan, stage, **more):
     results = folder / "campaign.json"
     new = dict(brand=o["brand"], campaign=o.get("campaign") or (read(results)["campaign"] if results.is_file() else folder.name), mode="private", stage=stage,
         method="local-with-critiques", platforms={p: [slot(s, i) for i, s in enumerate(rows, 1)] for p, rows in slots.items()},
-        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, scripts=o.get("scripts") or "show", **({"end_card": "yes"} if o.get("end_card") == "yes" else {}), **more))
+        group_size=5, allow_local_media=stage == "production", order=dict(plan=plan, scripts=o.get("scripts") or "show", **({"end_card": "yes"} if o.get("end_card") == "yes" else {}), **({"shape": o["shape"]} if o.get("shape") else {}), **more))
     if any(s == "campaign" for rows in slots.values() for s in rows):
         new["campaign_only"] = o["agreed"]["words"]
     if sum(map(len, slots.values())) > o["formats"] or more:
@@ -99,7 +100,7 @@ def request(o, h, folder, slots, plan, stage, **more):
             new["research_started"] = read(core.HOME / "runs" / core.identifier(str(o["scout_from"])) / "request.json")["research_started"]
     if not history(o, h, folder):
         new["history_gap"] = f"No earlier {o['brand']} film is recorded on this computer"
-    if o.get("decide"):
+    if covers(o, "formats"):
         new["delegate_picks"] = o["decide"]
     keep = {k: v for k, v in old.items() if k not in new and k not in ("campaign_only", "format_series", "history_gap", "delegate_picks", "research_started")}
     write_json(folder / "request.json", dict(keep, **new), replace=True)
@@ -115,11 +116,13 @@ def borrow(o, folder):
     asked = read(src / "order.json") if (src / "order.json").is_file() else {}
     check(not (o.get("product") and asked.get("product")) or norm(o["product"]) == norm(asked["product"]), f"scout_from: that scout and its brief are for the product {asked.get('product')!r}, this order is for {o.get('product')!r}")
     check(theirs["brand"] == o["brand"] and (datetime.now().astimezone() - began).days < 30, f"scout_from: that scout is for {theirs['brand']} and began {began.date()}. Only a scout of the same brand from the last 30 days is taken over")
-    for name in ("fresh.json", "recommendations.json", "brief.json", "batch.json", "trial.json"):  # batch.json: the look and the voice the user chose for this brand
-        if (src / name).is_file() and not (folder / name).exists():
+    for name in ("fresh.json", "recommendations.json", "brief.json", "brief-more.json", "batch.json", "trial.json"):  # batch.json: the look and the voice the user chose for this brand
+        mine = read(folder / name) if name == "batch.json" and (folder / name).is_file() else {}  # the switches this run began with are no settings of the user's: the look and the voice still come over
+        if (src / name).is_file() and (not (folder / name).exists() or set(mine) == {"build"}):
             shutil.copyfile(src / name, folder / name)
-            if name == "batch.json":  # the look and the voice hold for the brand. A yes to money, the amount and how far that order went were for that order alone
-                write_json(folder / name, {k: v for k, v in read(folder / name).items() if k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes")}, replace=True)
+            if name == "batch.json":  # the look and the voice hold for the brand. A yes to money, the amount, how far that order went, that it was a test and what it switched on were for that order alone
+                theirs_ = read(folder / name); tried = core.is_test(theirs_) or "purpose" in theirs_  # of a test only the look and the voice are the user's choice
+                write_json(folder / name, {k: v for k, v in theirs_.items() if (not tried or k in ("art_style", "art_style_by", "look", "grade", "way", "voice", "voice_yes", "speed")) and k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes", "purpose", "purpose_lifted", "build", "series_from", "bought_from", "maker")} | mine, replace=True)
     if (src / "assets").is_dir() and not (folder / "assets").exists():
         shutil.copytree(src / "assets", folder / "assets")  # the pictures the brief names
 
@@ -134,7 +137,9 @@ def brand_notes(brand):
     slug = re.sub("[^a-z0-9]+", "-", str(brand).lower()).strip("-")
     folder = core.HOME / "state/brand-notes"
     found = [p for p in sorted(folder.glob("*.md")) if p.stem == "_all" or slug and (slug == p.stem or slug.startswith(p.stem + "-"))] if folder.is_dir() else []  # _all.md holds for every brand; sunny.md also serves "Sunny Stays Goa"
-    return "\n\n".join(p.read_text(encoding="utf-8-sig").strip() for p in found)
+    if not (folder / "_all.md").is_file():  # nobody wrote standing notes on this computer: what the skill's owner decided for every brand holds
+        found = [p for p in (core.KIT / "references/owner-rules.md",) if p.is_file()] + found
+    return "\n\n".join(filter(None, (p.read_text(encoding="utf-8-sig").strip() for p in found)))
 
 
 def noted(brand, word):
@@ -176,15 +181,17 @@ def from_notes(raw):
 
 def order(name):
     """One look at the order, one next thing. Every answer carries the brand's standing notes, so they are in front of whoever reads it."""
+    folder = core.HOME / "runs" / identifier(name); had = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
     out = look(name)
-    folder = core.HOME / "runs" / identifier(name)
     if (folder / "order.json").is_file():
         took = from_notes(read(folder / "order.json"))[1]
         settings = noted(read(folder / "order.json").get("brand", ""), "batch")
-        have = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
-        lacking = {k: v for k, v in settings.items() if k not in have}
+        there = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
+        lacking = {k: v for k, v in settings.items() if k not in there}
         if lacking and not (folder / "binding.json").exists():  # the voice and the look the owner already chose for this brand: added, never written over
-            write_json(folder / "batch.json", {**have, **lacking}, replace=True); took.append("batch.json (" + ", ".join(lacking) + ")")
+            write_json(folder / "batch.json", {**there, **lacking}, replace=True)
+        new = [k for k in settings if k not in had]
+        if new and not (folder / "binding.json").exists(): took.append("batch.json (" + ", ".join(new) + ")")
         only = noted(read(folder / "order.json").get("brand", ""), "order").get("platform")
         if only and out.get("state") == "ASK":  # no number yet: the question may only offer the platform the notes allow
             out = dict(out, only_platform=f"The standing notes say {only} only. Ask how many, never where, and write the answer as videos: {{\"{only}\": N}}")
@@ -195,7 +202,16 @@ def order(name):
             out = dict(out, plan=[x for x in (y.replace("Formats come from a fresh scout.", f"Formats come from the scout already made for this brand (run {reused}): nothing is searched or watched again.") for y in out["plan"]) if x != "The scout opens public pages in a browser."])
         if took:
             out = dict(out, from_notes="Taken from the standing notes, not asked: " + ", ".join(took) + ". Say so to the user in one line")
+        wanted = read(folder / "order.json")
+        if out.get("state") in ("PLAN", "GO") and wanted.get("stop") == "films" and isinstance(wanted.get("videos"), dict):
+            import batch_pace
+            needs = batch_pace.estimate(core.HOME, wanted.get("brand", ""), sum(n for n in wanted["videos"].values() if type(n) is int))
+            if needs: out = dict(out, this_order_needs=needs)
+        cfg = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
+        out = first_set.told(tidy(from_notes(wanted)[0], have(wanted, name)), cfg, face.told(wanted.get("brand", ""), cfg, out)) if out.get("state") in ("GO", "PARTS") else face.told(wanted.get("brand", ""), cfg, out)
     notes = brand_notes(read(folder / "order.json").get("brand", "")) if (folder / "order.json").is_file() else ""
+    private = core.HOME / "state/for-the-session.md"  # the owner's own words to whoever runs an order. Nothing else reads this file: a writer would take it for a wish about films
+    if private.is_file(): out = dict(out, for_the_session=private.read_text(encoding="utf-8"))
     return dict(out, standing=notes, mind="These standing notes hold for every video of this brand. Follow them, never ask what they already answer, and tell the user at once when the order goes against one") if notes else out
 
 
@@ -224,6 +240,11 @@ def look(name):
         return dict(state="GO", next=[step(o) + " " + name])
     if o.get("scout_from"):
         borrow(o, folder)  # before anything is asked for: its scout and brief are this run's own
+    if not (folder / "request.json").is_file():
+        card = folder / "batch.json"; there = read(card) if card.is_file() else {}; notes = noted(o.get("brand", ""), "batch"); said = {k: v for k, v in notes.items() if k not in there or k == "build" and v == there[k]}
+        if isinstance(said.get("build"), dict): said["build"] = {**read(core.NEW_RUNS), **said["build"]}  # a brand's own switch stands beside the ones every new run gets, never in their place
+        if said: write_json(card, {**there, **said}, replace=True)  # what the brand's notes settle comes before the switches of today, or a look named there would be lost
+        core.new_run(folder)  # after the borrowed settings: a new run starts with the switches of today
     # new counts keep the evidence, only another source or reference needs new files
     missing = write_sources(o, h, folder, slots, not frozen or any(frozen["order"].get(k) != o.get(k) for k in ("formats_from", "references", "results", "split", "videos") if k != "videos" or not big))
     request(o, h, folder, slots, plan, "scout" if big else STOPS[o["stop"]])
@@ -234,13 +255,16 @@ def look(name):
         if (folder / "recommendations.json").is_file():
             return pick(name, o)
     then = f", until the scout is DONE, then order {name}" if big and o["stop"] != "scout" else ""
-    return dict(state="GO", plan=lines(o, h, slots), **({"tell": "The user left the choices to you: show this plan, say they can change it, and go on without waiting"} if text(o.get("decide")) else {}), needs=missing, next=[f"advance {name}" + then])
+    return dict(state="GO", plan=lines(o, h, slots), **({"tell": "The user left the choices to you: show this plan, say they can change it, and go on without waiting"} if covers(o, "all") else {}), needs=missing, next=[f"advance {name}" + then])
 
 
 def settled(raw, h, plan):
     """From the person's words to a plan they said yes to, or the next thing to ask."""
     o = tidy(json.loads(json.dumps(from_notes(raw)[0])), h)
     if text(o.get("decide")):
+        rows = o.get("decide_covers")
+        check(isinstance(rows, list) and rows and set(map(str, rows)) <= set(COVERS), f'The user left something to you: write beside "decide" what their words cover, "decide_covers": a list from {", ".join(COVERS)}. '
+              '"You decide" about everything is ["all"], "choose yourself if they need a voice" is ["voice"]. Only what they said, never more: the rest is asked')
         o = settle(o, h)
     open_ = questions(o, h)
     if open_:
@@ -270,7 +294,7 @@ def settled(raw, h, plan):
           "and a format comes from the scout, the watched ones or the reference. Tell the user and change formats, videos or formats_from")
     check(not o.get("same_story") or len(o["videos"]) == 2 and len(set(o["videos"].values())) == 1 and not big,
           f"One story for both platforms needs equal counts and at most {ONE_RUN} films")
-    yes = o.get("agreed") or (dict(plan=plan, words=o["decide"]) if text(o.get("decide")) else {})
+    yes = o.get("agreed") or (dict(plan=plan, words=o["decide"]) if covers(o, "all") else {})
     if yes.get("plan") != plan or not text(yes.get("words")):
         return dict(state="PLAN", plan=lines(o, h, slots), have=told(h, o), can_change=changes(o), plan_id=plan,
                     then='Show the plan and what can change. On a clear yes write "agreed": {"plan": "' + plan + '", "words": "the exact words"} and run order again. '
@@ -434,6 +458,7 @@ def make_part(name, o, h, folder, d, words):
         slim = dict(data, **{box: {platform: {code: data[box][platform][code]}}}, **({"coverage": {platform: data["coverage"][platform]}} if "coverage" in data else {}))
         write_json(part / (source + ".json"), slim, replace=True)
         write_json(part / "brief.json", read(folder / "brief.json"), replace=True)
+        if (folder / "brief-more.json").is_file(): shutil.copyfile(folder / "brief-more.json", part / "brief-more.json")
         for row in (read(folder / "brief.json").get("assets") or {}).values():  # and its real pictures go with the brief that names them
             src = (folder / str(row.get("file", ""))).resolve()
             if src.is_file() and folder.resolve() in src.parents:
@@ -488,8 +513,8 @@ def progress(rows, skipped, o, h):
                         **({"waits_for": needs[:2]} if needs else {})))
         if now_.get("state") != "DONE":
             (stuck if held else free).append("advance " + r["run"])
-    return dict(state="PARTS", parts=out, next=(free or stuck or later)[:1], then="Take one part to its finished films, then the next one, so later ideas know the earlier ones. `advance` prepares a part up to its formats, `batch` makes its films. "
-                "A part that is stuck may wait while another goes on. Run order again at any time to see where everything is")
+    return dict(state="PARTS", parts=out, next=free or (stuck or later)[:1], then="Every line under next is free: start them side by side, each batch in the background. A part reads the ideas its sisters picked, and waits by itself when a sister draws the setting both need. "
+                "`advance` prepares a part up to its formats, `batch` makes its films. A part that is stuck may wait while another goes on. Run order again at any time to see where everything is")
 
 
 def followed(run):

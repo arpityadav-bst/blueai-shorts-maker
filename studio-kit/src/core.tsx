@@ -1,7 +1,8 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { interpolate, Easing } from "remotion";
+import { dressed } from "./looks";
 
 export type V3 = [number, number, number];
 export const W = 1080, H = 1920;
@@ -61,7 +62,7 @@ export const G = {
 export type Fit = [number, number];
 export type Cam = { pos: V3; at: V3; fov?: number; roll?: number; fit?: Fit };
 export const Rig: React.FC<{ cam: Cam }> = ({ cam }) => {
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera; useFrame((s) => dressed(s.scene));  // the look of the film, on everything in the scene
   useMemo(() => {
     camera.position.set(...cam.pos); camera.fov = cam.fov ?? 34; camera.near = 0.1; camera.far = 200; camera.up.set(0, 1, 0);
     camera.lookAt(...cam.at); if (cam.roll) camera.rotateZ(cam.roll);

@@ -150,6 +150,52 @@ class Run:
         return read(local(self.root, name))
 
 
+# ---- what a run switches on. Everything is off for a run that says nothing, for ever: films made before stay what they were.
+# What new runs start with stands in references/build-defaults.json: an order writes it into the run it creates.
+SWITCHES = dict(eyes=False, life=0, look3d="", landing="today", upstream=False, route=False, short_check=False, batch_draw=0, eager_read=False, wait_on_limit=False,
+                new_line=False, rescue_voice=False, drop_beat=False, readers=[])
+READERS = ("sayback", "promise", "seats", "mute_retell", "join_viewer", "board_parade", "pickers3", "digest", "meaning", "clip_viewer", "title_again", "card_viewer", "clip_rank", "cause_label")
+LANDINGS = ("today", "lead", "none")
+# The looks the skill draws besides its own toon, with what they are: only those two blind viewers passed. studio-kit/src/looks.tsx holds how each is made.
+LOOKS = dict(clay="like clay figures in a stop motion film: soft, matt, pressed by hand, moved on every second picture", pristine="smooth and glossy like vinyl toys: clean, bright, no outlines")
+NEW_RUNS = Path(__file__).resolve().parents[1] / "references/build-defaults.json"  # ships with the skill
+
+
+def switches(cfg):
+    """Every switch of a run with its value, from the block "build" of its batch.json. A name or a value nobody knows is an error, never silently off."""
+    said = (cfg or {}).get("build")
+    said = {} if said is None else said
+    check(isinstance(said, dict), 'batch.json: "build" is a block of switches, {"name": value}')
+    unknown = sorted(set(said) - set(SWITCHES))
+    check(not unknown, f'batch.json: "build" holds {", ".join(unknown)}, which no part of the skill knows. There are: {", ".join(SWITCHES)}')
+    for name, value in said.items():
+        usual = SWITCHES[name]
+        fits = isinstance(value, bool) if isinstance(usual, bool) else type(value) in (int, float) and math.isfinite(value) and value >= 0 if type(usual) is int else isinstance(value, type(usual))
+        check(fits, f'batch.json: "build" says {name}: {value!r}. It takes a value like {usual!r}')
+    out = {**SWITCHES, **said, "readers": list(said.get("readers") or [])}
+    check(type(out["batch_draw"]) is int, 'batch.json: "build" says batch_draw: it takes a whole number')
+    check(out["landing"] in LANDINGS, f'batch.json: "build" says landing: {out["landing"]!r}. There are: {", ".join(LANDINGS)}')
+    check(out["look3d"] in ("", "toon", *LOOKS), f'batch.json: "build" says look3d: {out["look3d"]!r}. There are: {", ".join(("toon", *LOOKS))}')
+    strange = [str(x) for x in out["readers"] if x not in READERS]
+    check(not strange, f'batch.json: "build" names readers nobody knows: {", ".join(strange)}. There are: {", ".join(READERS)}')
+    return out
+
+
+def new_run(folder):
+    """The switches a new run starts with, written into its batch.json. What stands there already stays."""
+    card = Path(folder) / "batch.json"; have = read(card) if card.is_file() else {}
+    said = have.get("build", {})  # a look alone was chosen for this order: the defaults still belong beside it
+    if isinstance(said, dict) and set(said) <= {"look3d"} and read(NEW_RUNS):  # nothing switched on: nothing to write
+        write_json(card, dict(have, build={**read(NEW_RUNS), **said}), replace=True)
+
+
+def is_test(cfg):
+    """Whether a run only tests the skill ("purpose": "test" in its batch.json; any other purpose is read as one too, so a mark written loosely still holds).
+    Its films never go out and never count as made, until "purpose_lifted" holds the owner's own words. "no", "not yet" or "pending" lifts nothing."""
+    said = {str(k).strip().lower(): str(v or "").strip().lower() for k, v in (cfg or {}).items()}; lifted = said.get("purpose_lifted", "")
+    return (bool(said.get("purpose")) or said.get("test") == "true") and (not plain_yes(lifted, "put up use run out they live online public") or bool(re.search(r"\bfor (now|us|testing)\b", lifted)))  # every word must belong to a plain yes: "waiting to be approved" lifts nothing
+
+
 YES = r"\b(yes|yep|yeah|yup|ya|sure|ok|okay|go|going|upload|proceed|continue|approved?|do it|do that|fine|good|great|perfect|publish|post|send|ship|start|render|make|create|develop|generate|allow|authori[sz]e|claim|absolutely|definitely|haan|han|haa|ha|hanji|ji|theek|thik|kar ?do|kardo|kijiye|karo|bhejo|bhej do|daal do|dal do|chalo|bana ?o|bana do|sahi)\b|हाँ|हां|ठीक|कर दो|करो|भेज|डाल दो|अपलोड|चलो|बना|सहमत|\U0001F44D|\U0001F44C|\u2705"
 NO = (r"\?|\b(no|nope|nah|not|never|none|cannot|cant|wont|dont|isnt|arent|\w+n['\u2019]t|stop|wait|maybe|perhaps|cancel|hold|hang on|later|skip|forget|leave|drop|remove|change|fix|redo|instead|unless|until|before|after|once|if|but|except|without|let me|think|nahi|nahin|nhi|nai|mat|mt|ruko|ruk|rukiye|rukna|rehne|rahne|chhod\w*|chod\w*|baad|pehle|abhi)\b"
       r"|^\W*na\b|(?<![\u0900-\u097F])(मत|नहीं|नही|ना|रुक\w*|रहने|बाद|पहले|अभी|छोड़\w*)(?![\u0900-\u097F])|रुक")
@@ -163,20 +209,43 @@ def willing(words):
     return bool(re.search(YES, said)) and not re.search(NO, re.sub(HARMLESS, " ", said))
 
 
+REFUSES = (r"\b(no|nope|nah|not|never|none|cannot|cant|wont|dont|\w+n['\u2019]t|stop|wait|maybe|perhaps|cancel|hold|hang on|later|skip|forget|what ?ev\w*|unsure|think|guess|idk|who cares|dunno|w/e|up to you|your call|what you (want|like)|as you (like|wish)|if you (must|want|like)|jo bhi|jaisa?e? (chaho|marzi)|expensive|nahi|nahin|nhi|nai|mat|mt|ruko|ruk|rukiye|rehne|rahne|baad|mehnga|mehenga)\b|\bbut\W*$"
+           r"|(?<![\u0900-\u097F])(मत|नहीं|नही|रुक\w*|रहने|बाद|महंगा)(?![\u0900-\u097F])")
+CHOOSES = r"\b(this one|that one|the one|go with|take|choose|chose|pick|use (it|this|that|them)|put (it|them) up|i like|i love|agreed?|le lo|lelo|wahi|yehi|yahi)\b"
+
+
+def agrees(words, names=""):
+    """Whether the user's words agree to a cost or choose a bought thing. They may quote the question they answer, name a file, a price and a limit.
+    A shrug ("ok whatever"), a doubt or a no is no agreement. `names`: the thing itself; saying its name is choosing it ("Jessica please")."""
+    said = re.sub(r"\s+", " ", re.sub(r"[\"\u201c][^\"\u201c\u201d]*\?\s*[\"\u201d]", " ", str(words))).lower()
+    if "?" in said or re.search(REFUSES, re.sub(r"\b(no|not) (more|higher|over|above)( than)?\b|" + HARMLESS, " ", said)):
+        return False
+    return bool(re.search(YES, said) or re.search(CHOOSES, said) or any(re.search(rf"\b{re.escape(n)}\b", said) for n in re.findall(r"\w{3,}", str(names).lower())))
+
+
+def cancels(words):
+    """Whether the user's words cancel: they say cancel, drop or stop, and nothing that turns it round ("don't cancel") or asks."""
+    said = re.sub(r"\s+", " ", str(words).lower())
+    return bool(re.search(r"\b(cancel\w*|drop\w*|stop\w*|band kar\w*)\b|कैंसल|रद्द|बंद कर", said)) and not re.search(r"\?|\b(not|dont|never|\w+n['\u2019]t|mat|mt|nahi|nahin|nhi|wait|maybe|unless|if)\b|(?<![\u0900-\u097F])(मत|नहीं|नही)(?![\u0900-\u097F])", said)
+
+
 CONSENT = set("yes yep yeah yup ya sure ok okay go upload proceed approve approved confirm confirmed agreed post publish send ship claim absolutely definitely perfect great good fine haan han haa ha hanji ji theek thik sahi bilkul kar kardo karo kijiye bhejo bhej daal dal daalo chalo "
               "हाँ हां जी ठीक सही बिल्कुल कर करो भेज भेजो डाल डालो चलो अपलोड सहमत \U0001F44D \U0001F44C \u2705".split())
 FILLER = set("a an the all both everything every each it its that them these those this i i'm im we you do does is are looks look love like really very so and with of on to in for as now right away please pls just ahead film films video videos reel reels short shorts file files number no. "
-             "campaign list team instagram insta youtube only first second third last one two three four five boss bro yaar man thanks thank am good's let's lets us be can will may "
-             "do de dena dijiye sab sabhi saare sare dono na hai hain h abhi inko isko yeh ye wo woh main mein ko par pe bhi aur "
-             "दो दे देना दीजिए सब सभी सारे दोनों ना है हैं हूँ हूं मैं अभी इनको इसको यह ये को पर भी और".split())
+             "campaign list team instagram insta youtube only first second third last one two three four five boss bro yaar man thanks thank am good's let's lets us be can will "
+             "do de dena dijiye sab sabhi saare sare dono hai hain h abhi inko isko yeh ye wo woh main mein ko par pe bhi aur "
+             "दो दे देना दीजिए सब सभी सारे दोनों है हैं हूँ हूं मैं अभी इनको इसको यह ये को पर भी और".split())
 
 
 def plain_yes(words, names=""):
     """For what can never be undone: every single word belongs to a plain yes, in English, Hindi or Hinglish (`names`: the brand and the campaign may be named too).
     A list of forbidden words is never complete ("band karo", "post it tomorrow"), so a word this does not know means: ask once more."""
     said = re.sub(r"\s+", " ", str(words).lower())
-    if "?" in said:
+    if "?" in said or re.search(r"\b(to|will|should|must) be\b", said):  # "to be approved" is not approved
         return False
     cut = lambda x: [w for w in re.split(r"[\s,.!;:()\"“”|/_+-]+", x.replace("\u2019", "'").replace("\ufe0f", "").replace("।", " ")) if w]
-    left = cut(re.sub(HARMLESS, " ", said)); known = CONSENT | FILLER | set(cut(names.lower()))
+    left = cut(re.sub(HARMLESS, " ", said))
+    if len(left) > 1 and left[-1] in ("na", "ना") and left[-2] in ("do", "karo", "kardo", "bhejo", "daalo", "dijiye", "दो", "करो", "भेजो", "डालो", "दीजिए"):
+        left.pop()  # "kar do na" is a friendly yes. Anywhere else "na" says no: "na bhejo", "upload na karo"
+    known = CONSENT | FILLER | set(cut(names.lower()))
     return any(w in CONSENT for w in cut(said)) and all(w in known or w.isdigit() for w in left)

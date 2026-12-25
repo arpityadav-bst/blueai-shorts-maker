@@ -184,11 +184,21 @@ class PaidVoice(unittest.TestCase):
         self.assertEqual(b.spent(), .9, "a line that cannot be read is skipped, never a crash")
         b.afford([dict(say="short", voice="short")])
         with self.assertRaisesRegex(J.Limit, "agreed limit"):  # a pause for the user, before the lines that would pass the limit
-            b.afford([dict(say="x", voice="x" * 2000)])
+            b.afford([dict(say="x" * 2000)])
         b.save()  # the run now remembers the voice its lines are timed from
         (b.root / "batch.json").write_text(json.dumps(dict(art_style="3D, the user's words", voice="fal:eleven-v3:Jessica", voice_yes="this one is the one")), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "batch_voice.py"):  # a voice changed by hand would put new sound on old timing
             batch.Batch("t1", jobs=object())
+
+    def test_another_voice_keeps_to_the_usual_limit_and_a_film_from_clips_keeps_its_clips(self):
+        import batch_film as F, batch_voice as X
+        self.settings(voice="fal:eleven-v3:Chris", voice_yes="this one"); (self.run_dir / "batch").mkdir(exist_ok=True); beat = dict(n=1, say="x", voice="x" * 4000, start_s=0, end_s=3)
+        def state(words): (self.run_dir / "batch/state.json").write_text(json.dumps(dict(films={"ig-01": dict(slot="ig-01", state="done", way="clips", session="s", beats=[dict(beat, voice=words)])})), encoding="utf-8")
+        with patch.object(X, "ROOT", self.home), patch.object(F, "speak", lambda *a: []), patch.object(F, "timed", lambda beats, takes: beats):
+            state("x" * 9000)
+            with self.assertRaisesRegex(ValueError, "usual limit is 0.50"): X.revoice("t1", "fal:eleven-v3:Jessica", yes="Jessica please")
+            state("short"); X.revoice("t1", "fal:eleven-v3:Jessica", yes="Jessica please")
+        film = json.loads((self.run_dir / "batch/state.json").read_text(encoding="utf-8"))["films"]["ig-01"]; self.assertEqual((film["way"], film["session"], film["state"]), ("clips", "s", "build"))
 
     def test_a_look_that_is_not_built_is_never_drawn_in_3d_by_itself(self):
         self.settings(); self.run_dir.joinpath("batch.json").write_text(json.dumps(dict(art_style="anime, like the sample")), encoding="utf-8")

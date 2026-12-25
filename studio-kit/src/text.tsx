@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { AbsoluteFill, OffthreadVideo, Sequence, useCurrentFrame, continueRender, delayRender, staticFile } from "remotion";
+import { TrueFrame } from "./looks";
 /** load the font before any frame is drawn (the painted labels need it too) */
 export const FontGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [h] = useState(() => delayRender("font")), [ok, set] = useState(false);
@@ -13,7 +14,7 @@ export const TopText: React.FC<{ text: string }> = ({ text }) => (
 type C = { a: number; b: number; w: (string | number)[][]; who: string };
 /** spoken words, a few at a time, the word being said in yellow; characters' own lines sit in a blue tint */
 export const Caps: React.FC<{ list: C[] }> = ({ list }) => {
-  const f = useCurrentFrame(), c = list.find((x) => f >= x.a && f < x.b);
+  const now = useCurrentFrame(), f = useContext(TrueFrame) ?? now, c = list.find((x) => f >= x.a && f < x.b);
   if (!c) return null;
   const s = 0.9 + 0.1 * Math.min(1, (f - c.a) / 4);
   return <AbsoluteFill style={{ top: 235, height: 240, textAlign: "center", padding: "0 165px", fontFamily: "BalooL", fontWeight: 800, fontSize: 96, lineHeight: 1.02, WebkitTextStroke: "17px #141414", paintOrder: "stroke fill", transform: `scale(${s})`, transformOrigin: "50% 60px", display: "block" }}>

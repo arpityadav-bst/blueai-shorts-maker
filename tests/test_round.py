@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import batch_clear as C, batch_film as F, batch_jobs as J, batch_judge as V, batch_round as R
+import batch_clear as C, batch_film as F, batch_jobs as J, batch_judge as V, batch_remarks as M, batch_round as R
 
 KEY = dict(questions=[dict(ask=f"q{i}", answer=f"a{i}", vital="yes") for i in range(4)], camera=["x", "y"])
 BEATS = [dict(start_s=0, end_s=4, show="A man ties a rope", say="Look"), dict(start_s=4, end_s=5, show="He jumps", say="", written="Now")]
@@ -64,7 +64,7 @@ class Round(unittest.TestCase):
         share, found, sent = R.verdict(b, self.film, [one(4), one(0, True, False), one(4)], .7, "film")
         self.assertEqual((share, sent), (1, True)); self.assertFalse(V.broken(found))
         share, found, sent = R.verdict(b, self.film, [one(0, True, False), one(0, True, False), one(4)], .7, "film", ["Never allowed, x: y"])
-        self.assertEqual((share, sent), (0, False)); self.assertEqual(found[0], "Never allowed, x: y"); self.assertTrue(found[1].startswith(C.LOST) and "felt stopped" in found[2])
+        self.assertEqual((share, sent), (0, False)); told = M.texts(found); self.assertEqual(told[0], "Never allowed, x: y"); self.assertTrue(told[1].startswith(C.LOST) and "felt stopped" in told[2]); self.assertEqual([x["said_by"] for x in found[:3]], [None, 2, 2])
 
     def test_what_strangers_stumble_over_again_is_told_as_advice(self):
         b = Desk(self.home)

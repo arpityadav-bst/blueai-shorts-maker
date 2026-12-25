@@ -2,13 +2,15 @@
 import os, re
 from datetime import datetime
 from urllib.parse import urlsplit
-import core
+import core, first_set
 from core import *
 from links import channel, video
 from scout import complete, watched, RECENT, day
 
 FIELDS = ("brand", "said", "videos", "product", "product_source", "market", "look", "formats_from", "formats", "stop",
-          "references", "split", "same_story", "results", "scripts", "decide", "campaign", "agreed", "scout_from", "end_card")
+          "references", "split", "same_story", "results", "scripts", "decide", "campaign", "agreed", "scout_from", "end_card", "decide_covers", "shape", "first_set")
+COVERS = ("formats", "voice", "look", "all")  # what "you decide" can hand over
+HANDED = dict(formats=("formats_from", "references"), look=("look",), voice=())  # the questions each one answers
 NAMES = {"youtube": "YouTube Shorts", "instagram": "Instagram Reels", "tiktok": "TikTok"}
 FROM = {"fresh": ["fresh"], "known": ["saved"], "known+fresh": ["saved", "fresh"], "campaign": ["campaign"],
         "fresh+campaign": ["fresh", "campaign"], "known+campaign": ["saved", "campaign"], "reference": ["reference"],
@@ -35,14 +37,14 @@ def known(brand_name):
     found = {}
     for path in sorted((core.HOME / "formats").glob("*.json")):
         card = read(path)
-        found[card["platform"], norm(card["name"])] = dict(name=card["name"], platform=card["platform"], seen=card["seen"], clips=card["clips"])
+        found[card["platform"], norm(card["name"])] = dict(name=card["name"], platform=card["platform"], seen=card["seen"], clips=card["clips"], **{k: card[k] for k in ("rides_on",) if card.get(k)})
     for platform, rows in shelf(brand_name).items():
         for key, v in rows.items():
             old = found.get((platform, key))
             if not old or day(v["seen"]) > day(old["seen"]):
                 times = v.get("seconds") or []
                 clips = [dict(url=u, seconds=times[i] if i < len(times) else None) for i, u in enumerate(v["links"])]
-                found[platform, key] = dict(name=v["name"], platform=platform, seen=v["seen"], clips=clips)
+                found[platform, key] = dict(name=v["name"], platform=platform, seen=v["seen"], clips=clips, own=True)
     today = datetime.now().date()
     for v in found.values():
         v["watched"] = [c for c in v["clips"] if complete(watched(video(c["url"])[1]))]
@@ -74,7 +76,7 @@ def have(o, name):
     before = earlier(o["brand"], name)
     formats = known(o["brand"])
     own = [core.HOME / "runs" / name] + [f for f, _ in before]
-    return dict(before=before, results=next((f / "campaign.json" for f in own if (f / "campaign.json").is_file()), None), others=[f for f, _ in before if not is_part(f)], formats=formats, ready=[f for f in formats if f["ready"]],
+    return dict(cfg=read(own[0] / "batch.json") if (own[0] / "batch.json").is_file() else {}, before=before, results=next((f / "campaign.json" for f in own if (f / "campaign.json").is_file()), None), others=[f for f, _ in before if not is_part(f)], formats=formats, ready=[f for f in formats if f["ready"]],
                 scenes=(core.HOME / "brands" / slug(o["brand"])).is_dir(),
                 new=not before and not (core.HOME / "brands" / slug(o["brand"])).is_dir())
 
@@ -144,7 +146,7 @@ def bounds(o, h, slots, big):
 def suggested(o, h):
     total = sum(o["videos"].values())
     # a few films are a test, so each tries another way of telling; from 10 on the owner's rule: a format carries about ten films. 10 films: 3 formats for variety, 50: 5, 100: 10, never more than 10 however many films
-    best = total if total <= 3 else 3 if total <= 6 else 3 if total < 30 else 4 if total < 50 else 5 if total < 60 else min(10, total // 10)
+    best = 1 if o.get("shape") in first_set.ONE_FORMAT else total if total <= 3 else 3 if total <= 6 else 3 if total < 30 else 4 if total < 50 else 5 if total < 60 else min(10, total // 10)
     if not o.get("formats_from"):
         return max(len(o["videos"]), best)
     low, high = bounds(o, h, *shape(o, h))
@@ -159,7 +161,7 @@ def questions(o, h):
         n = v.get("any")
         if not n:
             out.append(question("videos", "How many videos, and where?", [option({"youtube": 2}, "2 YouTube Shorts", "A small first set"),
-                option({"youtube": 1, "instagram": 1}, "1 Short and 1 Reel", "One of each"), option({"youtube": 5}, "5 YouTube Shorts", "Enough to compare")]))
+                option({"instagram": 2}, "2 Instagram Reels", "Reels only, a small first set"), option({"youtube": 1, "instagram": 1}, "1 Short and 1 Reel", "One of each"), option({"youtube": 5}, "5 YouTube Shorts", "Enough to compare")]))
         else:
             half = {"youtube": n - n // 2, "instagram": n // 2}
             out.append(question("videos", f"Where should the {n} videos go?", [option({"youtube": n}, "YouTube Shorts", f"All {n}"),
@@ -189,10 +191,10 @@ def questions(o, h):
         rows.append(option("fresh+campaign", "Fresh scout and past results", ("I already have your results from the job " + h["results"].parent.name if h["results"] else "Your own posted videos: paste a YouTube channel link, or a list of titles and views")
             + ". They show what your audience liked, the scout brings what is new"))
         enough = bool(v) and len(young) >= suggested(o, h)
-        out.append(question("formats_from", "Where should the formats come from?", rows, "known" if enough and not h["new"] else "fresh"))
+        out.append(question("formats_from", "Where should the formats come from?", rows, "known" if enough and not h["new"] else "known+fresh" if any(f.get("own") for f in young) and any(r["value"] == "known+fresh" for r in rows) else "fresh"))
     if o.get("stop", "films") == "films" and not o.get("end_card") and o.get("scripts") != "wait":  # the step by step way has no card
         out.append(question("end_card", "Should the films end on a card with the brand's name?", [
-            option("yes", "Yes, a postcard of the real place or product", "Two seconds after the story: a real photo with the brand's name and what it is. The viewer sees that it exists. No web address, no sales line"),
+            option("yes", "Yes, a postcard of the real product or place", "Two seconds after the story: a real photo with the brand's name and what it is. The viewer sees that it exists. No web address, no sales line"),
             option("no", "No end card", "Each film ends on its story. Feels least like an ad, but fewer people remember the name")], "no"))
     return out
 
@@ -210,6 +212,7 @@ def tidy(o, h):
     check(o.get("formats_from") in (None, "", *FROM), "formats_from is one of " + ", ".join(FROM))
     check(o.get("formats") is None or type(o["formats"]) is int and o["formats"] > 0, "formats is a whole number")
     check(o.get("end_card") in (None, "", "no", "yes"), "end_card is yes or no")
+    check(o.get("shape") in (None, "", *first_set.SHAPES), "shape is one of " + ", ".join(first_set.SHAPES)); check(o.get("first_set") in (None, "", "no", "yes"), "first_set is yes or no")
     tongue = str(o.get("market") or "").partition(",")[2].strip()
     check(not tongue or re.match(r"\W*(english|hindi|hinglish|no words)\b", tongue, re.I), f'The narrator speaks English, Hindi and Hinglish only, not {tongue}. Ask the user now: films in English, or films in which nobody speaks (market "{str(o.get("market")).partition(",")[0]}, no words")')
     refs = o.setdefault("references", [])
@@ -239,10 +242,19 @@ def tidy(o, h):
     return o
 
 
+def covers(o, what):
+    """Whether the person left this to the skill. An order agreed before "decide_covers" existed handed over everything."""
+    if not text(o.get("decide")):
+        return False
+    rows = o.get("decide_covers")
+    return rows is None or "all" in rows or what in rows
+
+
 def settle(o, h):
-    """The person said to decide: take every recommendation, one after another so each rests on the answers before it, and still show the plan."""
+    """The person said to decide: take every recommendation for what they left to us, one after another so each rests on the answers before it, and still show the plan."""
+    mine = {f for k, rows in HANDED.items() if covers(o, k) for f in rows}
     for _ in range(12):
-        open_ = questions(o, h)
+        open_ = [q for q in questions(o, h) if covers(o, "all") or q["field"] in mine]
         if not open_:
             break
         q = open_[0]
@@ -307,7 +319,7 @@ def site(link):
 
 def lines(o, h, slots):
     total, count = sum(o["videos"].values()), o["formats"]
-    big, free, plural = total > ONE_RUN, text(o.get("decide")), "s" * (total > 1)
+    big, free, picks, plural = total > ONE_RUN, covers(o, "all"), covers(o, "formats"), "s" * (total > 1)
     out = [f"{total} film{plural} for {o['brand']}: " + " and ".join(many(n, p) for p, n in o["videos"].items()) + "."]
     last = h["before"][0][1] if h["before"] else {}
     found = f" (name found on {site(o['product_source'])})" if text(o.get("product_source")) and o["product_source"] != "user" else ""
@@ -322,6 +334,9 @@ def lines(o, h, slots):
         if "campaign" in o["formats_from"] and "campaign" not in "+".join(rows):
             out.append(f"{NAMES[p]} has no past results, so nothing there is based on them.")
     out.append("Formats come from " + " and ".join(WHERE[s] for s in ("reference", "saved", "fresh", "campaign") if s in used) + ".")
+    kept = [f["name"] for f in h["ready"] if f.get("own") and f["platform"] in o["videos"] and f["days"] <= RECENT]
+    if kept and "saved" not in used and "reference" not in used:  # the brand's own strong formats are never left lying in silence
+        out.append(f"Already watched and strong for {o['brand']}: {', '.join(kept)}. Say so if some films should use them too.")
     if not big:
         for p, rows in slots.items():
             if len(set(rows)) > 1:
@@ -330,7 +345,7 @@ def lines(o, h, slots):
         out.append(f"Your reference: {r['link']}. I watch it fully and rebuild how it works and how it feels, never its characters, words or pictures." if r.get("link")
                    else f"The style '{r['style']}': {r['means']}. It sets the look, the formats still come from the line above.")
     if o["references"]:
-        out.append("Everything is built in 3D code, so a filmed or hand-made look comes as near as that allows.")
+        out.append("It is drawn in 3D code, unless you choose a bought look when I ask about the art style after the search.")
     if "fresh" in used:
         out.append("The scout opens public pages in a browser." + ("" if free else " Saying yes to this plan allows it."))
     if "campaign" in used:
@@ -343,23 +358,27 @@ def lines(o, h, slots):
         what = "them" if not ready else "the other one" if left == 1 else f"the other {left}"
         if ready:
             start += f" {both[0].upper() + both[1:]} {'is' if len(ready) == 1 else 'are'} already set."
-        out.append(start + ("" if o["stop"] == "scout" or left < 1 else f" I pick {what} and tell you why." if free else f" I pick {what} from what was found and tell you why. Say so now if you want to pick yourself."))
+        out.append(start + ("" if o["stop"] == "scout" or left < 1 else f" I pick {what} and tell you why." if picks else f" I pick {what} from what was found and tell you why. Say so now if you want to pick yourself."))
     else:
         out.append(f"{'The film follows' if total == 1 else 'Both films follow' if total == 2 else f'All {total} films follow'} your reference{'s' * (count > 1)}, nothing else is searched.")
+    if o["stop"] != "scout" and (total > 1 or o.get("shape")):
+        out.append(first_set.SHAPES[first_set.shape(o, o.get("results") or h["results"])] + ". Say so if you want another kind of set.")
+    if first_set.line(o, h.get("cfg")):
+        out.append(first_set.line(o, h.get("cfg")))
     if o.get("same_story"):
         out.append("One story for both platforms, told in a format that works on each.")
     if o.get("look"):
         out.append("The product on screen: " + ("simple 3D shapes with the name on it, not an exact copy of the real one" if o["look"] == "simple shapes" else
                    "its own pictures, which I look up on its own site" if o["look"] == "own files" else o["look"]) + ".")
     if big and o["stop"] != "scout":
-        out.append("That is too many for one go, so each format becomes its own job, made one after another without asking you. "
+        out.append("That is too many for one go, so each format becomes its own job. The jobs run side by side as far as this computer allows, without asking you. "
                    "One stuck film never stops another, and you can stop after any format.")
     out.append(dict(scout="Stops after the scout.", ideas="Stops at the ideas.",
         films="Goes up to finished films on this computer, all in one go and without stopping to ask. A film that fails its checks is fixed or replaced, so you get the number you asked for. Nothing is uploaded.")[o["stop"]])
     if o["stop"] == "films":
         out.append("You asked to approve every script: I wait for your yes on each one before I build it. That is the slow way, the films are then made one at a time and not in one go." if o.get("scripts") == "wait" else
                    "A 12 year old test reader and a fact checker read every script, not you, and what they find is decided the way you would. The voice is the free one. "
-                   + ("Each film ends with a two second card: the brand's name and what it is." if o.get("end_card") == "yes" else "No end card: each film ends on its story, or melts into about three seconds of the real place or thing with the name small below it, where that fits."))
+                   + ("Each film ends with a two second card: the brand's name and what it is." if o.get("end_card") == "yes" else "No end card: each film ends on its story, or melts into about three seconds of the real thing (a place, a product in use, an app on its screen) with the name small below it, where that fits."))
         if "instagram" in o["videos"] and "fresh" in o["formats_from"]:
             out.append("To see what works on Instagram I read it in the built-in browser: if it asks for a sign-in, that is yours to do once. Without it I look at Shorts instead and say so.")
         if re.search(r"(?<!no )(?<!not )\b(hindi|hinglish)\b", str(o.get("market") or ""), re.I) and not hears_hindi():
@@ -367,9 +386,9 @@ def lines(o, h, slots):
     if o["stop"] == "films" and os.name != "nt":
         out.append("Film making is set up for Windows only. On this computer I can go as far as the scout and the ideas: say so and I stop there, or run the same order on a Windows computer.")
     elif o["stop"] == "films" and lacking():
-        size = ", free, about 2 GB" if any("Renderer not set up" in x for x in lacking()) else ", small and free"
+        size = ", free, up to 3 GB" if any("Renderer not set up" in x for x in lacking()) else ", small and free"
         out.append(f"Making films here needs a one-time setup{size}. Saying yes to this plan lets me do it for you. If another folder on this computer already has it, "
-                   "tell me which and I use that instead. Scouting, ideas and scripts work without it.")
+                   "tell me which and I use that instead. Scouting and ideas work without it.")
     return out
 
 
@@ -401,7 +420,7 @@ def lacking():
 
 
 def changes(o):
-    rows = ["How many films, and for which platform", "The product or the country", "Where to stop: after the scout, at the ideas, or at finished films",
+    rows = ["How many films, and for which platform", "What kind of set: a test, variations of one film, a series, or stock", "The product or the country", "Where to stop: after the scout, at the ideas, or at finished films",
             "Where formats come from: a fresh scout, formats already watched, your own past results, or a mix" + (". A scout can be added to your reference" if o["references"] else ""),
             "How many different formats"]
     if "+" in o["formats_from"] and sum(o["videos"].values()) <= ONE_RUN:

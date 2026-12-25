@@ -1,7 +1,7 @@
 """The report of a batch: what was made, what was decided for the owner, what failed, what was paid for and what nobody checked."""
-import hashlib, json, time
+import hashlib, json, math, statistics, time
 from pathlib import Path
-import core
+import core, face, batch_facts, batch_landing, batch_pace, batch_remarks as M, batch_upstream as U, posted
 
 SKILL = Path(__file__).resolve().parents[1]
 OWN = ("SKILL.md", "README.md", "ready.py", "scripts/*.py", "adapters/*.py", "references/*.md", "studio-kit/*.mjs", "studio-kit/*.py", "studio-kit/src/*.tsx")
@@ -11,6 +11,12 @@ def rounds(film):
     """How often it was read and watched before it was good: one round and one check is the aim."""
     reads, seen = film.get("reads"), len(film.get("seen") or [])
     return f", script read {reads} {'time' if reads == 1 else 'times'}, film watched {seen} {'time' if seen == 1 else 'times'}" if reads and seen else ""
+
+
+def watched_whole(film):
+    """Somebody watched the film, and no remark that stands says something in it is broken."""
+    import batch_judge as V
+    return bool(film.get("seen")) and not V.broken(film.get("remarks") or []) and not M.has(film.get("remarks"), V.UNSEEN) and not any(M.starts(x, V.CARD) for x in film.get("remarks") or [])
 
 
 def understood(film):
@@ -24,20 +30,50 @@ def skill_mark():
     return {p.relative_to(SKILL).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for pattern in OWN for p in sorted(SKILL.glob(pattern)) if p.is_file()}
 
 
+def guard(home, films):
+    """How many AI jobs a batch may use before it stops itself. Twice what a film really took lately (the middle of the last ten finished films on this computer,
+    each with its share of all jobs of its run), and never less than sixty a film and ninety for the whole."""
+    rows = []
+    for path in (home / "runs").glob("*/batch/state.json"):
+        try:
+            made = json.loads(path.read_text(encoding="utf-8-sig"))["films"]; done = [path.parents[1] / "films" / (k + ".mp4") for k, f in made.items() if f.get("state") == "done"]
+            jobs = sum(1 for x in (path.parent / "jobs.jsonl").read_text(encoding="utf-8").splitlines() if x.strip())
+            rows += [(p.stat().st_mtime, jobs / len(made)) for p in done if p.is_file()]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return max(60 * films + 90, math.ceil(2 * films * statistics.median(n for _, n in sorted(rows)[-10:])) if rows else 0)
+
+
+def kept(self, films, path):
+    """The list of made films on this computer, one row for one film: the same run, slot and title is never written twice. A test's row stays out of "already made";
+    when the owner lifted the test, the film gets a row that counts."""
+    known = {}
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        try:
+            r = json.loads(line); known.setdefault((r["run"], r["slot"], r["title"]), []).append(bool(r.get("test")))
+        except (ValueError, KeyError, TypeError):
+            continue
+    test = core.is_test(self.cfg)
+    with path.open("a", encoding="utf-8") as out:
+        for f in films:
+            idea, had = f["idea"], known.get((self.root.name, f["slot"], f["idea"]["title"]))
+            if had and (test or not all(had)):
+                continue
+            row = dict(id=f"{self.root.name}/{f['slot']}/{f.get('idea_no', f['tries'])}", date=time.strftime("%Y-%m-%d"), brand=self.brief["brand"], run=self.root.name, slot=f["slot"], platform=f["platform"], title=idea["title"],
+                       subject=idea["subject"], turn=idea["turn"], ending=idea["ending"], format=self.cards[f["slot"]]["name"], kind=idea.get("kind") or "", look=str(self.cfg.get("look") or "bought") if self.paint else "3D high fidelity" if self.fine else "3D plain",
+                       voice=str(self.cfg.get("voice") or "free"), seconds=f.get("seconds"), landing_clip=(f.get("lands_on") or "the order's clip") if f.get("landed") else "", posted_id="", test=test, **posted.guess(f), **U.record(self, f))
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
 def write(self, t0):
     import batch
     HOME = batch.HOME  # the same home the batch works in
     films = self.mine; done = [f for f in films if f["state"] == "done"]
     before = [f for f in self.s["films"].values() if f["state"] == "done" and f not in films]  # made in an earlier sitting with --only: they belong into the list and the posting file as well
-    jobs = [json.loads(x) for x in (self.dir / "jobs.jsonl").read_text(encoding="utf-8").splitlines()] if (self.dir / "jobs.jsonl").is_file() else []
-    read = lambda name: [json.loads(x) for x in (self.dir / name).read_text(encoding="utf-8").splitlines()] if (self.dir / name).is_file() else []
+    jobs = batch_pace.rows_of(self.dir / "jobs.jsonl")
+    read = lambda name: batch_pace.rows_of(self.dir / name)  # a line a stop cut in two is left out
     core.write_json(self.root / "films/posting.json", {f["slot"]: dict(platform=f["platform"], file=f"{f['slot']}.mp4", seconds=f["seconds"], idea=f["idea"]["title"], **(f.get("post") or {})) for f in sorted(done + before, key=lambda f: f["slot"])}, replace=True)
-    made = HOME / "state/made.jsonl"; known = made.read_text(encoding="utf-8") if made.is_file() else ""
-    with made.open("a", encoding="utf-8") as out:
-        for f in done:
-            row = dict(brand=self.brief["brand"], run=self.root.name, slot=f["slot"], platform=f["platform"], title=f["idea"]["title"], subject=f["idea"]["subject"], turn=f["idea"]["turn"], ending=f["idea"]["ending"])
-            if json.dumps(row, ensure_ascii=False) not in known:
-                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    kept(self, done, HOME / "state/made.jsonl"); U.keep_names(self, done); face.keep(self, done)
     minutes = sum(j["seconds"] for j in jobs) / 60
     lines = [f"# Batch {self.root.name}: {len(done)} of {len(films)} films made", "",
              f"This sitting: {(time.time() - t0) / 60:.0f} min on the clock. All sittings: {len(jobs)} AI jobs ({len(jobs) / max(1, len(done)):.1f} a finished film), "
@@ -45,13 +81,27 @@ def write(self, t0):
     if self.stop:
         lines += [f"PAUSED, nothing is broken: {self.stop}", "Start the same command again. It goes on where it stopped.", ""] if self.paused else \
                  [f"STOPPED: {self.stop}", "Start the same command again once: it goes on where it stopped. If it stops the same way again, a part of the skill is broken and is fixed in a separate job, never during a run.", ""]
-    lines += ["## Films", ""] + [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, idea {f['tries']} of its slot): {f.get('post', {}).get('title') or f['title']}{understood(f)}{rounds(f)}" for f in done]
-    lines += [f"- {f['slot']}: NOT made, {f.get('why') or 'it ran out of ideas'}. See the decisions below" if f["state"] == "short" else f"- {f['slot']}: NOT made, stopped at: {f['state']}"
+    lines += ["## Films", ""] + [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, idea {f['tries']} of its slot): {f.get('post', {}).get('title') or f['title']}{understood(f)}{rounds(f)}" + (f". ITS TITLE OR CAPTION: {f['post_said']}" if f.get("post_said") else "") for f in done]
+    lines += [f"- {f['slot']}: NOT made, {f.get('why') or 'it ran out of ideas'}. See the decisions below" if f["state"] == "short" else f"- {f['slot']}: {f['waits']}" if f.get("waits") else f"- {f['slot']}: NOT made, stopped at: {f['state']}"
               for f in films if f["state"] != "done"]
     lines += [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, made in an earlier sitting): {(f.get('post') or {}).get('title') or f['title']}" for f in before]
-    said = [(f["slot"], x) for f in done + before for x in f.get("remarks") or []]
+    lines += batch_pace.report(self, jobs, done + before)
+    known = [(f["slot"], batch_facts.in_words(core.read(self.root / "films" / f"{f['slot']}.facts.json"))) for f in done + before if (self.root / "films" / f"{f['slot']}.facts.json").is_file()]
+    if known: lines += ["", "## Measured, as hints", ""] + [f"- {k}: {x}" for k, x in known if x]
+    lines += batch_landing.report(self, done + before) + U.report(self, done + before)
+    back = [(f["slot"], f["said_back"]) for f in done + before if f.get("said_back")]
+    if back:
+        lines += ["", f"## Whose film was it? One stranger saw each among others. Wanted: {self.brief.get('campaign_goal') or 'not said'}. {self.brief.get('takeaway') or ''}".rstrip(), ""]
+        lines += [f"- {k}: " + (f"took it for {x['kind'] or 'something they could not name'}; it has: {x['has'] or 'nothing they remember'}; would type: {x['type'] or 'nothing'}" if x["noticed"] else "did not notice that it was made for anybody") for k, x in back]
+    picked = [(f["slot"], x) for f in done + before for x in f.get("seats") or []]
+    if picked: lines += ["", "## A buyer and the brand's owner looked at the whole order", ""] + [f"- {k}: {x}" for k, x in picked]
+    said = [(f["slot"], x) for f in done + before for x in M.texts(f.get("remarks"))]
+    whole = [f["slot"] for f in done + before if watched_whole(f)]
     if said:
-        lines += ["", "## What viewers still said about the films that went out. Nobody found anything broken in them: look and decide", ""] + [f"- {k}: {x[:700]}" for k, x in said]
+        lines += ["", "## What viewers still said about the films that went out: tried, and left" if self.build["route"] else "## What viewers still said about the films that went out: look and decide", ""] + [f"- {k}: {x[:700]}" if len(x) <= 700 or M.STAYED not in x else f"- {k}: {x.split(M.STAYED)[0][:450]} ...{M.STAYED}{x.split(M.STAYED, 1)[1][:400]}" for k, x in said]
+        if whole: lines += ["", f"Watched, and nobody found anything broken in: {', '.join(whole)}."]
+    gone = [(f["slot"], x) for f in done + before for x in {t["text"]: t for t in f.get("trail") or []}.values() if x["text"] not in " ".join(M.texts(f.get("remarks")))]
+    if gone: lines += ["", "## Said of an earlier version, and not said again of the one that goes out", ""] + [f"- {k}: {x['text'].split('. Do: ')[0][:300]} ... What was done: {x['what'][:200]}" for k, x in gone]
     agreed = self.root / ".work/agreed.json"
     planned, used = int((core.read(agreed).get("order") or {}).get("formats") or 0) if agreed.is_file() else 0, len({c["group"] for c in self.cards.values()})
     if used < planned and len(self.cards) >= planned:
@@ -60,6 +110,8 @@ def write(self, t0):
     lines += ["", "## Faults written down", ""] + ([f"- {x['film']}: {x['fault'][:200]}" for x in read("faults.jsonl")] or ["- none"])
     if str(self.cfg.get("art_style_by") or "").strip():
         lines.append(f"- The look ({str(self.cfg.get('art_style'))[:120]}) was chosen for you, not by you: {str(self.cfg['art_style_by'])[:300]}")
+    gone = batch_pace.cut(self)
+    if gone: lines += ["", "## AI jobs that began and left no answer (cut, failed or stopped by a limit)", ""] + gone
     lines += clock(jobs, read("steps.jsonl"), len(done))
     paid = {}
     for x in read("spend.jsonl"):
@@ -74,17 +126,17 @@ def write(self, t0):
     if aside.is_file():
         lines += ["", "## Lines the voice maker's own word filter refused, bought again without that filter", ""] + ["- " + x for x in dict.fromkeys(aside.read_text(encoding="utf-8").splitlines()) if x.strip()]
     lines += ["", "## Not checked", "", "- Nobody heard the voice, the music or the effects. The words were checked by speech to text, the loudness was measured.",
-              "- The viewers are AI readers told to be 12 years old. They saw small still pictures, one a second, and the words, never the moving film with its sound. Only a person can say how it really feels.",
-              "- The titles, descriptions and hashtags were written by one writer and read once by one blind reader; what that reader stopped at was written again once and is listed above. Dashes and web addresses were removed by rule.",
+              "- The viewers are AI readers told to be 12 years old. " + ("They saw still pictures of the whole film, closer together at its start and near its end, and the words, never the moving film with its sound." if self.build["eyes"] else "They saw small still pictures, one a second, and the words, never the moving film with its sound.") + " Only a person can say how it really feels.",
+              "- The titles, descriptions and hashtags were written by one writer and read once by one blind reader; what that reader stopped at was written again once and is listed above" + (", and the new words were read once more" if "title_again" in self.build["readers"] else ", and nobody read the new words") + ". Dashes and web addresses were removed by rule.",
               "- Nothing was uploaded. " + team_list(self)]
-    before, now = getattr(self, "skill", None), skill_mark()
-    edited = sorted(k for k in set(before or {}) | set(now) if (before or {}).get(k) != now.get(k)) if before is not None else []
+    was, now = getattr(self, "skill", None), skill_mark()
+    edited = sorted(k for k in set(was or {}) | set(now) if (was or {}).get(k) != now.get(k)) if was is not None else []
     if edited:  # by this run or by somebody else at the same time: either way a person must look before the next run
         lines += ["", "## The skill's own files changed while this ran", "", "A run never edits the skill. These changed between its start and its end; if nobody was working on the skill at the same time, undo them and report it:", ""] + ["- " + k for k in edited[:40]]
-    if getattr(self, "card", False):
-        lines.insert(lines.index("## Not checked") + 2, "- The end card was added by code after the viewer saw the film: nobody looked at it.")
+    if getattr(self, "card", False) and any(not f.get("card_seen") for f in done + before):
+        lines.insert(lines.index("## Not checked") + 2, "- The end card was added by code after the viewer saw the film: nobody looked at it" + (" in " + ", ".join(f["slot"] for f in done + before if not f.get("card_seen")) if any(f.get("card_seen") for f in done + before) else "") + ".")
     (self.root / "films/report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return dict(state="PAUSED" if self.paused else "STOPPED" if self.stop else "DONE" if len(done) == len(films) else "SHORT", made=len(done), asked=len(films), report=str(self.root / "films/report.md"), films=str(self.root / "films"),
+    return dict(state="PAUSED" if self.paused else "STOPPED" if self.stop else "DONE" if len(done) == len(films) else "WAITS" if any(f.get("waits") for f in films) else "SHORT", made=len(done), asked=len(films), report=str(self.root / "films/report.md"), films=str(self.root / "films"),
                 **({"fault": self.stop} if self.stop else {}))
 
 
@@ -104,11 +156,13 @@ def clock(jobs, steps, done):
     for j in jobs:
         name = "AI: " + j["role"].replace(" again", "")
         n, sec, wait = rows.get(name, (0, 0, 0)); rows[name] = (n + 1, sec + j["seconds"], wait)
-    for x in steps:
+    stood = {}
+    for x in [x for x in steps if x.get("wait_for")]: n, sec = stood.get(x["wait_for"], (0, 0)); stood[x["wait_for"]] = (n + 1, sec + (x.get("lasted") or 0))
+    for x in [x for x in steps if not x.get("wait_for")]:
         n, sec, wait = rows.get(x["step"], (0, 0, 0)); rows[x["step"]] = (n + 1, sec + x["seconds"], wait + x.get("waited", 0))
     if not rows:
         return []
     out = ["", "## Where the time went", "", "Added up over all films, so with several films at once it is more than the clock time. Waiting = standing in line for a step other films were using.", ""]
     for name, (n, sec, wait) in sorted(rows.items(), key=lambda r: -(r[1][1] + r[1][2])):
         out.append(f"- {name}: {n} times, {sec / 60:.1f} min" + (f", plus {wait / 60:.1f} min waiting" if wait >= 30 else "") + (f" ({sec / 60 / done:.1f} min a finished film)" if done else ""))
-    return out
+    return out + [f"- Films stood in line for {what}: {n} times, {sec / 60:.1f} min (not work)" for what, (n, sec) in sorted(stood.items(), key=lambda r: -r[1][1]) if sec >= 30]

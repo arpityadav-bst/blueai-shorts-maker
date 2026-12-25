@@ -9,6 +9,7 @@ TAGS = ("subject","decision","emotion","hook","reversal","payoff")
 def bind(run):
     run.stage("ideas")
     import order
+    from batch_parts import facts_id
     first = not (run.root/"binding.json").exists()
     if first:
         order.followed(run)
@@ -30,13 +31,15 @@ def bind(run):
         c=slot["direction"]
         for src in slot["source_mode"].split("+"):
             options=advice["platforms"][slot["platform"]][src]
-            if not options or c[src]!=options[0]["format"]:
+            import trial
+            tried = trial.ranked(run, advice, slot["platform"], src, options) if options and src != "reference" else options  # where the formats were tried on this brand, that order is the one a film departs from
+            if first and (not tried or c[src]!=tried[0]["format"]):  # what is bound was checked when it was bound: a date that passed since then changes no order under a film
                 require(c,"departure",key)
         for pid in slot.get("premises", {}):
             check(owner.setdefault(pid, slot["pair"]) == slot["pair"], "Shared premise assigned twice")
         slot["brief_id"] = brief_id
         stable(run.folder(key) / "slot.json", slot)
-    stable(run.root / "binding.json", dict(request=digest(run.req), slots={k:digest(x) for k,x in slots.items()},studied=study,**({"passed_over":left} if left else {})) if first else run.load("binding.json"))
+    stable(run.root / "binding.json", dict(request=digest(run.req), slots={k:digest(x) for k,x in slots.items()},studied=study,facts_id=facts_id(read(run.brief)),**({"passed_over":left} if left else {})) if first else run.load("binding.json"))
     return {k:dict(source=v["source_mode"], seconds=v["direction"]["seconds"],recipe=v["recipe"],
                    observed=v["observed_seconds"],reason=v["direction"]["reason"]) for k,v in slots.items()}
 

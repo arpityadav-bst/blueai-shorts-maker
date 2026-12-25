@@ -13,7 +13,7 @@ import json, re, shutil, statistics, subprocess, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-import batch_clear as C, batch_film as F, batch_jobs as J
+import batch_clear as C, batch_film as F, batch_jobs as J, batch_remarks as M
 
 FIRST, CHECK = 3, 1  # strangers at the first look, and after a mending
 LONG = 1800  # letters of what strangers told that go to the maker
@@ -58,7 +58,7 @@ Put remarks together that come from the same cause, also when they sound differe
 - "remarks": the numbers of all remarks behind it. Every number stands under exactly one cause.
 - "where": the beats and seconds.
 - "cause": one plain sentence: what in the video makes people stumble. Not what they said, but why.
-- "do": one plain sentence: the smallest change that removes the cause for good. When several people stumbled there, or a remark says "Said again", one more explaining line has already failed or will fail: that part goes, or is told with another picture. Never make the video longer to explain something.
+- "do": one plain sentence: the smallest change that removes the cause for good. When several people stumbled there, or a remark says "Said again", one more explaining line rarely helps: usually that part goes, or is told with another picture, and the video gets no longer.
 - "habit": the same mistake said so that it helps somebody who makes a completely different video: no name, no thing and no place of this one. One of these, word for word, when it fits:
 {known}
   Else one new short sentence. Empty when it is a slip that only this video could have.
@@ -101,21 +101,22 @@ def one_list(self, film, by_reader, kind):
 def verdict(self, film, given, bar, kind, never=()):
     """What several strangers found together. given: for each one the marks and remarks, whether it stopped for them, whether they would send it, and lines about what they saw.
     Returns how much of the story arrived, one list for the maker, and whether somebody would send it."""
-    key = film["key"]; shares, lines = [], []
+    key, beats = film["key"], film.get("beats"); shares, lines = [], []
+    line = lambda words, ask: M.record(words, beats, said_by=sum(bool(ask(g)) for g in given))  # how many of them it was
     for g in given:
         share, told = C.findings(key, g["marks"], 0); shares.append(share); lines.append([*g.get("saw", []), *told])
     share = round(statistics.median_high(shares), 2)  # of two, the one who understood more: one alone who is lost never outvotes one who got it
-    found = list(dict.fromkeys(never))
+    found = M.records(dict.fromkeys(never), beats)
     if share < bar:  # the questions that most of them missed
         missed = [q for i, q in enumerate(C.questions(key), 1) if sum(not str((g["marks"]["marks"].get(str(i)) or {}).get("got")).strip().lower().startswith("yes") for g in given) * 2 >= len(given)]
         vital = [q for q in missed if J.yes(q.get("vital"))] or missed or C.questions(key)
-        found.append(f"{C.LOST}: " + " / ".join(f"{q['ask']} It should be: {q['answer']}" for q in vital)[:900])
+        found.append(line(f"{C.LOST}: " + " / ".join(f"{q['ask']} It should be: {q['answer']}" for q in vital)[:900], lambda g: C.score(key, g["marks"]["marks"])[0] < bar))
     if most([g["stopped"] for g in given]):
-        found.append("The story does not finish: the last picture must answer the first one" if kind == "script" else "The story felt stopped in the middle: the last picture must answer the first one and be held")
-    for line in dict.fromkeys(x for g in given for x in g.get("whole", [])):  # what is said about the whole film counts when most of them say it
-        if most([line in g.get("whole", []) for g in given]): found.append(line)
+        found.append(line("The story does not finish: the last picture must answer the first one" if kind == "script" else "The story felt stopped in the middle: the last picture must answer the first one and be held", lambda g: g["stopped"]))
+    for said in dict.fromkeys(x for g in given for x in g.get("whole", [])):  # what is said about the whole film counts when most of them say it
+        if most([said in g.get("whole", []) for g in given]): found.append(line(said, lambda g: said in g.get("whole", [])))
     sent = [g["sent"] for g in given if g["sent"] is not None]
-    return share, found + one_list(self, film, lines, kind), (sum(sent) * 2 >= len(sent)) if sent else None
+    return share, found + M.records(one_list(self, film, lines, kind), beats), (sum(sent) * 2 >= len(sent)) if sent else None
 
 
 # ---- what strangers stumble over again and again
@@ -199,20 +200,25 @@ def moments(beats, frames, most_=32):
     return out if len(out) <= most_ else [out[round(i * (len(out) - 1) / (most_ - 1))] for i in range(most_)]
 
 
-def eyes(self, film, folder, frames, beats):
-    """What two strangers do not recognise, or find wrong, in still pictures without words. Lines for whoever draws the film. It never costs a film: when nobody could look, the film goes on to its viewers."""
+def eyes(self, film, folder, frames, beats, only=None, passed=None):
+    """What two strangers do not recognise, or find wrong, in still pictures without words. Lines for whoever draws the film. It never costs a film: when nobody could look, the film goes on to its viewers.
+    only: the numbers of the beats whose pictures are shown. passed: takes what is about the drawn people or the place itself, which no shot list can change."""
     key, room = film["slot"], Path(tempfile.mkdtemp(prefix="stills-"))
     try:
-        files = F.bare(folder, key, moments(beats, frames), room)
+        some = [b for i, b in enumerate(beats, 1) if only is None or b.get("n", i) in only]
+        files = F.bare(folder, key, moments(beats, frames) if only is None else moments(some, frames), room)
         def look():
             got = self.jobs.ask("eyes", key, EYES.format(files=", ".join(files)), ["pictures"], kind="reader", folder=room, tools="Read", blind=True)
             return got["pictures"] if J.yes(got.get("opened")) and isinstance(got["pictures"], dict) and got["pictures"] else None
         seen = many(look, 2)
         if not seen:
             return []
-        rows = "\n".join(f"{b['start_s']:.1f} to {b['end_s']:.1f} s: {b['show']}" + (f' (words over it, taken away here: "{b["written"]}")' if b.get("written") else "") for b in beats)
+        rows = "\n".join(f"{b['start_s']:.1f} to {b['end_s']:.1f} s: {b['show']}" + (f' (words over it, taken away here: "{b["written"]}")' if b.get("written") else "") for b in some)
         if moved(beats, frames): rows = f"(The film was drawn {frames / F.FPS:.0f} s long, so these seconds are only roughly right: go by the order of the beats, and never call a picture wrong because of its second.)\n" + rows
-        got = self.jobs.ask("eyes marker", key, EYES_MARK.format(beats=rows, seen="\n".join(f"STRANGER {i}: {json.dumps(x, ensure_ascii=False)}" for i, x in enumerate(seen, 1))), ["faults"], kind="reader", blind=True)["faults"]
+        got = self.jobs.ask("eyes marker", key, EYES_MARK.format(beats=rows, seen="\n".join(f"STRANGER {i}: {json.dumps(x, ensure_ascii=False)}" for i, x in enumerate(seen, 1))) + (DRAWING if passed else ""), ["faults"], kind="reader", blind=True)["faults"]
+        if passed and isinstance(got, list):
+            passed([f"at {x.get('second')} s: {str(x.get('taken_for')).strip()[:200]}" for x in got if isinstance(x, dict) and str(x.get("about") or "").strip().lower().startswith("draw") and str(x.get("taken_for") or "").strip()])
+            got = [x for x in got if not (isinstance(x, dict) and str(x.get("about") or "").strip().lower().startswith("draw"))]
         lines = [f"at {x.get('second')} s: {str(x.get('taken_for')).strip()[:200]}" + (f" (it should be: {str(x['meant']).strip()[:160]})" if str(x.get("meant") or "").strip() else "") + (" Both of them." if str(x.get("people")).strip() == "2" else "")
                  for x in (got if isinstance(got, list) else []) if isinstance(x, dict) and str(x.get("taken_for") or "").strip()][:30]
         if lines:
@@ -226,18 +232,26 @@ def eyes(self, film, folder, frames, beats):
         shutil.rmtree(room, ignore_errors=True)
 
 
+DRAWING = """
+
+Add to each fault "about": "placing" when it is about who stands or moves where, what hides what, how large something is in the picture, or a thing that was made for this one story; "drawing" when it is about how a person, an animal, the place or the product itself is drawn, wherever it stands."""
+
+
 def stood_out(lines):
     return ("\nSTRANGERS looked at still pictures of your film without its words. The words do not excuse a picture nobody can read. Mend each of these in the picture itself (a plainer shape, bigger, another side, its everyday surroundings, out of the way), or leave it only when it is surely wrong:\n- " + "\n- ".join(lines) + "\n") if lines else ""
 
 
 # ---- what worked stays
-def differs(old, folder, wanted, limit=7.0):
-    """The seconds that look different from the version strangers saw, measured on the frames that were drawn. Empty when they cannot be compared."""
+def differs(old, folder, wanted, limit=7.0, was=None):
+    """The seconds that look different from the version strangers saw, measured on the frames that were drawn. Empty when they cannot be compared.
+    was: for each frame the one of the old version that shows the same moment, when the lengths of beats changed."""
     from PIL import Image, ImageChops, ImageStat
     temp = Path(tempfile.mkdtemp(prefix="same-")); out = []
     try:
         wanted = [n for n in sorted(set(wanted)) if (folder / "out/look" / f"f{n:04d}.jpg").is_file()]  # only as many as were drawn
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(old), "-vf", "select='" + "+".join(f"eq(n\\,{n})" for n in wanted) + "',scale=54:96", "-fps_mode", "passthrough", str(temp / "%03d.png")], check=True)
+        old_of = lambda n: (was or {}).get(n, n)
+        if was: wanted = [n for n in {old_of(n): n for n in wanted}.values() if n in was]  # one picture for each old frame, or the two rows would not lie side by side
+        subprocess.run(["ffmpeg", "-v", "error", "-i", str(old), "-vf", "select='" + "+".join(f"eq(n\\,{old_of(n)})" for n in wanted) + "',scale=54:96", "-fps_mode", "passthrough", str(temp / "%03d.png")], check=True)
         for n, was in zip(wanted, sorted(temp.glob("*.png"))):
             now = Image.open(folder / "out/look" / f"f{n:04d}.jpg").convert("L").resize((54, 96), Image.BILINEAR)
             if ImageStat.Stat(ImageChops.difference(Image.open(was).convert("L"), now)).mean[0] > limit: out.append(round(n / F.FPS, 1))
@@ -248,9 +262,32 @@ def differs(old, folder, wanted, limit=7.0):
     return out
 
 
+def same_moment(old, new, wanted):
+    """{frame of the new film: the frame of the old one at the same place of the same beat}. Beats that only one of them has are left out."""
+    was, out = {b.get("n", i): b for i, b in enumerate(old, 1)}, {}
+    for i, b in enumerate(new, 1):
+        o = was.get(b.get("n", i)); a, z = round(b["start_s"] * F.FPS), round(b["end_s"] * F.FPS)
+        if not o: continue
+        x, y = round(o["start_s"] * F.FPS), round(o["end_s"] * F.FPS)
+        out.update({n: min(y - 1, x + (n - a if y - x == z - a else round((n - a) * (y - x) / max(1, z - a)))) for n in wanted if a <= n < z})
+    return out
+
+
+def changed(self, film, folder, wanted):
+    """The seconds of the drawn frames that look different from the last version that was watched, beat by beat, also when beats have another length. The film before its landing is compared."""
+    import batch_versions as VS
+    att, old = self.folder(film), (film.get("seen") or [None])[-1]
+    if not old: return []
+    bare = att / old["video"].replace("video-", "plain-"); file = bare if bare.is_file() else att / old["video"]; beats = (VS.whole(att, VS.number(old["video"]))[1] or {}).get("beats") or film["beats"]
+    return differs(file, folder, wanted, was=same_moment(beats, film["beats"], sorted(set(wanted)))) if file.is_file() else []
+
+
 def kept(self, film, folder, wanted, frames):
     """After a mending: which seconds changed, so that the maker puts back what nobody had asked to change."""
     old = (film.get("seen") or [None])[-1]
+    if old and (getattr(self, "build", None) or {}).get("short_check"):
+        rows = changed(self, film, folder, wanted)
+        return ("\nMEASURED: these pictures look different from the version that was watched, at second " + ", ".join(map(str, rows)) + ". Is each of these changes there because of a remark? What had worked and changed by accident goes back to how it was.\n") if rows else ""
     if not old or old.get("frames") != frames or not (self.folder(film) / old["video"]).is_file():
         return ""  # another length: every second moved, nothing can be compared
     rows = differs(self.folder(film) / old["video"], folder, wanted)
@@ -277,10 +314,10 @@ def look(self, film, desk, key, frames, rounds):
             faults = "\n".join(x for x in (F.measure(folder, key, frames, card["platform"], advice=flat), *flat) if x)
             names = F.draw(folder, key, wanted, desk, card["platform"])
         except J.Fault as error:  # it builds but breaks while drawing: back to its writer, the round is used
-            self.jobs.run("scene repair", film["slot"], J.BROKEN.format(error=error), folder=desk, tools=tools, resume=film["session"]); continue
+            self.jobs.run("scene repair", film["slot"], J.BROKEN.format(error=error), folder=desk, tools=tools, resume=film.get("session")); continue
         odd = eyes(self, film, folder, frames, film["beats"]) if n < 2 else []  # the first drawing, and the one after its mending
         words, _ = self.jobs.run("scene look", film["slot"], J.LOOK.format(names=", ".join(names), faults=(("\nMEASURED: " + faults + "\n") if faults else "") + (kept(self, film, folder, wanted, frames) if not n else "") + stood_out(odd)),
-                                 folder=desk, tools=tools, resume=film["session"])
+                                 folder=desk, tools=tools, resume=film.get("session"))
         if words.strip().upper().startswith("DONE"):
             break
     if flat:  # advice is never a reason to lose a film, but the report says it

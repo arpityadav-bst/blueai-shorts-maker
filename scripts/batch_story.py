@@ -28,7 +28,8 @@ def kind(idea):
     return word if word in KINDS else "other"
 
 
-def ideas(card, brief, taste, count, avoid, world="", drawn=True, lessons=""):
+def ideas(card, brief, taste, count, avoid, world="", drawn=True, lessons="", up=None, home=None, won=""):
+    parts = up.form({**BASE, **MORE}) if up else {**BASE, **MORE}  # up: the switch "upstream" (batch_upstream.py)
     return f"""Write {count} ideas for short vertical videos for {card['platform']}, in a way of telling that was watched and works right now.
 
 THE BRAND
@@ -46,12 +47,12 @@ WHAT THE OWNER WANTS
 
 ALREADY MADE OR TAKEN, do not come near these
 {json.dumps(avoid, ensure_ascii=False, indent=1)}
-{(chr(10) + "WHY THE LAST ROUND WAS NOT GOOD ENOUGH, in the words of the one who picks. Do not write those again, learn what was missing:" + chr(10) + lessons + chr(10)) if lessons else ""}
+{(chr(10) + "WHY THE LAST ROUND WAS NOT GOOD ENOUGH, in the words of the one who picks. Do not write those again, learn what was missing:" + chr(10) + lessons + chr(10)) if lessons else ""}{up.ideas(card["platform"], home) if up else ""}{won}
 Surprise us. The way of telling shows what makes people stop right now: take its engine, then go somewhere nobody expects. An idea that breaks a habit below and makes you laugh, hurt or argue is worth more than ten that obey.
 
 What usually helps (habits, not rules):
 - "kind" is one of: {'; '.join(f"{k} = {v[0]}" for k, v in KINDS.items())}. The way of telling above has a kind of its own: say which as "format_kind". Most ideas keep it, because that is what works right now. The others go wherever the same way of telling can carry them.
-- Each idea is about one exact thing that people of this audience really send each other or argue about, not just "a family on a trip".
+- Each idea is about one exact thing that people of this audience really send each other or argue about, not just "a family at dinner".
 - Fill in the parts every idea has, and those of its own kind that the story really uses: {'; '.join(f"{k}: {', '.join(v[1])}" for k, v in KINDS.items() if v[1])}. Leave the others empty.
 - A choice shows its sides, each with its price, and leaves the viewer wanting to take one.
 - "brand_job": what the brand really does in the story, in a way that fits any product: the thing they want, the place where it turns, what helps, the proof. It may arrive in the middle, when the story turns. A test: afterwards, would a stranger remember this brand and one reason to want it?
@@ -62,9 +63,9 @@ What usually helps (habits, not rules):
 The only hard lines:
 - The story closes, or ends on a question the viewer can answer at once.
 - The brand's job rests on one of the true things.
-{("- " + J.CANNOT + chr(10)) if drawn else ""}- No human children (also not in a memory; a young animal or creature is fine), no robot or mascot standing for an AI, no other brand, no famous character, no price, offer or earning of the brand and no money amount (only when the product itself is about money may a made-up everyday sum stand in the story), no web address.
-
-Shape: {{"format_kind":"the kind of the way of telling above","ideas":[{{"id":"short-slug","title":"working title","subject":"who or what it is about","kind":"one of the kinds","fact":"id of the true thing the brand's job rests on",{','.join(f'"{k}":"{v}"' for k, v in {**BASE, **MORE}.items())},"turn":"what changes, and why only here","ending_device":"two or three words for the kind of ending","words":"none, few or told"}}]}}"""
+- No human children (also not in a memory; a young animal or creature is fine), no robot or mascot standing for an AI, no other brand, no famous character, no price, offer or earning of the brand and no money amount (only when the product itself is about money may a made-up everyday sum stand in the story), no web address.
+{(chr(10) + "What comes out badly here: " + J.CANNOT + chr(10)) if drawn else ""}
+Shape: {{"format_kind":"the kind of the way of telling above","ideas":[{{"id":"short-slug","title":"working title","subject":"who or what it is about","kind":"one of the kinds","fact":"id of the true thing the brand's job rests on",{','.join(f'"{k}":"{v}"' for k, v in parts.items())},"turn":"what changes, and why only here","ending_device":"two or three words for the kind of ending","words":"none, few or told"{up.NAMES if up else ""}}}]}}"""
 
 
 def missing(idea):
@@ -72,7 +73,7 @@ def missing(idea):
     return [k for k in ("want", "ending", "brand_job") if len(str(idea.get(k) or "").split()) < 2]
 
 
-def pick(card, rows, taste, count):
+def pick(card, rows, taste, count, up=None):
     most = max(count, math.ceil(len(rows) / KEEP))
     return f"""You are hard to please: you scroll past nearly everything. {len(rows)} video ideas are below, and at most {most} of them get made for {card['platform']}. Most of them are not good enough. That is normal.
 
@@ -90,9 +91,9 @@ For every idea:
 - "story": yes or no. Does something begin and does the end answer it (or leave you wanting to take a side)? Whatever its shape: a shape you have never seen before is no fault.
 - "repeat": "new", "series" (the same people on purpose, a new want: fine) or "repeat" (the same want, turn and end as something in near or as a better idea in this list).
 - "reason": one plain sentence, the weakest point first.
-Then rank at most {most} ideas, best first, by what you would really want to see. The numbers are notes, they do not decide: an odd idea that got under your skin goes before a neat one with better numbers. Leave out every one with story no, every repeat, those you would scroll past, those you would have to watch twice to understand, and those where the brand is only a sign in the background. A shorter list, or an empty one, is a good answer.
+{up.picker() if up else ""}Then rank at most {most} ideas, best first, by what you would really want to see. The numbers are notes, they do not decide: an odd idea that got under your skin goes before a neat one with better numbers. Leave out every one with story no, every repeat, those you would scroll past, those you would have to watch twice to understand, and those where the brand is only a sign in the background. A shorter list, or an empty one, is a good answer.
 
-Shape: {{"verdicts":{{"idea id":{{"send":0,"comment":0,"brand":0,"clear":0,"story":"yes or no","repeat":"new, series or repeat","reason":""}}}},"ranking":["idea ids, best first"]}}"""
+Shape: {{"verdicts":{{"idea id":{{"send":0,"comment":0,"brand":0,"clear":0,"story":"yes or no","repeat":"new, series or repeat","reason":""{up.PICKED if up else ""}}}}},"ranking":["idea ids, best first"]}}"""
 
 
 def number(value):
@@ -142,10 +143,11 @@ def people(root, platform, picks):
     return out
 
 
-def together(groups, taste, sisters=()):
+def together(groups, taste, sisters=(), up=None):
     """The formats wrote and picked side by side and could not see each other. One look at all of them: two films of one order must never be the same film."""
+    keep = ("id", "title", "kind", "words", "subject", "want", "turn", "ending", "brand_job", "fact") + (("first_picture", "comment", "lands_on", "only_here") if up else ())
     rows = {g: dict(films=want, how_it_works=card["format"].get("structure_basis") or card["format"].get("payoff"), voice=card["format"].get("voice"),
-                    ideas=[{k: i.get(k) for k in ("id", "title", "kind", "words", "subject", "want", "turn", "ending", "brand_job", "fact")} for i in pool]) for g, (card, want, pool) in groups.items()}
+                    ideas=[{k: i.get(k) for k in keep} for i in pool]) for g, (card, want, pool) in groups.items()}
     others = "\nALREADY CHOSEN IN OTHER PARTS OF THIS ORDER, each with its kind. These stay: an idea that is the same film as one of them has to go\n" + "\n".join("- " + x[:400] for x in sisters) + "\n" if sisters else ""
     return f"""Several short videos of one order will be posted next to each other. The ideas below were chosen format by format, and nobody has looked at them together yet.
 
@@ -158,7 +160,7 @@ THE FORMATS, each with its ideas, best first, and how many films it makes
 A person who sees them on one evening must not say "they made that one already". Two ideas are the same film when the everyday problem and the way it is solved are alike, also with other animals or another title, or when the same part of the brand solves both in the same way. Then keep the one that is stronger or fits its format better, and name the other one.
 - "same": every idea that has to go, with the id of the one it repeats and why. Empty when all of them differ.
 - "order": for each format its remaining ideas, best first. First comes the one that shows best what this format is good at and that makes the whole set the most varied: other feelings, other parts of the brand, other places and light. No kind should make more than half of the whole order while another good idea is left.
-
+{up.TOGETHER if up else ""}
 Shape: {{"same":{{"idea id":"same as idea id: why"}},"order":{{"format":["idea ids, best first"]}}}}"""
 
 

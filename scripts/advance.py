@@ -47,7 +47,21 @@ def observations(w):
         for p in run.req["platforms"]:
             if not batch_film.clips(run.b,run.root,p):  # a note, it stops nothing
                 recommendations["real_shot"]=("The brief has no real clip of the place or product"+(", so films end on a real photo with a slow camera." if batch_film.photos(run.b,run.root,p) else
-                    " and no real photo either, so films end without the real thing.")+" Look for one now, on the brand's own site or account: adapters/brand_clip.py RUN LINK ... (or adapters/brand_photos.py)")
+                    " and no real photo either, so films end without the real thing.")+" Look for one now, on the brand's own site or account: for a place a clip of the place, for a thing you hold the real thing in use in a hand, for an app or a site a clean recording of its real screen doing what the story is about (no person's data, no web address), for a service its real result. adapters/brand_clip.py RUN LINK or FILE ... (or adapters/brand_photos.py). A film may also end without one")
+    if w.intent!="scout" and not run.req.get("order",{}).get("part") and not (run.root/"binding.json").exists():
+        import scout_marks
+        agreed=read(run.work/"agreed.json").get("order",{}) if (run.work/"agreed.json").is_file() else {}
+        films={p:n for p,n in (agreed.get("videos") or {}).items() if p in recommendations["platforms"]}
+        from choices_auto import shared
+        thin=scout_marks.nothing_to_drop(recommendations["platforms"],shared(int(agreed.get("formats") or 1),films,films)) if films else ""
+        if thin:
+            recommendations=dict(recommendations,nothing_to_drop=thin)
+    if switches(read(run.root/"batch.json") if (run.root/"batch.json").is_file() else {})["upstream"] and run.b:
+        import batch_upstream
+        recommendations=dict(recommendations,**batch_upstream.advice(run.root,run.b))  # what the films are for and what only this brand has: read before the first idea
+    if run.b:
+        import posted
+        recommendations=dict(recommendations,**posted.advice(run.b["brand"]))  # what our own posted films did: it informs, the search chooses
     if not (run.root/"binding.json").exists():
         publish(run,run.work/"advice.json",recommendations)
     w.done.append(".work/advice.json")
@@ -56,7 +70,7 @@ def observations(w):
     if not (run.root/"choices.json").exists() or run.req.get("delegate_picks") and not (run.root/"binding.json").exists():  # choices typed by hand do not skip the trial when the user left the formats to the skill
         import trial
         if trial.needed(run,recommendations):  # the formats are chosen by the best story this brand can tell in them, not by their numbers alone
-            w.need(trial.ask_for(run))
+            w.need(trial.ask_for(run)+(". Before that: "+recommendations["nothing_to_drop"] if recommendations.get("nothing_to_drop") else ""))
             return False
     if not (run.root/"choices.json").exists() and (run.req.get("order",{}).get("part") or run.req.get("delegate_picks")) and "+" not in "".join(sources) and sources!={"reference"}:
         import choices_auto

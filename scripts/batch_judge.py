@@ -4,12 +4,14 @@ Broken film: it cannot be built, nobody can follow it, or the story stops in the
 seen with, or its name never readable. Everything else a reader or viewer says is a remark: the maker hears it once,
 does with it what makes the film better, and the best version goes out with the remark in the report. A good film was thrown away three times in one evening
 because one viewer still had a small remark after the mending: that is what this file is for."""
-import json, re, shutil, tempfile
+import json, os, re, shutil, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import batch_clear as C
 import batch_film as F
 import batch_jobs as J
+import batch_remarks as M
+import batch_versions as VS
 
 BREAKS = ("Never allowed", "Truth or a banned thing", "The story felt stopped", "The story does not finish", C.LOST)
 NOBODY = "Nobody would send it or write under it yet: it is correct and leaves people cold. Find the one moment in it that somebody would show a friend, and build that bigger, funnier or warmer"
@@ -17,15 +19,16 @@ UNREAD = "Not clear, no reader gave an answer for this script. Read it yourself"
 UNSEEN = "Not clear, nobody could watch this film. Watch it yourself before it goes anywhere"
 SCRIPTS_NEXT = ('Too weak: `shorts.py change RUN SLOT --words "..."` sends a script back with a wish, `shorts.py swap RUN SLOT` takes the next idea instead. '
                 'Good: take "until" out of batch.json. Then start the same command again')
+CARD = "The end card is wrong"  # still, after it was made once more: a person looks at this film first
 MISSED = "The viewer remembered neither the place or product nor why one would want it"
 MOST = 175.0  # seconds. The platforms take three minutes: the only length that is ever refused
 
 
-WORDS = ("beats", "title", "name_on", "lands_on", "retell", "facts", "idea", "speed")  # everything that belongs to one telling of a story
+WORDS = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "sealed", "idea", "speed", "hook", "touches")  # everything that belongs to one telling of a story
 
 
 def broken(found):
-    return [x for x in found if x.startswith(BREAKS)]
+    return [x for x in found if M.starts(x, BREAKS)]
 
 
 def heard(found, sent):
@@ -33,9 +36,14 @@ def heard(found, sent):
     return list(found) + ([NOBODY] if sent is False else [])  # None: they were asked and did not say
 
 
+def fresh(film):
+    """A film that goes round again starts its counts anew. How it lands and how long its words stand stays."""
+    for k in ("acted", "turns", "tried", "redone", "redone_for", "redone_things", "why_left", "trail"): film.pop(k, None)
+
+
 def go_on(found, sent, mended, mends, fixes):
     """'keep' (nothing to say, or it was said already), 'mend', or 'replace': only a broken film or brand, after it was mended `fixes` times."""
-    if all(x in (UNSEEN, UNREAD) for x in heard(found, sent)):  # nothing was said, or nobody answered: that is no reason to rewrite or redraw
+    if all(M.text(x) in (UNSEEN, UNREAD) for x in heard(found, sent)):  # nothing was said, or nobody answered: that is no reason to rewrite or redraw
         return "keep"
     if broken(found):
         return "mend" if mended < fixes else "replace"
@@ -47,15 +55,33 @@ def best(seen):
     that look wrong, then the newest: it already answers what was said about the one before. The number of small remarks is chance and decides nothing,
     and several strangers always say more than one: versions that were not watched by equally many are only compared by what is broken."""
     fair = len({v.get("viewers", 1) for v in seen}) == 1
-    small = lambda v: (sum(x.startswith(C.PARTLY) for x in v["found"]) // 2, v["sent"] is False, any(x.startswith(MISSED) for x in v["found"]), sum(x.startswith("Picture fault") for x in v["found"]))
-    return min(reversed(seen), key=lambda v: (len(broken(v["found"])), UNSEEN in v["found"], *(small(v) if fair else ())))
+    small = lambda v: (sum(M.starts(x, C.PARTLY) for x in v["found"]) // 2, v["sent"] is False, any(M.starts(x, MISSED) for x in v["found"]), sum(M.starts(x, "Picture fault") for x in v["found"]))
+    return min(reversed(seen), key=lambda v: (len(broken(v["found"])), M.has(v["found"], UNSEEN), *(small(v) if fair else ())))
 
 
-SIDE = """You are 12 years old and look at two versions of the same short video, before and after somebody worked on it. Version A is {a}. Version B is {b}. Each picture holds ten frames in order, half a second apart, with the second on each frame. Open every one of them. The words are the same in both: words.md.
+SIDE = """You are 12 years old and look at {what}. Version A is {a}. Version B is {b}. Each picture holds ten frames in order, half a second apart, with the second on each frame. Open every one of them. {words}
 
 Which one would you rather send to a friend? Look at three things: in which one is the story easier to follow, in which one does something look wrong or odd on the screen, and in which one is the moment that matters funnier or warmer. A small slip that is over in half a second counts less than one that stays in the picture.
 
 Shape: {{"opened":"yes when you opened every picture, else no","better":"A or B","why":"one plain sentence","wrong_in_better":"what still looks wrong in the better one, or nothing"}}"""
+
+
+SAME = dict(what="two versions of the same short video, before and after somebody worked on it", words="The words are the same in both: words.md.")
+
+
+def votes(ask, room, names, turns, about=SAME):
+    """What readers who do not know which film is which say about two of them: (0 or 1, why) from everybody who answered. `turns`: who sees them the other way round,
+    because what is shown first is liked a little better."""
+    def look(turned):
+        try:
+            got = ask(SIDE.format(a=names[turned], b=names[not turned], **about), ["opened", "better"], kind="reader", folder=room, tools="Read", blind=True)
+        except J.Fault as error:
+            if isinstance(error, (J.Limit, J.Stop)): raise
+            return None
+        pick = str(got["better"]).strip().upper()[:1]
+        return ("AB".index(pick) ^ turned, str(got.get("why") or "")) if J.yes(got["opened"]) and pick in ("A", "B") else None
+    with ThreadPoolExecutor(len(turns)) as pool:
+        return [v for v in pool.map(look, turns) if v]
 
 
 def side_by_side(batch, film, old, new):
@@ -63,23 +89,21 @@ def side_by_side(batch, film, old, new):
     When the count prefers an older version, three readers who do not know which is which look at both, and two of them decide. The newest goes out when nobody could say."""
     att = batch.folder(film); room = Path(tempfile.mkdtemp(prefix="pair-"))
     try:
+        if batch.build["eyes"]:
+            import batch_eyes, batch_pair, zlib
+            got = batch_pair.compare(lambda *a, **how: batch.jobs.ask("two versions", film["slot"], *a, **how), [dict(video=att / v["video"], beats=(VS.whole(att, VS.number(v["video"]))[1] or film)["beats"] if film.get("tried") else film["beats"], end=batch_eyes.drawn(batch, film, att / v["video"]) if film.get("landed") else None) for v in (old, new)], first=bool(zlib.crc32(film["slot"].encode()) % 2))
+            tell = batch_pair.said(got); good = old if tell["for_a"] > tell["for_b"] else new
+            batch.note("decisions.jsonl", film=film["slot"], title=film["title"], about="two versions", decision=good["video"], votes=[(old["video"], new["video"], "same")[2 if n is None else n] for n, _ in got], seen=tell["verdict"], reason=" / ".join(w for _, w in got)[:600])
+            return good
         names = []
         for mark, one in zip("ab", (old, new)):
-            files = F.sheets(att / one["video"], room / mark, film["beats"], dict(cues=[]), film["platform"])["clip"]; names.append(", ".join(f"{mark}/{x}" for x in files if x.endswith(".jpg")))
+            files = F.sheets(att / one["video"], room / mark, ((VS.whole(att, VS.number(one["video"]))[1] or film) if film.get("tried") else film)["beats"], dict(cues=[]), film["platform"])["clip"]; names.append(", ".join(f"{mark}/{x}" for x in files if x.endswith(".jpg")))
             for x in (room / mark).glob("buttons-*"): x.unlink()
-        shutil.copyfile(room / "a/words.md", room / "words.md")
-        def look(turned):  # what is shown first is liked a little better: one of the three sees them the other way round
-            try:
-                got = batch.jobs.ask("two versions", film["slot"], SIDE.format(a=names[turned], b=names[not turned]), ["opened", "better"], kind="reader", folder=room, tools="Read", blind=True)
-            except J.Fault as error:
-                if isinstance(error, (J.Limit, J.Stop)): raise
-                return None
-            pick = str(got["better"]).strip().upper()[:1]
-            return ((old, new)["AB".index(pick) ^ turned], str(got.get("why") or "")) if J.yes(got["opened"]) and pick in ("A", "B") else None
-        with ThreadPoolExecutor(3) as pool:
-            votes = [v for v in pool.map(look, (False, True, False)) if v]
-        good = old if sum(v[0] is old for v in votes) > sum(v[0] is new for v in votes) else new
-        batch.note("decisions.jsonl", film=film["slot"], title=film["title"], about="two versions", decision=good["video"], votes=[v[0]["video"] for v in votes], reason=" / ".join(v[1] for v in votes)[:600])
+        same = (room / "a/words.md").read_bytes() == (room / "b/words.md").read_bytes(); shutil.copyfile(room / "a/words.md", room / "words.md")
+        about = SAME if same else dict(SAME, words="Their words are not all the same: read a/words.md for the pictures in folder a, and b/words.md for the pictures in folder b.")
+        said = [((old, new)[n], why) for n, why in votes(lambda *a, **how: batch.jobs.ask("two versions", film["slot"], *a, **how), room, names, (False, True, False), about)]
+        good = old if sum(v[0] is old for v in said) > sum(v[0] is new for v in said) else new
+        batch.note("decisions.jsonl", film=film["slot"], title=film["title"], about="two versions", decision=good["video"], votes=[v[0]["video"] for v in said], reason=" / ".join(v[1] for v in said)[:600])
         return good
     except (J.Limit, J.Stop):
         raise
@@ -91,17 +115,20 @@ def side_by_side(batch, film, old, new):
 
 def chosen(batch, film):
     """The version that goes out. A broken, unseen or spoiled one never beats a sound one; between two sound ones somebody looks."""
-    seen = film["seen"]; good, new = best(seen), seen[-1]
+    seen = film["seen"]; good, new = best(seen), seen[-1]; home = batch.folder(film)
+    def look(a, z):
+        got = side_by_side(batch, film, a, z); film["won"] = f"{home.name}/{got['video']}"; return got
     if good is not new and broken(new["found"]) and not broken(good["found"]) and heard(good["found"], good["sent"]):  # the newest one is out: the choice is between those before it
-        fit = [v for v in seen[:-1] if v is not good and not broken(v["found"]) and UNSEEN not in v["found"] and v.get("viewers", 1) > good.get("viewers", 1) and (batch.folder(film) / v["video"]).is_file()]
-        return side_by_side(batch, film, best(fit), good) if fit and (batch.folder(film) / good["video"]).is_file() else good
+        fit = [v for v in seen[:-1] if v is not good and not broken(v["found"]) and not M.has(v["found"], UNSEEN) and v.get("viewers", 1) > good.get("viewers", 1) and (batch.folder(film) / v["video"]).is_file()]
+        return look(best(fit), good) if fit and (batch.folder(film) / good["video"]).is_file() else good
     if good is new and len(seen) > 1 and heard(new["found"], new["sent"]) and len({v.get("viewers", 1) for v in seen}) > 1:  # not watched by equally many, so counting proves nothing: somebody looks at both
-        fit = [v for v in seen[:-1] if not broken(v["found"]) and UNSEEN not in v["found"] and (batch.folder(film) / v["video"]).is_file()]
+        fit = [v for v in seen[:-1] if not broken(v["found"]) and not M.has(v["found"], UNSEEN) and (batch.folder(film) / v["video"]).is_file()]
         clean = [v for v in fit if not heard(v["found"], v["sent"])]; most = max((v.get("viewers", 1) for v in fit), default=0)
         good = best(clean or [v for v in fit if v.get("viewers", 1) == most]) if fit else new  # the earlier version most people watched, unless one had nothing left to say about it
-    if good is new or broken(new["found"]) and not broken(good["found"]) or UNSEEN in new["found"] or not (batch.folder(film) / new["video"]).is_file():
+        good = next((v for v in fit if f"{home.name}/{v['video']}" == film.get("won")), good)  # and always the one that won the last time two were seen side by side: a version that lost there does not come back
+    if good is new or broken(new["found"]) and not broken(good["found"]) or M.has(new["found"], UNSEEN) or not (batch.folder(film) / new["video"]).is_file():
         return good
-    return side_by_side(batch, film, good, new)
+    return look(good, new)
 
 
 def watched(batch, *what):
@@ -115,7 +142,7 @@ def watched(batch, *what):
             batch.note("faults.jsonl", film=what[0]["slot"], fault="The viewer gave no verdict: " + str(error)[-300:])
     before = what[0].get("seen") or []
     if before and broken(before[-1]["found"]):  # it was mended because something in it was broken: nobody may assume that this is gone
-        raise J.Limit(f"{what[0]['slot']} was mended ({'; '.join(broken(before[-1]['found']))[:160]}) and two viewers in a row failed to look at the new version. Start the same command again, it is looked at then")
+        raise J.Limit(f"{what[0]['slot']} was mended ({'; '.join(M.texts(broken(before[-1]['found'])))[:160]}) and two viewers in a row failed to look at the new version. Start the same command again, it is looked at then", "unread")
     return [UNSEEN], "", True
 
 
@@ -123,7 +150,9 @@ def reasons(film, good):
     """Every remark on the version that goes out, with why it was not mended."""
     why, last = film.get("why_left") or {}, (film.get("seen") or [good])[-1]
     late = "" if good is last else "it was mended in a later version, but seen side by side this one is the better film"
-    return [x + (f" WHY IT STAYED: {why.get(x) or late}" if why.get(x) or late else "") for x in heard(good["found"], good["sent"])]
+    if film.get("trail"):  # what was really done about each of them
+        why = {**{x["text"]: f"tried in a later version: {x['what']}. This version goes out all the same" if good is not last else f"a mending was started ({x['what']}) and no later version could be used" for x in film["trail"] if not x["what"].startswith("left. ")}, **why}; late = "a later version was made and this one goes out" if late else ""
+    return [M.more(x, f"{M.STAYED}{why.get(M.text(x)) or late}" if why.get(M.text(x)) or late else "") for x in heard(good["found"], good["sent"])]
 
 
 def replies(said):
@@ -138,13 +167,13 @@ def replies(said):
 def weighty(told):
     """What earns a film one more mending after its usual ones: two strangers said it, it looks wrong at a second they could name, or the brand was not noticed.
     On 24 Dec 2026 three films went out with exactly these and the reason "the film is finished", which is no reason."""
-    return any(x.startswith(("Said again", "Picture fault at", MISSED)) for x in told)
+    return any(M.starts(x, ("Said again", "Picture fault at", MISSED)) for x in told)
 
 
 def owed(film, att, ready):
     """The last look at a film whose remarks nobody has acted on yet (the run was stopped, or the film may be mended once more): it is not drawn and watched again for them."""
     seen = film.get("seen") or []
-    return seen[-1] if ready and seen and film["redo"] < len(seen) and (att / seen[-1]["video"]).is_file() else None
+    return seen[-1] if ready and seen and film.get("acted", film["redo"]) < len(seen) and (att / seen[-1]["video"]).is_file() else None
 
 
 WEIGH = """You decide for the owner of these short videos what happens with the last remarks about one film. Nothing in it is broken, so every remark is advice. Advice is there to be followed, not to be filed away: whatever makes the film clearer, warmer or funnier gets done. It stays undone only for a reason you could tell the owner to their face.
@@ -164,34 +193,41 @@ WHAT THE MAKER ANSWERED TO THE REMARKS BEFORE
 {last}
 - A remark that starts with "Said again by another viewer" was made by two strangers who know nothing of each other. That is no matter of taste any more: it is mended, unless mending it would spoil something that matters more. Then name what.
 - "Picture fault at" a second is something that looks wrong on the screen: it is mended.
-- The viewer remembered neither the place nor why one would want it: the film did not do its job for the brand. It is mended in the pictures: the place does something in the moments people remember, and it can be recognised there. Never with a sales line or a bigger board.
+- The viewer remembered neither the place or product nor why one would want it: the film did not do its job for the brand. It is mended in the pictures: it does something in the moments people remember, and it can be recognised there. Never with a sales line or a bigger board.
 - One stranger's taste against the owner's wishes: the owner's wishes win.
 - Do not ask for a change that the pictures cannot carry out (the spoken lines are recorded and stay).
 
 Shape: {{"mend":["the number of each remark that must still be mended"],"left":{{"number of a remark that stays":"why, in one plain sentence"}}}}"""
 
 
+ROUTED = WEIGH.replace("- Do not ask for a change that the pictures cannot carry out (the spoken lines are recorded and stay).", """- Behind each remark stands where its cause sits, what its cure costs and what was tried. Lengths of silent beats, written words and the real clip at the end can be changed too, and were, when that was tried. Only the spoken lines are recorded and stay.
+- A reason for leaving a remark says what was tried and why another try would not help. "Nothing is broken" is no reason.""")
+
+
 def weigh(batch, film, told, again):
     """What is still said about a film that is good enough to go out: which of it is mended once more, and why the rest stays. Returns what to mend."""
-    told = [x for x in told if x not in (UNSEEN, UNREAD)]
+    told = [x for x in told if M.text(x) not in (UNSEEN, UNREAD)]
     if not told:
         return []
+    import batch_cause as W
+    form, rows = (ROUTED, W.note(told, film)) if W.on(batch) else (WEIGH, M.texts(told))
+    if batch.build.get("new_line"): form = form.replace("Only the spoken lines are recorded and stay.", "One spoken line may be written and said anew, once a film, and was, when that was tried. The others are recorded and stay.")
     try:
-        got = batch.jobs.ask("answerer", film["slot"], WEIGH.format(taste=batch.taste, story=film.get("retell") or film["idea"].get("turn"), told="\n".join(f"{i}. {x}" for i, x in enumerate(told, 1)), answered="\n".join("- " + x for x in film.get("answered") or []) or "- nothing was sent back before",
-                last="There is time for one more mending. Send back what is worth it, all of it in one go; nothing, when nothing is." if again else "It was mended as often as a film may be: leave \"mend\" empty and give the reason for every remark. That the film is finished is no reason: say what mending it would have spoiled, or say honestly that it is a weakness that stayed."), ["mend", "left"])
+        got = batch.jobs.ask("answerer", film["slot"], form.format(taste=batch.taste, story=film.get("retell") or film["idea"].get("turn"), told="\n".join(f"{i}. {x}" for i, x in enumerate(rows, 1)), answered="\n".join("- " + x for x in film.get("answered") or []) or "- nothing was sent back before",
+                last="There is time for one more mending. Send back what is worth it, all of it in one go; nothing, when nothing is." if again else "It was mended as often as a film may be: leave \"mend\" empty and give the reason for every remark. That the film is finished is no reason: " + ("say what was tried and why it did not help." if W.on(batch) else "say what mending it would have spoiled, or say honestly that it is a weakness that stayed.")), ["mend", "left"])
     except J.Fault as error:
         if isinstance(error, (J.Limit, J.Stop)): raise
         got = dict(mend=[], left={})
     number = lambda x: int(re.search(r"\d+", str(x))[0]) if re.search(r"\d+", str(x)) else 0
     mend = sorted({number(x) for x in (got["mend"] if isinstance(got["mend"], list) else [])} & set(range(1, len(told) + 1))) if again else []
     left = {number(k): str(v).strip() for k, v in (got["left"].items() if isinstance(got["left"], dict) else ())}
-    film["why_left"] = {told[i - 1]: left.get(i) or "No reason was given: look at this one yourself" for i in range(1, len(told) + 1) if i not in mend}
+    film["why_left"] = {**(film.get("why_left") or {} if W.on(batch) else {}), **{M.text(told[i - 1]): left.get(i) or (f"tried: {done}. The answerer gave no reason for leaving it" if (done := W.tried(film, told[i - 1].get("sits_in"), told[i - 1].get("spent")) if W.on(batch) and isinstance(told[i - 1], dict) else "") else "No reason was given: look at this one yourself") for i in range(1, len(told) + 1) if i not in mend}}
     return [told[i - 1] for i in mend]
 
 
 def give_a_voice(batch, film, found):
     """A story that strangers still do not understand from its pictures alone gets a narrator: the story decides about the voice, not the format it came from."""
-    if film["fixes"] and not film.get("voice_by") and str(film["idea"].get("words", "")).strip().lower() != "told" and any(x.startswith(C.LOST) for x in found) and not str(batch.brief.get("language", "")).lower().startswith("no words"):
+    if film["fixes"] and not film.get("voice_by") and str(film["idea"].get("words", "")).strip().lower() != "told" and any(M.starts(x, C.LOST) for x in found) and not str(batch.brief.get("language", "")).lower().startswith("no words"):
         film["idea"] = dict(film["idea"], words="told")
         batch.note("decisions.jsonl", film=film["slot"], title=film["idea"]["title"], about="voice", decision="a narrator tells it now", reason="Two strangers did not understand the story from its pictures alone")
 
@@ -206,7 +242,7 @@ def careful(brief):
 
 def script(film, found):
     """A script with nothing broken in it is remembered: a mending that makes it worse, or fails, never costs it."""
-    film["doubts"] = [x for x in found if x == UNREAD]
+    film["doubts"] = [x for x in found if M.text(x) == UNREAD]
     if not broken(found):  # only a script that can be used has carried out the wish
         film.pop("wish", None)
         film["sound"] = {k: film.get(k) for k in WORDS}
@@ -223,53 +259,115 @@ def back(film):
     return True
 
 
+WAIT = 2.0  # seconds between two tries to put a film in its place
+
+
+def place(file, out):
+    """A finished film goes where finished films lie, whole or not at all. When the old one is open in a player, or the disk is full, the batch pauses:
+    the film is kept with everything that was seen of it, and is never given up for a file that could not be written."""
+    if not Path(file).is_file():
+        shutil.copyfile(file, out); return  # nothing to keep: said the way it always was
+    part = out.with_name(out.stem + ".part")
+    try:
+        part.write_bytes(Path(file).read_bytes())
+        for left in (4, 3, 2, 1, 0):
+            try:
+                os.replace(part, out); return
+            except PermissionError:
+                if not left: raise
+                time.sleep(WAIT)
+    except OSError as error:
+        raise J.Limit(f"The film {out.stem} is finished, but {out} could not be written ({type(error).__name__}: {str(error)[:160]}). If it is open in a player, close it; if the disk is full, make room. Then start the same command again: the film goes there and nothing is made anew", "file")
+    finally:
+        try: part.unlink(missing_ok=True)
+        except OSError: pass
+
+
 def deliver(batch, film):
     """The best version that was seen goes out, with what was still remarked, and with the end card the order may have asked for."""
-    import endcard
+    import core, endcard
     key, films = film["slot"], batch.root / "films"; films.mkdir(exist_ok=True)
-    good = chosen(batch, film); long = good["long"]; film["shown"] = good.get("understood"); film["remarks"] = reasons(film, good) + F.doubt(batch.folder(film)) + (film.get("doubts") or [])
-    shutil.copyfile(batch.folder(film) / good["video"], films / (key + ".mp4"))
+    good = chosen(batch, film); VS.restore(batch.folder(film), film, good["video"]); long = good["long"]; film["shown"] = good.get("understood"); film["remarks"] = M.records(reasons(film, good) + F.doubt(batch.folder(film)) + (film.get("doubts") or []), film.get("beats"), good.get("long"))
+    place(batch.folder(film) / good["video"], films / (key + ".mp4"))
+    for k in ("watched", "join_seen", "said_back", "seats", "card_seen"): film.pop(k, None)
+    bare = batch.folder(film) / str(good["video"]).replace("video-", "plain-"); film.pop("plain", None)
+    if film.get("landed") and bare.is_file() and bare.name != good["video"]:  # the film as it was before its clip goes along: another clip can be joined on without drawing anything again
+        shutil.copyfile(bare, batch.folder(film) / "plain.mp4"); film["plain"] = core.file_id(films / (key + ".mp4"))
+    if good.get("of") is not None: film["watched"] = good["of"]  # the very file its last viewer saw. Whatever changes the film after that empties this
     if batch.card:  # a card that cannot be added never costs the film
         try:
             with F.step("end card", key):
-                long = endcard.add(films / (key + ".mp4"), batch.brief["brand"], str(batch.brief.get("product_kind") or ""), photo=endcard.photo_of(batch.root, batch.brief))
+                import batch_ask
+                long = batch_ask.card(batch, film, films / (key + ".mp4"), batch.folder(film) / good["video"])
+                looked(batch, film, films / (key + ".mp4"), long - endcard.SECONDS)
         except Exception as error:
             batch.note("faults.jsonl", film=key, fault="The end card could not be added, the film is delivered without it: " + str(error)[-300:])
     if not batch.card and not film.get("landed") and batch.clips.get(film["platform"]):
-        film["remarks"].append(f"It ends without the real place or thing. If you want it there: shorts.py land {batch.root.name} {key} --words NAME, with one of: {', '.join(batch.clips[film['platform']])}")
+        film["remarks"].append(M.record(f"It ends without the real place or thing. If you want it there: shorts.py land {batch.root.name} {key} --words NAME, with one of: {', '.join(batch.clips[film['platform']])}"))
     batch.clean(film)
     with batch.lock:
         film.pop("was", None); film.update(state="done", seconds=long); batch.save()
+    landed(batch, film, films / (key + ".mp4"))
+
+
+def landed(batch, film, file):
+    """One line the moment a film lies where finished films lie: whoever runs the batch shows it to the person then, not at the end. Then its facts are measured."""
+    batch.note("ready.jsonl", slot=film["slot"], file=str(file), title=film.get("title") or film["idea"].get("title"))
+    import batch_facts
+    batch_facts.write(batch, film, file)
+
+
+def looked(batch, film, file, end):
+    """Something was joined on after the last viewing: when this run asks for it, somebody looks at the new end."""
+    import batch_ask
+    if batch_ask.on(batch, "join_viewer"): batch_ask.join_viewer(batch, film, file, end)
 
 
 def rescue(batch, film, error):
     """A film that failed on its way is not lost when something good is already there: the version without anything broken goes out, or, for a film that a person
     asked to change, the film they already had. True when the film is done."""
     if film.get("seen") and not broken(best(film["seen"])["found"]):
-        deliver(batch, film); film["remarks"] = film["remarks"] + ["A later mending failed, so this is the version before it"]; batch.save(); return True
+        deliver(batch, film); film["remarks"] = film["remarks"] + [M.record("A later mending failed, so this is the version before it")]; batch.save(); return True
     was = film.get("was")
     if not was:
         return False
     here = batch.folder(film); kept = here / was["folder"]; out = batch.root / "films" / (film["slot"] + ".mp4"); out.parent.mkdir(exist_ok=True)
     if (kept / "desk").is_dir():  # the next change starts from the film the person knows
-        shutil.rmtree(here / "desk", ignore_errors=True); shutil.copytree(kept / "desk", here / "desk")
-    videos = sorted(kept.glob("video-*.mp4"), key=lambda p: p.stat().st_mtime)
+        shutil.rmtree(here / "desk", ignore_errors=True); shutil.copytree(kept / "desk", here / "desk", ignore=shutil.ignore_patterns("voice.wav"))
+        for one in VS.VOICE:  # and its voice: a change may have recorded another one
+            if (kept / one).is_file(): (here / one).write_bytes((kept / one).read_bytes())
+    videos = sorted(kept.glob("video-*.mp4"), key=lambda p: p.stat().st_mtime) + [p for p in [kept / "film.mp4"] if p.is_file()]  # best the very file that was out
     if not out.is_file() and videos:
-        shutil.copyfile(videos[-1], out)
-    wish = film.pop("change", None) or film.get("changed")
-    batch.note("decisions.jsonl", film=film["slot"], title=film.get("title"), about="change", decision="the film from before stays", reason=str(error)[:400])
+        place(videos[-1], out); landed(batch, film, out)
+    wish, again = film.pop("change", None) or film.get("changed"), was.get("review")
+    batch.note("decisions.jsonl", film=film["slot"], title=film.get("title"), about="second look" if again else "change", decision="the film from before stays", reason=str(error)[:400])
+    said = [x for x in was["had"].get("remarks") or []]  # what was said about the film from before is true of it again
     with batch.lock:
-        film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}"])
+        film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[*said, M.record("The film was looked at anew and could not be finished that way, so this is the film from before" if again else f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}")])
+        film["session"] = was["had"].get("session")  # also when it is empty: whoever drew the failed change remembers another film
+        if was["had"].get("watched") is None: film.pop("watched", None)
         if not was["had"].get("speed"): film.pop("speed", None)
-        film.pop("was", None); film.pop("changed", None); film.pop("rework", None); batch.save()
+        for k in ("setting", "landing", "held", "sealed"):  # it stands on the setting it was made on, also when that was the first one
+            if k in was["had"] and was["had"][k] is None: film.pop(k, None)
+        film.pop("was", None); film.pop("changed", None); film.pop("rework", None); film.pop("review", None); batch.save()
     return True
 
 
 def retime(film, takes, longer):
-    """New lengths for silent beats of a film that is played from a shot list. Spoken beats keep the length of their words."""
+    """New lengths for silent beats of a film that is played from a shot list. Spoken beats keep the length of their words, and together they never pass what the platforms take."""
+    had = {b["n"]: b["end_s"] - b["start_s"] for b in film["beats"]}; more = {n: v - had[n] for n, v in longer.items() if n in had and v > had[n]}
+    over = sum(longer.get(n, v) for n, v in had.items()) - MOST
+    if more and over > 0:
+        share = max(0, 1 - over / sum(more.values())); longer = {n: round(had[n] + more[n] * share, 2) if n in more else v for n, v in longer.items()}
     for b in film["beats"]:
         b["seconds"] = longer[b["n"]] if b["n"] in longer and not b.get("say") else round(b["end_s"] - b["start_s"], 3)
     film["beats"] = F.timed(film["beats"], takes)
+
+
+def unspoken(beats):
+    """A line of a narrated film that is only written on the picture (the owner, 25 Dec 2026: the narrator says it, like the rest). Sent back once: it never costs a film. A name or a label of up to three words may stand there."""
+    mute = next((b for b in beats if not (b.get("say") or "").strip() and len(str(b.get("written") or "").split()) > 3), None)
+    return f'This film has a narrator, so the narrator says every line, also the first: "{mute["written"]}" is only written. Move it into "say" (and "voice" where the script has one), or leave it out.' if mute and any(b.get("say") for b in beats) else ""
 
 
 def wording(beats, brand, lang):
@@ -301,15 +399,16 @@ def length(desk, frames, beats, fps):
 
 def ending(batch, film, card):
     """What the maker of the pictures must know: the real shot at the end is joined by code. Without this one film showed the real place twice (24 Dec)."""
-    real = None if batch.card else batch.clips[card["platform"]].get(film.get("lands_on")) or batch.cfg.get("landing")
-    return dict(after_your_last_frame=f"Code itself adds about three seconds of the real thing with the name on it ({real.get('shows') or 'a real clip'}). End on your own last drawn picture: never put a real photo or a name card at the end yourself") if real else {}
+    import batch_landing as L
+    real = L.landing(batch, dict(film, platform=card["platform"]))
+    return dict(after_your_last_frame=L.told(real, L.way(batch) == "lead")) if real else {}
 
 
 CHANGE = """The film in this folder is finished. The person it was made for watched it and wants this changed:
 
 {note}
 
-Show nothing about the place or product that is not in this list of true things:
+Show nothing untrue about the place or product. What is known to be true:
 {facts}
 
 Read script.json, scene.tsx{stage}, cues.json and frames.json first, and RULES.md for how the parts work. Look at the look-*.jpg files: they are frames of the film as it is. Then change scene.tsx{stage} and cues.json. Do what the note is after, not only its words: when it says a moment is dull, unclear or too long, find out why and make that moment good. Keep what already works. You decide the timing: move, stretch or cut the parts that have no spoken words as the film needs it, and when the whole length changes write it as "frames" into frames.json. Update "look" in frames.json so the changed moments are shown, and answer with one line."""
@@ -333,6 +432,9 @@ def rework(film, desk, script):
     note = film.pop("rework", None)
     if not note:
         return
+    if (desk / "play.json").is_file():  # its new list is drawn the way the film was
+        import batch_play
+        batch_play.dress(film, desk, {})
     if film.get("way") == "code" and (desk / "scene.tsx").is_file():
         (desk / "script.json").write_text(json.dumps(script, ensure_ascii=False, indent=1), encoding="utf-8")
         film["change"] = note + "\n\n" + NEW_WORDS
@@ -368,21 +470,23 @@ def asked_for(run, slot, note, words=False, voice="", speed=None):
     words = words or bool(voice) or bool(film.get("rework"))  # its script is on the way to being written again: the new wish goes the same way
     here = path.parent / slot / f"t{film['tries']}"; turn = len(list(here.glob("before-*"))) + 1  # what is there now is never lost: the person may like it better
     kept = here / f"before-{turn}"; kept.mkdir(); shutil.copytree(here / "desk", kept / "desk", ignore=shutil.ignore_patterns("node_modules", "look*"))
-    for one in here.glob("video-*.mp4"):
+    for one in VS.VOICE:
+        if (here / one).is_file(): (kept / one).write_bytes((here / one).read_bytes())
+    for one in [*here.glob("video-*.mp4"), *here.glob("plain-*.mp4")]:
         one.rename(kept / one.name)
     done = path.parents[1] / "films" / f"{slot}.mp4"
     if done.is_file():
         shutil.copyfile(done, kept / "film.mp4")
     waiting = [film[k] for k in ("change", "rework") if film.get(k)][:1]  # said twice before the batch ran: both count
-    film.setdefault("was", dict(folder=kept.name, had={**{k: film.get(k) for k in ("seconds", "post", "way", "first", "session")}, **old}))
+    film.setdefault("was", dict(folder=kept.name, had={**{k: film.get(k) for k in ("seconds", "post", "way", "first", "session", "landed", "watched", "remarks", "setting", "landing", "held")}, **old}))
     if words:
         told_so(film, voice, speed); wish = "\n".join(waiting + [str(note).strip()]); film.pop("change", None)
-        film.update(state="script", fixes=0, redo=0, seen=[], wish=wish, rework=wish, sound=film.get("sound") or old,
+        fresh(film); film.update(state="script", fixes=0, redo=0, seen=[], wish=wish, rework=wish, sound=film.get("sound") or old,
                     note="The person this film was made for watched it and wants this changed. It stays the same story with the same people in the same place; change what the wish needs and nothing that works: " + wish
-                         + ("\n\nWhat strangers stumbled over in it, to be mended on the way where it goes with the wish:\n- " + "\n- ".join(str(x)[:300] for x in film["remarks"][:12]) if film.get("remarks") else ""))
+                         + ("\n\nWhat strangers stumbled over in it, to be mended on the way where it goes with the wish:\n- " + "\n- ".join(x[:300] for x in M.texts(film["remarks"][:12])) if film.get("remarks") else ""))
     else:
-        film.update(state="build", change="\n".join(waiting + [str(note).strip()]), redo=0, seen=[])
-    film.pop("post", None)
+        fresh(film); film.update(state="build", change="\n".join(waiting + [str(note).strip()]), redo=0, seen=[])
+    film.pop("post", None); film.pop("review", None); film["watched"] = ""
     core.write_json(path, state, replace=True)
     return dict(state="CHANGE NOTED", film=slot, next=f"python -B -X utf8 scripts/shorts.py batch {run}")
 
@@ -409,18 +513,25 @@ def retire(batch, film):
 
 
 def land(run, slot, clip):
-    """`land RUN ig-01 --words pool`: a finished film gets a real clip of the brand as its last picture, or another one than it has. Nothing is drawn again."""
-    import batch, core, endcard
+    """`land RUN ig-01 --words NAME`: a finished film gets a real clip of the brand as its last picture, or another one than it has. Nothing is drawn again."""
+    import batch, core, batch_landing as L
     b = batch.Batch(run, only=[slot]); film = b.s["films"][slot]; out = b.root / "films" / f"{slot}.mp4"; real = b.clips[film["platform"]].get(clip)
     core.check(film.get("state") == "done" and out.is_file(), f"{slot} is not finished yet")
     core.check(real, f"No real clip is called {clip}. There are: {', '.join(b.clips[film['platform']]) or 'none, cut one with adapters/brand_clip.py'}")
-    core.check(not b.card, "This order has an end card, a film ends only once")
+    core.check(not b.card, "This order has an end card, a film ends only once"); L.usable(real, clip)
     plain, had = b.folder(film) / "plain.mp4", film.get("plain"); plain.parent.mkdir(parents=True, exist_ok=True)
     if not (had and plain.is_file() and had == core.file_id(out)):  # the film as it was before any clip was joined on
         core.check(not film.get("landed"), f"{slot} was drawn to end on a clip. Another one: change {run} {slot} --words ...")
         plain.write_bytes(out.read_bytes())
-    long = endcard.land(plain, real["file"], b.brief["brand"], str(real.get("words") or b.brief.get("product_kind") or ""), float(real.get("from", 0)), float(real.get("seconds", 3)), float(real.get("speed", 1)), out=out, shows=str(real.get("shows") or ""), name_at=float(real.get("name_at", .625)))
-    film.update(landed=True, lands_on=clip, plain=core.file_id(out), seconds=long, remarks=[x for x in film.get("remarks") or [] if not x.startswith("It ends without the real")]); b.save()
+    whole = bool(film.get("watched")) and film["watched"] == core.file_id(out)  # somebody saw this very file, so only its new end is unseen
+    lead = film.get("landed") == "lead"  # its music runs on into a clip. A film that came to its own close keeps the join that fits it: `again` mixes it anew
+    long = L.join(b, plain, real, slot, lead, L.said_until(b.folder(film)), out)
+    film.update(landed="lead" if lead else True, lands_on=clip, plain=core.file_id(out), seconds=long, remarks=[x for x in film.get("remarks") or [] if not M.starts(x, "It ends without the real")], watched="")
+    looked(b, film, out, long - float(real.get("seconds", 3)))
+    if not whole: film["watched"] = ""
+    b.save()
+    import batch_facts
+    batch_facts.write(b, film, out)
     return dict(state="LANDED", film=slot, clip=clip, seconds=long, file=str(out))
 
 

@@ -1,6 +1,6 @@
 """Put a watched format on the shelf that ships with this skill, so a colleague starts with it.
 
-  python -B -X utf8 adapters/share_format.py "How a X becomes a Y" LINK LINK [more]
+  python -B -X utf8 adapters/share_format.py "How a X becomes a Y" LINK LINK [more] [--learned "what makes it work, in a line"] [--rides-on "Christmas" --until 2026-12-26]
 
 Every clip must be watched first (adapters/watch.py). Writes formats/NAME.json: links, public counts and what the reader saw,
 in the reader's own words. The clips' spoken words and on-screen text belong to their makers and are left out. Sharing it is a git push, the user's call.
@@ -39,9 +39,14 @@ def card(name, links):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4:
+    said, words = {}, sys.argv[1:]
+    for flag in ("--learned", "--rides-on", "--until"):
+        if flag in words:
+            i = words.index(flag); said[flag] = words[i + 1]; del words[i:i + 2]
+    if len(words) < 3 or ("--rides-on" in said) != ("--until" in said):
         raise SystemExit(__doc__)
-    out = ROOT / "formats" / (re.sub("[^a-z0-9]+", "-", sys.argv[1].lower()).strip("-") + ".json")
+    extra = {**({"learned": said["--learned"]} if "--learned" in said else {}), **({"rides_on": dict(what=said["--rides-on"], until=time.strftime("%Y-%m-%d", time.strptime(said["--until"], "%Y-%m-%d")))} if "--until" in said else {})}
+    out = ROOT / "formats" / (re.sub("[^a-z0-9]+", "-", words[0].lower()).strip("-") + ".json")
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps(card(sys.argv[1], sys.argv[2:]), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    out.write_text(json.dumps(dict(card(words[0], words[1:]), **extra), ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(out)

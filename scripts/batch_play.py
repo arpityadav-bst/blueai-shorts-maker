@@ -6,7 +6,7 @@ import json, shutil, subprocess, sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-import core, studio, shots as S, batch_film as F, batch_jobs as J, batch_round
+import core, studio, shots as S, batch_film as F, batch_jobs as J, batch_remarks as M, batch_round, batch_upstream
 from batch_jobs import Fault
 
 HOME = Path(__file__).resolve().parents[1]
@@ -49,6 +49,17 @@ The thing that carries it must read {brand} together with the word for what it i
 {photos}{example}
 Stage every beat so that what its "show" says really happens in the picture: who is where, what they do, what it does to the things around them. Where the script names something this stage does not have, use the nearest thing it has, or build it from blocks. Decide what is open yourself."""
 
+HANDED = """A short video was staged by somebody else and is finished. From here on it is yours. First comes everything that its writer was given, then the shot list as it stands now. That work is done: do not stage it anew. THE JOB at the end is yours, and it changes only what it names.
+
+----- WHAT ITS WRITER WAS GIVEN
+{whole}
+
+----- THE SHOT LIST AS IT STANDS
+{shots}
+
+----- THE JOB
+"""
+
 SHOTS_BAD = """The shot list cannot be played as written:
 
 {errors}
@@ -59,7 +70,7 @@ SHOTS_MEASURED = """The film was drawn and measured. These things are in the pic
 
 {faults}
 
-Words on a thing must be whole whenever any of it is in the picture. For each: put the thing in the "see" of the shot that shows it, or move it or the camera so that it is fully in or fully out of the picture.
+Words on a thing should be whole whenever any of it is in the picture, and the brand's name must be. For each: put the thing in the "see" of the shot that shows it, or move it or the camera so that it is fully in or fully out of the picture.
 
 Send only what changes, as {{"things": {{...}}, "beats": [...]}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
 
@@ -92,10 +103,31 @@ SHOTS_CHANGE = """The film you staged is finished. The person it was made for wa
 This is no stranger's opinion: it is what the film is made for, so do it, and do what the note is after, not only its words. When it says a moment is dull, unclear or too long, find out why and make that moment good. Keep what already works. The spoken lines are recorded and stay as they are.
 
 A beat WITHOUT spoken words may last as long as you want: send "seconds" for it, for example {{"seconds": {{"5": 3.4}}}}. Write the steps of that beat for its new length.
-Show nothing about the place or product that is not in this list:
+Show nothing untrue about the place or product. What is known to be true:
 {facts}
 
 Send only what changes, as {{"things": {{...}}, "beats": [...], "seconds": {{...}}}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
+
+
+SHOTS_LENGTH = """Strangers watched the film you staged, and they stumbled over the length of beats without spoken words:
+
+{fix}
+
+Such a beat may last as long as its picture needs. What was dull or slow gets clearly shorter, often by a third, or something worth watching happens in it; what was over too fast gets more time. When the same beat is called dull and something in it is called too fast, the beat gets shorter and that one thing gets more of it. Send "seconds" for beat {beats} and for no other, for example {{"seconds": {{"5": 3.4}}}}, and write the steps of that beat for its new length. The beats with a voice keep theirs.
+
+Send only what changes, as {{"things": {{...}}, "beats": [...], "seconds": {{...}}}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is. When the length is right and the cause is another one, send {{"seconds": {{}}}}."""
+SHOTS_NARROW = """Your changes were drawn. The files {names} in this folder show only the beats that changed, each frame with its number and second; the red shade is where the app's own buttons and text cover the picture. Read them all.
+
+You changed beat {beats}, because viewers said this:
+{fix}
+{other}
+Check three things and nothing else: does each change really do what its remark asked, seen with the eyes of somebody who does not know the story? Did anything break on the way: something hidden, cut, floating, facing the wrong way, too small? Did something that had worked change by accident? This is no time for new ideas.
+
+If all of it is right, answer {{"done": true}}.
+
+Else send only what changes, as {{"things": {{...}}, "beats": [...]}}: each beat you change in full (it replaces the beat of that number), and only the things you add or change (null removes one). What you leave out stays as it is."""
+ELSEWHERE = """
+The remarks are numbered. Give each answer its number as "n". When a remark cannot be mended in the pictures because its cause sits elsewhere, leave the pictures alone and name it in that answer as "cause": "caption" (words that are only written), "length" (a silent beat is too long or too short), "join" (the real clip at the end) or "figures" (how a person or the place or product itself is drawn)."""
 
 
 def ready(home):
@@ -169,13 +201,13 @@ def parade(B, home, desk, name):
         got = S.build(shots, script, vocab, "instagram", B.brief["brand"], checks=False)
     except S.Bad as error:
         raise Fault("The test film could not be made from this board:\n" + str(error))
-    core.write_json(desk / "play.json", got["play"], replace=True)
+    core.write_json(desk / "play.json", dict(got["play"], **({"life": 1} if vocab.get("life") else {})), replace=True)  # a board with life shows it
     folder = F.stage(B.root / "brief.json", KEY, name, script["frames"], SCENE, dict(bed="none", cues=[]), None, more)
     faults = F.measure(folder, KEY, script["frames"], "instagram")
     if faults and "NaN" in faults:
         raise Fault("A pose, a point, a box or a draw of the board gives something that is not a number. The player then cannot place the camera:\n" + faults[:900])
     if faults and "Under the app's buttons" in faults:  # framing is the player's own work, no board can cause or cure it
-        raise RuntimeError("The player framed the test film wrongly: " + faults[:600])
+        raise Framing("The player framed the test film wrongly: " + faults[:600])
     if faults:
         raise Fault("The test film breaks while it is played. A pose, a point or a draw of the board fails or gives no numbers:\n" + faults)
     cut = script["beats"][0]["last_frame"] + 1  # every pose of the first actor is looked at, the rest of the film in even steps, 72 frames in all
@@ -190,7 +222,7 @@ def parade(B, home, desk, name):
 
 def board(B, home):
     """Once per format: its stage gets a board, tested by a parade. A format whose board cannot be made stays on the coded way."""
-    if settled(home) or B.stop:
+    if settled(home) or B.stop or home.name in B.unframed:
         return
     desk, name = B.dir / ("board-" + home.name), f"board-{B.root.name}-{home.name}"
     try:
@@ -224,6 +256,9 @@ def board(B, home):
         raise
     except (J.Killed, subprocess.TimeoutExpired) as error:  # the machine's fault, not the board's: the next film of the format tries again
         B.note("faults.jsonl", film=home.name, fault="The board is tried again with the next film: " + str(error)[:300], trace="")
+    except Framing as error:
+        B.unframed.add(home.name)  # tried once in a batch, not once for every film. The next batch tries the board that lies in its folder again
+        B.note("faults.jsonl", film=home.name, fault=("This batch codes the films of this format one by one, the format keeps its chance of a board: " + str(error))[:1500], trace="")
     except Exception as error:
         (home / "board.failed").write_text(f"{type(error).__name__} {error}"[:2000] + "\n\nDelete this file to let the next batch try again.\n", encoding="utf-8")
         B.note("faults.jsonl", film=home.name, fault=("No board could be made for this format, so its films are coded one by one: " + str(error))[:1500], trace="")
@@ -231,16 +266,45 @@ def board(B, home):
         shutil.rmtree(studio.RUNTIME / "v3-local" / name, ignore_errors=True)
 
 
-def asked(B, role, key, prompt, desk, session=None, tools=""):
+def asked(B, role, key, prompt, desk, session=None, tools="", fixed=None, form=True):
     """One JSON object from the shot writer, in its own session so that later notes reach the same writer."""
-    words, session = B.jobs.run(role, key, prompt + "\n\nAnswer with one JSON object and nothing else.", folder=desk, tools=tools, resume=session)
+    words, session = B.jobs.run(role, key, prompt + ("\n\nAnswer with one JSON object and nothing else." if form else ""), folder=desk, tools=tools, resume=session, **({"fixed": fixed} if fixed else {}))
     for again in (True, False):
         try:
             return J.parse(words), session
         except ValueError:
             if not again:
                 raise Fault(f"{role}: no usable shot list")
-            words, session = B.jobs.run(role + " again", key, "That was not one JSON object. Send your whole answer again as one JSON object and nothing else.", folder=desk, tools=tools, resume=session)
+            words, session = B.jobs.run(role + " again", key, "That was not one JSON object. Send your whole answer again as one JSON object and nothing else.", folder=desk, tools=tools, resume=session, **({"fixed": fixed} if fixed else {}))
+
+
+class Framing(RuntimeError):
+    """The player itself framed the test film wrongly. No board causes or cures it, so it never costs a format its board."""
+
+
+def dress(film, desk, build):
+    """How alive and in which light a film is drawn: as it was made, whatever changed since. Only a film nobody has drawn yet takes what its run switches on.
+    A play.json from before these two were written holds neither: that film was drawn without life and in the look of its stage."""
+    if not isinstance(film.get("dress"), dict):
+        old = desk / "play.json"
+        film["dress"] = {k: core.read(old).get(k, core.SWITCHES[k]) if old.is_file() else build[k] for k in ("life", "look3d")}
+    return film["dress"]
+
+
+def examples(home):
+    return [home / f"shots-example{n}.json" for n in ("", "-2", "-3", "-4")]
+
+
+def newer(shots):
+    """Whether a list uses a word of references/shots-life.md."""
+    return any("still" in x or x.get("move") == "pull" for b in shots["beats"] for x in [*(b.get("cam") or []), *(b.get("do") or [])] if isinstance(x, dict))
+
+
+def opening(shots):
+    """How a film begins: what its first shot sees and from where, and who is there in which pose. Two lists with the same opening teach the same."""
+    first = min(shots["beats"], key=lambda b: b["n"]); cam = (first.get("cam") or [{}])[0]; is_ = lambda n: (shots["things"].get(str(n).partition(".")[0]) or {}).get("is", "new")
+    sees = sorted({is_(x) + ("." + x.partition(".")[2] if "." in x else "") if isinstance(x, str) else "place" for x in cam.get("see") or []}); people = sorted({(is_(s["who"]), s["pose"]) for s in first.get("do") or [] if s.get("who") and s.get("pose") and s.get("t", 0) == 0})
+    return json.dumps([sees, cam.get("from", "front"), people])
 
 
 class Player:
@@ -250,13 +314,14 @@ class Player:
         self.B, self.film, self.home, self.desk, self.script = B, film, home, desk, script
         self.key, self.card, self.vocab, self.got, self.shots, self.good = film["slot"], B.cards[film["slot"]], core.read(home / "board.json"), None, None, None
         self.photos = B.photos[self.card["platform"]]
+        self.dress = dress(film, desk, B.build)
 
     def take(self, data):
         """Check the shot list. What cannot be played goes back to its writer with the reasons, three times at most."""
         for last in (False, False, False, True):
             data = S.merged(self.shots, data) if self.shots else data  # a correction holds only what changes
             try:
-                self.got = S.build(data, self.script, self.vocab, self.card["platform"], self.B.brief["brand"], photos=self.photos)
+                self.got = S.build(data, self.script, self.vocab, self.card["platform"], self.B.brief["brand"], photos=self.photos, life=self.dress["life"])
                 self.shots = data; self.good = (data, self.got)
                 break
             except S.Bad as error:
@@ -265,29 +330,54 @@ class Player:
                 if last:
                     raise Fault("The shot list could not be played after three corrections:\n" + str(error))
                 self.shots = data if isinstance(data.get("things"), dict) and isinstance(data.get("beats"), list) else self.shots
-                data, self.film["session"] = asked(self.B, "shots repair", self.key, SHOTS_BAD.format(errors=error), self.desk, self.film["session"])
-        core.write_json(self.desk / "shots.json", data, replace=True); core.write_json(self.desk / "play.json", self.got["play"], replace=True)
+                data = self.ask("shots repair", SHOTS_BAD.format(errors=error))
+        core.write_json(self.desk / "shots.json", data, replace=True); core.write_json(self.desk / "play.json", dict(self.got["play"], **self.dress), replace=True)
         core.write_json(self.desk / "cues.json", self.got["cues"], replace=True)
         self.got["cues"] = F.cues_of(self.desk, self.script["frames"] / S.FPS)  # the same cap on sound effects as for a coded film
 
     def start(self):
         film, desk = self.film, self.desk
-        if film.get("way") == "player" and film.get("session") and (desk / "shots.json").is_file():  # started again after a stop
+        if film.get("way") == "player" and (desk / "shots.json").is_file():  # started again after a stop, or finished and looked at anew: the list that exists is kept
             return self.take(core.read(desk / "shots.json"))
-        shutil.rmtree(desk, ignore_errors=True); desk.mkdir(parents=True)
-        beats = [dict(n=b["n"], seconds=round((b["last_frame"] - b["first_frame"] + 1) / S.FPS, 2), say=b["say"], show=b["show"], feel=b["feel"],
+        shutil.rmtree(desk, ignore_errors=True); desk.mkdir(parents=True); film["session"] = None
+        data = self.ask("shots", self.whole())
+        film["way"] = "player"; self.take(data); self.B.save()
+
+    def ask(self, role, prompt, tools=""):
+        """One turn of this film's writer. One who has not seen the film yet is first given all that the writer who staged it was given, and the list as it stands."""
+        if not self.film.get("session") and role != "shots":
+            prompt = HANDED.format(whole=self.whole(), shots=json.dumps(self.shots or core.read(self.desk / "shots.json"), ensure_ascii=False)) + prompt
+        data, self.film["session"] = asked(self.B, role, self.key, prompt, self.desk, self.film.get("session"), tools, self.fixed())
+        return data
+
+    def rules(self):
+        return (HOME / "references/shots.md").read_text(encoding="utf-8") + ("\n" + (HOME / "references/shots-life.md").read_text(encoding="utf-8") if self.dress["life"] else "")
+
+    def fixed(self):
+        """What is the same for every film on this stage. Given on every turn: it is not in the talk itself."""
+        return {"HOW A SHOT LIST WORKS": self.rules(), "WHAT THIS STAGE HAS": S.words(self.vocab, life=self.dress["life"])}
+
+    def beats(self):
+        return [dict(n=b["n"], seconds=round((b["last_frame"] - b["first_frame"] + 1) / S.FPS, 2), say=b["say"], show=b["show"], feel=b["feel"],
                       **({"word_at": round((b["voice_starts_frame"] - b["first_frame"]) / S.FPS, 2)} if "voice_starts_frame" in b else {})) for b in self.script["beats"]]
-        example = self.home / "shots-example.json"
+
+    def own(self):
+        """What is this film's alone, for a writer who stages several."""
+        return ("Its script, beat by beat:\n" + json.dumps(self.beats(), ensure_ascii=False, indent=1) + f"\nThe brand name sits on: {self.script.get('brand_name_on') or 'a sign in the set'}\n" + self.told_before())
+
+    def told_before(self):
+        return ((f"\n{self.script['after_your_last_frame']}.\n" if self.script.get("after_your_last_frame") else "")
+                + ("\nA stranger who was told this script still stumbled here. Solve it in the picture wherever you can (sooner, bigger, longer, plainer):\n- " + "\n- ".join(x[:300] for x in M.texts(self.script["strangers_stumbled_here"])) + "\n" if self.script.get("strangers_stumbled_here") else "") + batch_upstream.opening(self.script))
+
+    def whole(self):
+        """The first prompt: the rules, what the stage has, the script and one shot list that passed."""
+        beats = self.beats(); life = self.dress["life"]; example = self.example() if life else self.home / "shots-example.json"
         shown = ("\nA SHOT LIST THAT PASSED ON THIS STAGE, for another story. Copy how it is staged and framed, never what happens in it:\n" + example.read_text(encoding="utf-8") + "\n") if example.is_file() and example.stat().st_size < EXAMPLE else ""
-        prompt = SHOTS.format(platform=self.card["platform"], rules=(HOME / "references/shots.md").read_text(encoding="utf-8"), stage=S.words(self.vocab),
+        return SHOTS.format(platform=self.card["platform"], rules=self.rules(), stage=S.words(self.vocab, life=life),
                               script=json.dumps(beats, ensure_ascii=False, indent=1), name_on=self.script.get("brand_name_on") or "a sign in the set", brand=self.script["brand"], example=shown,
                               photos=(("\nREAL PICTURES you may put on a block of a new thing (see \"photo\" in the rules), by id, with what each shows and its width divided by its height:\n"
                                       + "\n".join(f"- {k} ({p['ratio']:g}): {p['shows']}" for k, p in self.photos.items()) + "\n") if self.photos else "")
-                                      + (f"\n{self.script['after_your_last_frame']}.\n" if self.script.get("after_your_last_frame") else "")
-                                      + ("\nA stranger who was told this script still stumbled here. Solve it in the picture wherever you can (sooner, bigger, longer, plainer):\n- " + "\n- ".join(str(x)[:300] for x in self.script["strangers_stumbled_here"]) + "\n" if self.script.get("strangers_stumbled_here") else "") + batch_round.often(self.B, "film"))
-        film["session"] = None
-        data, film["session"] = asked(self.B, "shots", self.key, prompt, desk)
-        film["way"] = "player"; self.take(data); self.B.save()
+                                      + self.told_before() + batch_round.often(self.B, "film"))
 
     def built(self):
         """Build and measure. What is cut, under the buttons or under the captions goes back to the writer, twice at most."""
@@ -298,11 +388,21 @@ class Player:
             self.camera = list(self.got.get("tips") or []); faults = F.measure(folder, self.key, frames, self.card["platform"], [S.CAPTIONS], self.camera)
             if faults and "Under the app's buttons" not in faults:
                 raise Fault("The player could not play this shot list: " + faults)
+            if self.dress["life"] and (last or not faults):  # the measure puts its own lines in the place of the checker's: a writer of a film with life gets both, and what the list alone shows
+                self.camera = [*(self.got.get("tips") or []), *self.camera, *self.hints(folder)]
             if not faults or last:  # what is still cut after two corrections is for the viewer
                 return folder
-            data, film["session"] = asked(B, "shots repair", self.key, SHOTS_MEASURED.format(faults=S.measured(faults, self.script)), desk, film["session"])
+            data = self.ask("shots repair", SHOTS_MEASURED.format(faults=S.measured(faults, self.script)))
             if {"beats", "things"} & set(data):
                 self.take(data)
+
+    def hints(self, folder):
+        import batch_facts
+        try:
+            got = batch_facts.hints(batch_facts.play_facts(folder))
+            return ["Hints, never rules, a stillness you want stays:", *got] if got else []
+        except Exception as error:  # a hint is never worth a film
+            self.B.note("faults.jsonl", film=self.key, fault=f"The hints for the shot writer could not be measured: {type(error).__name__} {str(error)[-300:]}"); return []
 
     def look(self, rounds):
         """Draw the frames that matter and let the writer correct what it sees. Returns the build that goes to render."""
@@ -310,26 +410,73 @@ class Player:
             folder = self.built()
             if n == rounds:
                 break
-            names = F.draw(folder, self.key, self.got["look"], self.desk, self.card["platform"]); frames = self.script["frames"]
-            odd = batch_round.eyes(self.B, self.film, folder, frames, self.film["beats"])
-            data, self.film["session"] = asked(self.B, "shots look", self.key, SHOTS_LOOK.format(names=", ".join(names), camera=(("\nMEASURED: " + " ".join(self.camera) + "\n") if self.camera else "") + batch_round.kept(self.B, self.film, folder, self.got["look"], frames) + batch_round.stood_out(odd)), self.desk, self.film["session"], tools="Read")
+            frames = self.script["frames"]; short = self.B.build["short_check"]
+            if short and self.film.get("redone_for") and self.film.get("seen"):
+                folder = self.narrow(folder); self.film.pop("redone_for", None); self.film.pop("redone", None)
+                break
+            names = F.draw(folder, self.key, self.got["look"], self.desk, self.card["platform"])
+            if short: self.shelf(n, names, None)
+            odd = batch_round.eyes(self.B, self.film, folder, frames, self.film["beats"], **(dict(passed=self.passed) if short else {}))
+            data = self.ask("shots look", SHOTS_LOOK.format(names=", ".join(names), camera=(("\nMEASURED: " + " ".join(self.camera) + "\n") if self.camera else "") + batch_round.kept(self.B, self.film, folder, self.got["look"], frames) + batch_round.stood_out(odd) + self.told_too()), tools="Read")
             if data.get("done") or not ({"beats", "things"} & set(data)):
                 break
             self.take(data)
         return folder
 
+    def passed(self, lines):
+        """What strangers said of the drawn people and the place: for the setting's list, no shot list can change it."""
+        import batch_cause
+        self.world = [str(x) for x in lines]
+        if lines: batch_cause.to_setting(self.B, self.film, self.home, lines)
+
+    def told_too(self):
+        """The same faults for the shot writer, who cannot redraw a person but can keep the fault out of the picture."""
+        world, self.world = getattr(self, "world", []), []
+        return "\nSTRANGERS ALSO SAW THESE, in how somebody or something is drawn. You cannot redraw it, but you can turn it, move it, bring it nearer or further, or leave it out:\n" + "\n".join("- " + x for x in world) + "\n" if world else ""
+
+    def shelf(self, n, names, beats):
+        """The sheets of each look stay, with the beats they were sent for: the next look would draw over them."""
+        home = self.desk.parent / "looks" / f"v{len(self.film.get('seen') or [])}-{n}"; home.mkdir(parents=True, exist_ok=True)
+        for x in names: shutil.copyfile(self.desk / x, home / x)
+        core.write_json(home / "look.json", dict(beats=beats, sheets=len(names), whole=beats is None), replace=True)
+
+    def narrow(self, folder):
+        """After a mending: only the beats that were changed, and those that changed without being asked. Whether each change does what its remark wanted, and nothing broke."""
+        film, spans = self.film, {b["n"]: (b["first_frame"], b["last_frame"]) for b in self.script["beats"]}; at = lambda f: next((n for n, (a, z) in spans.items() if a <= f <= z), None)
+        F.draw(folder, self.key, self.got["look"], self.desk, self.card["platform"]); asked_, other = {n for n in film.get("redone") or [] if n in spans}, set()
+        for s in batch_round.changed(self.B, film, folder, self.got["look"]):
+            if at(round(s * S.FPS)) not in asked_: other.add(at(round(s * S.FPS)))
+        beats = sorted((asked_ | other) - {None}) or sorted(spans)
+        frames = sorted({f for f in self.got["look"] if at(f) in beats} | {round(a + (z - a) * k) for n in beats for a, z in [spans[n]] for k in (.1, .5, .95)})
+        names = F.draw(folder, self.key, frames, self.desk, self.card["platform"]); self.shelf("narrow", names, beats)
+        odd = batch_round.eyes(self.B, film, folder, self.script["frames"], film["beats"], only=beats, passed=self.passed)
+        data = self.ask("shots check", SHOTS_NARROW.format(names=", ".join(names), beats=", ".join(map(str, sorted(asked_))) or "none by number", fix=film["redone_for"],
+                        other=(f"\nMEASURED: beat {', '.join(map(str, sorted(other - {None})))} looks different too, and no remark was about it. What changed by accident goes back to how it was.\n" if other - {None} else "") + batch_round.stood_out(odd) + self.told_too()), tools="Read")
+        if not data.get("done") and {"beats", "things"} & set(data):
+            self.take(data); return self.built()
+        return folder
+
     def redo(self, fix, recap):
-        data, self.film["session"] = asked(self.B, "shots redo", self.key, SHOTS_REDO.format(fix=fix, seen=recap[:batch_round.LONG]), self.desk, self.film["session"])
+        data = self.ask("shots redo", SHOTS_REDO.format(fix=fix, seen=recap[:batch_round.LONG]) + (ELSEWHERE if self.B.build["route"] else ""))
+        self.film["redone"] = [b.get("n") for b in data.get("beats") or [] if isinstance(b, dict)]; self.film["redone_for"] = fix; self.film["redone_things"] = bool(data.get("things"))
         said = data.pop("answered", None)
         if {"beats", "things"} & set(data):
             self.take(data)
         return said
 
+    def lengths(self, fix, beats):
+        """New lengths of silent beats that strangers asked for. The steps are kept unplayed: they fit only once the beats have their new times."""
+        data = self.ask("shots length", SHOTS_LENGTH.format(fix=fix, beats=" and ".join(map(str, beats)))); new = data.pop("seconds", None)
+        new = {int(k): float(v) for k, v in new.items() if str(k).isdigit() and int(k) in beats and isinstance(v, (int, float)) and .5 <= v <= 60} if isinstance(new, dict) else {}
+        if new:
+            core.write_json(self.desk / "shots.json", S.merged(self.shots, data), replace=True); self.film["redone"], self.film["redone_for"] = sorted(new), fix
+        return new
+
     def change(self, note):
         """What the person who ordered the film asked for. Returns the new lengths of silent beats, {number: seconds}."""
         asked_ = SHOTS_CHANGE.format(note=note, facts="\n".join("- " + str(f["statement"]) for f in self.B.brief["facts"].values()))
         for last in (False, True):
-            data, self.film["session"] = asked(self.B, "shots change", self.key, asked_, self.desk, self.film["session"])
+            data = self.ask("shots change", asked_)
             longer = {int(k): float(v) for k, v in (data.get("seconds") or {}).items() if str(k).isdigit() and isinstance(v, (int, float)) and v > 0} if isinstance(data.get("seconds"), dict) else {}
             if {"beats", "things"} & set(data):
                 self.take(data)
@@ -338,8 +485,25 @@ class Player:
             asked_ = "Nothing in your answer changes the film, and the person is waiting for the change. Send the beats that must change, in the same shape."
         raise Fault("The shot writer changed nothing, asked twice")
 
+    def example(self):
+        """Films with life take turns: each writer is shown another list that passed on this stage, always the one fewest films of this run have seen, and a film keeps its own."""
+        have = [p for p in examples(self.home) if p.is_file()]
+        if not have:
+            return self.home / "shots-example.json"
+        with self.B.lock:
+            if self.film.get("example") not in [p.name for p in have]:
+                shown = [f.get("example") for f in self.B.s["films"].values()]; self.film["example"] = min(have, key=lambda p: shown.count(p.name)).name
+        return self.home / self.film["example"]
+
     def keep(self):
-        """The first shot list that made a film a stranger followed becomes the example for the next writers."""
+        """The first shot list that made a film a stranger followed becomes the example for the next writers. With life up to four stay, each with another opening."""
+        if self.dress["life"]:
+            mine, size = core.read(self.desk / "shots.json"), (self.desk / "shots.json").stat().st_size
+            with self.B.lock:
+                there = [p for p in examples(self.home) if p.is_file()]; free = [p for p in examples(self.home) if not p.is_file()]
+                if newer(mine): free = [p for p in free if p.name != "shots-example.json"]  # that one is also shown to writers of films without life, who may not use the new words
+                if free and size < EXAMPLE and opening(mine) not in [opening(core.read(p)) for p in there]: core.write_json(free[0], mine, replace=True)
+            return
         example = self.home / "shots-example.json"
         if not example.is_file() and (self.desk / "shots.json").stat().st_size < EXAMPLE:  # one short enough to be read by every later writer
             core.write_json(example, core.read(self.desk / "shots.json"), replace=True)

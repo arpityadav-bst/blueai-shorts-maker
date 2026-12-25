@@ -7,8 +7,9 @@ from types import SimpleNamespace as NS
 sys.dont_write_bytecode = True
 HOME = Path(__file__).resolve().parents[1]
 sys.path.insert(1, str(HOME / "adapters"))
-import core, layouts, production, studio
-from batch_jobs import Fault
+import core, production, studio
+from batch_jobs import Fault, Limit
+from batch_sheets import bare, draw, measure, real_beside, sheets  # what a reader looks at, and the camera check: called as F.draw and so on
 
 FPS, RATE, LEAD, TAIL = 30, 48000, .08, .22
 PAUSE = dict(surprise=.5, turn=.3)  # silence before such a line, so it lands
@@ -45,7 +46,7 @@ def mark(name, film, seconds, waited=0.0):
     if STEPS:
         with WRITE:
             with open(STEPS, "a", encoding="utf-8") as log:
-                log.write(json.dumps(dict(step=name, film=str(film), waited=round(waited, 1), seconds=round(seconds, 1))) + "\n")
+                log.write(json.dumps(dict(at=time.strftime("%Y-%m-%dT%H:%M:%S"), step=name, film=str(film), waited=round(waited, 1), seconds=round(seconds, 1))) + "\n")
 TONGUES = dict(en=dict(lang="en-us", voice="am_puck", ears="small.en", heard=.85), hi=dict(lang="hi", voice="hm_omega", ears="medium", heard=.6))  # free voice, the model that listens, the share of words it must hear
 
 
@@ -70,6 +71,17 @@ def frame(seconds):
     return math.ceil(round(seconds * FPS, 3)) / FPS
 
 
+def spoken(b, voice, lang="en"):
+    """A line as it is sent to the voice: a bought voice that acts also gets its feeling marks, and they are paid for like letters."""
+    acts = str(voice).startswith("fal:") and "eleven-v3" in voice  # the model that obeys feeling marks and small pauses
+    return (acted(b, lang) if acts else "") or (FEELING.get(str(b.get("feel") or "").strip().lower(), "") if acts else "") + ((b.get("voice") if lang == "hi" else "") or b.get("say") or "").strip()
+
+
+def price(beats, voice, lang="en"):
+    """What these lines cost at most, in US dollars. Lines already bought cost nothing, so it is often less."""
+    return sum(len(spoken(b, voice, lang)) for b in beats if (b.get("say") or "").strip()) / 1000 * VOICE_USD_PER_1000 if str(voice).startswith("fal:") else 0
+
+
 def speak(beats, voice, speed, cache, lang="en"):
     """One sound per spoken line, each made once and kept by its words, voice and speed. A Hindi line is read from its "voice" words (Devanagari)."""
     import numpy as np
@@ -77,9 +89,7 @@ def speak(beats, voice, speed, cache, lang="en"):
     cache.mkdir(parents=True, exist_ok=True)
     voice = voice or TONGUES[lang]["voice"]
     bought = str(voice).startswith("fal:")  # a paid voice, bought line by line through fal.ai; the newest model acts a feeling mark at the head of a line
-    acts = bought and "eleven-v3" in voice  # the model that obeys feeling marks and small pauses
-    feeling = lambda b: FEELING.get(str(b.get("feel") or "").strip().lower(), "") if acts else ""
-    said = lambda b: (acted(b, lang) if acts else "") or feeling(b) + ((b.get("voice") if lang == "hi" else "") or b["say"]).strip()
+    said = lambda b: spoken(b, voice, lang)
     rows = [(said(b), round(speed, 3) if bought else round(speed * SLOW.get(str(b.get("feel") or "").strip().lower(), 1), 3)) for b in beats if (b.get("say") or "").strip()]
     name = lambda row: cache / (hashlib.sha256(json.dumps([row, voice, "breath"] + ([lang] if lang != "en" else [])).encode()).hexdigest()[:24] + ".npy")
     missing = [r for r in dict.fromkeys(rows) if not name(r).is_file()]
@@ -98,6 +108,12 @@ def speak(beats, voice, speed, cache, lang="en"):
             for row, take in zip(missing, takes):
                 np.save(name(row), take)
         except SystemExit as error:  # the voice tool ends the program when it cannot speak
+            if bought:
+                lost = sum(len(r[0]) for r in missing if not V.take(cache / "bought", r[0], kept).is_file())  # written down before it was bought: what never came is taken off again
+                with (cache.parent / "spend.jsonl").open("a", encoding="utf-8") as out:
+                    out.write(json.dumps(dict(what="voice, not bought after all", voice=voice, characters=-lost, usd=-round(lost / 1000 * VOICE_USD_PER_1000, 4))) + "\n")
+                if re.search(r"HTTP Error 40[123]\b|getaddrinfo|refused|No fal\.ai key|API_KEY", str(error)):  # the account or the line, never the idea: no other film cures it
+                    raise Limit(f"The voice could not be bought: {str(error)[:300]}. Mend that (money on the account, the key, the line), then start the same command again: no line is bought twice", "money")
             raise Fault(f"The voice failed: {error}")
         finally:
             shutil.rmtree(temp, ignore_errors=True)
@@ -127,14 +143,16 @@ def acted(beat, lang="en"):
     return re.sub(r"\s*…\s*", " ", act).strip()  # everywhere else a sentence is said in one go: a pause in its middle chops it into two-word bursts
 
 
-def timed(beats, takes):
-    """Start, end and the second the voice begins, from the real length of every line. Beats follow each other without a gap."""
+def timed(beats, takes, read=False):
+    """Start, end and the second the voice begins, from the real length of every line. Beats follow each other without a gap.
+    read: written words stand long enough to be read, a third of a second for each (switch "upstream")."""
     at, out = 0.0, []
     for i, (b, take) in enumerate(zip(beats, takes)):
         row = dict(n=i + 1, say=(b.get("say") or "").strip(), show=b["show"], feel=str(b.get("feel") or "plain").strip().lower(), start_s=round(at, 3), **({"voice": b["voice"].strip()} if (b.get("voice") or "").strip() else {}), **({"act": b["act"].strip()} if str(b.get("act") or "").strip() else {}),
                    **({"written": str(b["written"]).strip()} if str(b.get("written") or "").strip() and take is None else {}))  # words that stand on the picture while nobody speaks
         if take is None:
             end = at + min(LONG, max(.3, float(b.get("seconds") or 1.2)))  # a silent beat sets its own length
+            if read and row.get("written"): end = max(end, at + len(row["written"].split()) / 3 + .2)
         else:
             pause = PAUSE.get(row["feel"], 0) if i else 0
             row["say_at"] = round(at + pause + LEAD, 3)
@@ -146,7 +164,18 @@ def timed(beats, takes):
     return out
 
 
-def voice(folder, beats, takes, by, lang="en"):
+def written(beats, lang="en", sense=False):
+    """The captions of the beats that are read and not heard."""
+    import voice as V
+    caps = []
+    for b in beats:  # a written line, in the same place and look as a caption: a silent film may name what nobody could know
+        if b.get("written") and not b["say"]:
+            words = b["written"].split(); pace = (b["end_s"] - b["start_s"] - .2) / len(words) if sense else min(.22, (b["end_s"] - b["start_s"]) / (2 * len(words)))  # sense: the groups share the whole beat, each as long as it has words
+            caps += V.captions([(w, b["start_s"], b["end_s"] - .1) for w in words], [b["start_s"] + .1 + i * pace for i in range(len(words))], lang if sense else "")
+    return caps
+
+
+def voice(folder, beats, takes, by, lang="en", sense=False):
     """voice.wav and voice.json: the narration on one track, the frame of every word, and proof that it says the script."""
     import numpy as np
     import voice as V
@@ -186,11 +215,8 @@ def voice(folder, beats, takes, by, lang="en"):
             raise Fault(f"The voice does not say the script: {share:.0%} of the words were heard, not {missed[:10]}")
         if shown != spoken:  # caption words are not the words that were heard: each gets its place in its line by its length
             times = [a + (b - a) * sum(len(w) for w, x, _ in shown[:i] if x == a) / max(1, sum(len(w) for w, x, _ in shown if x == a)) for i, (_, a, b) in enumerate(shown)]
-        caps = V.captions(shown, times)
-    for b in beats:  # a written line, in the same place and look as a caption: a silent film may name what nobody could know
-        if b.get("written") and not b["say"]:
-            words = b["written"].split(); pace = min(.22, (b["end_s"] - b["start_s"]) / (2 * len(words)))
-            caps += V.captions([(w, b["start_s"], b["end_s"] - .1) for w in words], [b["start_s"] + .1 + i * pace for i in range(len(words))])
+        caps = V.captions(shown, times, lang if sense else "")
+    caps += written(beats, lang, sense)
     caps.sort(key=lambda c: c["a"])
     core.write_json(folder / "voice.json", dict(wav=core.file_id(wav), lines=[[b["start_s"], b["end_s"], b["say"]] for b in beats if b["say"]], caps=caps,
                                                by=by, heard=[said], words_heard=round(share, 3), words_wanted=ears["heard"] if spoken else 0), replace=True)
@@ -234,16 +260,6 @@ def photos(brief, root, platform):
     return out
 
 
-def real_beside(photo, folder):
-    """Puts the brand's real picture beside the viewer's sheets, small, and returns what it shows. Nothing when there is none."""
-    if not photo:
-        return ""
-    from PIL import Image, ImageOps
-    with Image.open(photo["path"]) as image:
-        small = ImageOps.exif_transpose(image).convert("RGB"); small.thumbnail((900, 900)); small.save(Path(folder) / "real-place.jpg", quality=85)
-    return photo["shows"]
-
-
 def parts_of(brand):
     files, pieces, templates = production.catalog(brand)
     return files, pieces, templates
@@ -279,7 +295,7 @@ def world(brand, home):
     if not (home / "stage.tsx").is_file():
         return ""
     files, _, _ = parts_of(brand)
-    mine = {n: p for n, p in files.items() if "brands" in Path(p).parts}
+    mine = {n: p for n, p in files.items() if {"brands", "library"} & set(Path(p).parts)}
     rows = [x for x in listing({"stage.tsx": home / "stage.tsx"}) + listing(mine) if x.startswith("## ") or ": " in x]  # the stage first, and only what is explained
     return "\n".join(rows)[:9000]
 
@@ -374,14 +390,17 @@ def run(folder, *args, timeout=1500):
     return got.returncode, (got.stdout + "\n" + got.stderr).strip()
 
 
-def stage(brief, key, build, frames, src, cues, wav, more=None, assets=None):
-    """A build folder of its own for this film, with the kit, the brand's parts, the scene, the voice and the real pictures it may show."""
+def stage(brief, key, build, frames, src, cues, wav, more=None, assets=None, look=""):
+    """A build folder of its own for this film, with the kit, the brand's parts, the scene, the voice and the real pictures it may show. look: one of core.LOOKS, for a coded film (a shot list carries its own)."""
     folder = studio.RUNTIME / "v3-local" / build
     for old in (folder / "cues.json", folder / "out" / (key + ".wav")):
         old.unlink(missing_ok=True)
     files, _, _ = parts_of(core.read(brief)["brand"])
     files = {**files, **(more or {})}
     folder, tsc = studio.stage(NS(brief=brief), key, dict(build=build, frames=frames), (files, src, cues, assets or {}, wav))
+    if look:
+        index = folder / "src/index.tsx"; text = index.read_text(encoding="utf-8"); core.check(text.count("{ Twos }") == 1, "index.tsx has changed: the look cannot be put on")
+        index.write_text(text.replace("{ Twos }", "{ Twos, wear }").replace("registerRoot(Root);", f"wear({json.dumps(look)});\nregisterRoot(Root);"), encoding="utf-8")
     if not wav:  # a test film without a narrator
         (folder / "src/voice.json").write_text('{"caps": []}', encoding="utf-8")
     with step("type check", key):
@@ -390,75 +409,6 @@ def stage(brief, key, build, frames, src, cues, wav, more=None, assets=None):
     if code:
         raise Fault("TypeScript errors:\n" + out.replace(f"src/{key}.tsx", "scene.tsx")[:2500])
     return folder
-
-
-def blocked(platform):
-    return layouts.published(platform, "organic")["blocked"]
-
-
-# How the film is photographed: every set-up of the camera (a jump is a cut), its angle round the subject and its tilt. A film shot from the middle seat of a theatre is flat, whatever is in it.
-CAMERA = """
-{ const sets=[]; let last=null
-  for(let f=0;f<N;f++){ const c=camAt(f), d=c.pos.map((v,i)=>v-c.at[i]), r=Math.hypot(...d), turn=Math.atan2(d[0],d[2])*57.3, tilt=Math.asin(d[1]/r)*57.3
-    if(!last||Math.hypot(...c.pos.map((v,i)=>v-last.pos[i]))>r*.25||Math.hypot(...c.at.map((v,i)=>v-last.at[i]))>r*.25) sets.push({f,turn,tilt,fov:c.fov??34}); last=c }
-  const front=sets.filter(s=>Math.abs(s.turn)<12&&Math.abs(s.tilt)<20)
-  if(sets.length>=4&&front.length>sets.length/2) console.error(`CAMERA ${front.length} of ${sets.length} shots look straight from the front (they start at frames ${front.map(s=>s.f).slice(0,14).join(", ")}). Turn most of them: 25 to 60 degrees round, from low for the strong one, from high for the small one, over a shoulder, past something near.`)
-  if(sets.length>=5&&new Set(sets.map(s=>Math.round(s.fov/8))).size<2) console.error(`CAMERA every shot uses the same lens (${Math.round(sets[0].fov)}). Wide (50 to 65) close to something big or scary, long (18 to 26) for a face.`) }
-"""
-
-
-def measure(folder, key, frames, platform, more=(), advice=None):
-    """Where the scene's own camera puts its subjects: empty, or which ones sit under the app's buttons or leave the picture. `more` = other areas that must stay free.
-    `advice` = a list that takes what the camera check says: how a film could be photographed better is never a fault, and no film or stage is refused for it."""
-    import scene_bounds
-    text = (scene_bounds.MEASURE % (json.dumps((HOME / "scripts/projection.mjs").as_posix()), frames, json.dumps(blocked(platform) + list(more)))).replace('"./scene"', f'"./{key}"').replace("if(Object.keys(bad).length){", CAMERA + "if(Object.keys(bad).length){", 1)
-    (folder / "src/measure.ts").write_text(text, encoding="utf-8")
-    code, out = run(folder, "node", studio.RUNTIME / "node_modules/esbuild/bin/esbuild", "src/measure.ts", "--bundle", "--platform=node", "--format=esm",
-                    "--outfile=measure.mjs", "--jsx=automatic", "--log-level=error", "--banner:js=import{createRequire}from'module';const require=createRequire(import.meta.url);")
-    if code:
-        return "The safe-area check could not read the scene. Export camAt(frame) and spots(frame) as RULES.md says.\n" + out[-600:]
-    t0 = time.time()
-    code, out = run(folder, "node", "measure.mjs", timeout=300)
-    mark("safe area check", key, time.time() - t0)
-    if advice is not None:
-        advice[:] = [x[7:] for x in out.splitlines() if x.startswith("CAMERA ")]
-    if code == 3:
-        return "Under the app's buttons or out of the picture (pixels of 1080 by 1920):\n" + "\n".join(x for x in out.splitlines() if "frames" in x and not x.startswith("CAMERA "))[:1500]
-    return ("The safe-area check failed: " + out[-500:]) if code else ""
-
-
-def draw(folder, key, wanted, out, platform, most=36):
-    """Chosen frames as numbered sheets with the app's buttons shaded."""
-    import media_sheets
-    wanted = sorted({int(f) for f in wanted})[:most]
-    shutil.rmtree(folder / "out/look", ignore_errors=True)
-    with step("frames for the look", key, GL):
-        code, text = run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/look", .35)
-    if code:
-        raise Fault("The scene crashed while drawing:\n" + text[-1800:])
-    for old in out.glob("look-*.jpg"):
-        old.unlink()
-    media_sheets.grid([(f"f{n} {n / FPS:.1f}s", folder / "out/look" / f"f{n:04d}.jpg") for n in wanted], out, "look", 6, 2, blocked(platform), 300)
-    return sorted(p.name for p in out.glob("look-*.jpg"))
-
-
-def bare(folder, key, wanted, out):
-    """The same frames without any words laid over them, larger and without the shading: what a stranger can tell from the picture alone."""
-    import media_sheets
-    voice, words = folder / "src/voice.json", None
-    wanted = sorted({int(f) for f in wanted})
-    try:
-        if voice.is_file():
-            words = voice.read_bytes(); voice.write_text(json.dumps(dict(json.loads(words), caps=[]), ensure_ascii=False), encoding="utf-8")
-        shutil.rmtree(folder / "out/bare", ignore_errors=True)
-        with step("stills without words", key, GL):
-            code, text = run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/bare", .5)
-    finally:
-        if words is not None: voice.write_bytes(words)  # the film itself keeps its captions
-    if code:
-        raise Fault("The stills could not be drawn:\n" + text[-600:])
-    media_sheets.grid([(f"{n / FPS:.1f}s", folder / "out/bare" / f"f{n:04d}.jpg") for n in wanted], out, "still", 4, 2, (), 480)
-    return sorted((p.name for p in out.glob("still-*.jpg")), key=lambda x: int(re.findall(r"\d+", x)[0]))
 
 
 def film(folder, key, frames, video):
@@ -476,24 +426,3 @@ def film(folder, key, frames, video):
     with step("join and encode", key):
         studio.encode(folder / "out" / key / "video.mp4", folder / "out" / (key + ".wav"), video, frames)
     return video
-
-
-def sheets(video, out, beats, cues, platform):
-    """What a blind viewer gets: two frames a second, the words, and some frames again with the buttons shaded."""
-    import media_sheets
-    shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
-    temp, t0 = Path(tempfile.mkdtemp(prefix="sheets-")), time.time()
-    try:
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", "fps=2:round=down:start_time=0,scale=540:-1", str(temp / "%03d.jpg")], check=True)
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-ac", "1", "-ar", "24000", str(temp / "a.wav")], check=True)
-        frames = [(f"{i / 2:.1f}s", p) for i, p in enumerate(sorted(temp.glob("*.jpg")))]
-        media_sheets.grid(frames, out, "clip", 5, 2); media_sheets.grid(frames[::3], out, "buttons", 5, 2, blocked(platform))
-        spoken = any(b["say"] for b in beats)
-        (out / "words.md").write_text("Words in this clip, in order. They are heard and also shown as captions." + ("" if spoken else " None: nobody speaks in it." + (" A few words are written over the picture." if any(b.get("written") for b in beats) else " Nothing is written over it either, the pictures tell it alone.")) + "\n\n" +
-                                      "\n".join(f"{b['start_s']} to {b['end_s']} s: {b['say']}" for b in beats if b["say"]) + "\n", encoding="utf-8")
-        loud = media_sheets.loudness(temp / "a.wav")
-    finally:
-        shutil.rmtree(temp, ignore_errors=True)
-        mark("sheets for the viewer", video.parent.parent.name, time.time() - t0)
-    return dict(clip=sorted(p.name for p in out.glob("clip-*.jpg")) + ["words.md"], buttons=sorted(p.name for p in out.glob("buttons-*.jpg")),
-                loudness=loud, effects=len(cues["cues"]))

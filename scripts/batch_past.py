@@ -12,7 +12,12 @@ def mark(brand):
 
 
 def team(brand):
-    """Rows of the team's video list that belong to this brand, as short lines. The list is a JSON-lines file with id, concept, hook, status
+    """Rows of the team's video list that belong to this brand, as short lines."""
+    return [f"Already made by the team ({r.get('id')}): {str(r.get('hook') or '')[:120]} | {str(r.get('concept') or '')[:330]}" for r in team_rows(brand)]
+
+
+def team_rows(brand):
+    """Rows of the team's video list that belong to this brand. The list is a JSON-lines file with id, concept, hook, status
     (settings.json "registry": its path). Named but unreadable stops the batch: making videos blind to the team's list is how repeats happen."""
     path = getattr(paths, "REGISTRY", None)
     if not path:
@@ -35,8 +40,15 @@ def team(brand):
         told = " ".join(str(r.get(k, "")) for k in where).lower()
         own = str(r.get("id", "")).lower().startswith(mark(brand) + "-")  # written by this skill
         if own or (re.search(rf"(?<![a-z0-9]){re.escape(word)}(?![a-z])", re.sub(r"[^a-z0-9]+", " ", told)) if word else brand.strip().lower() in " ".join(str(r.get(k, "")) for k in ("concept", "title", "notes")).lower()):
-            rows.append(f"Already made by the team ({r.get('id')}): {str(r.get('hook') or '')[:120]} | {str(r.get('concept') or '')[:330]}")
+            rows.append(r)
     return rows
+
+
+def own(brand, home=None):
+    """This skill's own films of the brand, as short lines. A film that only tested the skill was never made for anybody."""
+    made = (home or core.HOME) / "state/made.jsonl"
+    rows = [json.loads(x) for x in made.read_text(encoding="utf-8").splitlines() if x.strip()] if made.is_file() else []
+    return [f"{r['title']}: {r['subject']}. {r['turn']} Ends: {r['ending']}" for r in rows if r["brand"] == brand and not r.get("test")]
 
 
 def parts(root):
@@ -47,9 +59,10 @@ def parts(root):
         state = other / "batch/state.json"
         if other == root or not state.is_file():
             continue
-        for film in core.read(state)["films"].values():
-            idea = film.get("idea")
-            if idea and film.get("state") != "short":
+        doc = core.read(state)
+        picked = [i for pool in (doc.get("pool") or {}).values() for i in pool]  # picked a moment ago, no film has it yet
+        for idea in [f.get("idea") for f in doc["films"].values() if f.get("state") != "short"] + picked:
+            if idea:
                 rows.append(f"In another part of this order ({idea.get('kind', 'no kind')}): {idea.get('title')}: {idea.get('subject')}. {idea.get('turn')} Ends: {idea.get('ending')}")
     return rows
 

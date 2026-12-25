@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, str(ROOT / "adapters"))
-import core, batch_film as F, batch_jobs as J
+import core, batch_film as F, batch_jobs as J, batch_judge as V, batch_versions as VS
 from concurrent.futures import ThreadPoolExecutor
 
 
@@ -43,13 +43,14 @@ def direct(root, films, lang):
 
 
 def revoice(name, voice, speed=None, note="", act=False, yes=""):
+    import order
     from ledger import exclusive
     root = ROOT / "runs" / core.identifier(name)
     state, card = root / "batch/state.json", root / "batch.json"
     cfg = core.read(card) if card.is_file() else {}
     core.check(not (note and act), "--rewrite sends every script back to its writer, who marks the new lines itself: leave --act out")
     paid = str(voice).startswith("fal:")
-    core.check(not paid or yes.strip() or (cfg.get("voice") == voice and str(cfg.get("voice_yes", "")).strip()),
+    core.check(not paid or core.agrees(yes, str(voice).rsplit(":", 1)[-1]) or not yes.strip() and cfg.get("voice") == voice and (core.agrees(cfg.get("voice_yes") or "", str(voice).rsplit(":", 1)[-1]) or order.noted(core.read(root / "brief.json").get("brand", ""), "batch").get("voice") == voice),
                'A bought voice needs the user\'s own words choosing it and agreeing to its cost (about 5 US cents a film): --yes "their words". A yes given for another voice does not count')
     if not voice:
         cfg.pop("voice", None); cfg.pop("voice_yes", None)
@@ -64,26 +65,30 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
         s = core.read(state)
         lang, again, kept = F.tongue(core.read(root / "brief.json")), [], []
         films = [(k, f) for k, f in s["films"].items() if f.get("beats") and f.get("state") != "short"]  # a film that ran out of ideas has nothing to speak
-        if paid and not note and cfg.get("spend_limit_usd") is not None:  # the same limit the batch keeps to
+        if paid and not note:  # the same limit the batch keeps to: the agreed one, else half a dollar a film
+            limit = float(cfg["spend_limit_usd"]) if cfg.get("spend_limit_usd") is not None else round(.5 * max(1, len(s["films"])), 2)
             log = root / "batch/spend.jsonl"
             spent = sum(json.loads(x).get("usd", 0) for x in log.read_text(encoding="utf-8").split("\n") if x.strip().startswith("{")) if log.is_file() else 0
             coming = sum(len(str(b.get("voice") or b.get("say") or "")) for _, f in films for b in f["beats"]) / 1000 * F.VOICE_USD_PER_1000
-            core.check(spent + coming <= float(cfg["spend_limit_usd"]), f"Speaking every line again in this voice costs about {coming:.2f} US dollars, {spent:.2f} are spent, and the agreed limit is {float(cfg['spend_limit_usd']):.2f}. Raise spend_limit_usd in batch.json only on the user's word")
+            core.check(spent + coming <= limit, f"Speaking every line again in this voice costs about {coming:.2f} US dollars, {spent:.2f} are spent, and the {'agreed' if cfg.get('spend_limit_usd') is not None else 'usual'} limit is {limit:.2f}. Raise spend_limit_usd in batch.json only on the user's word")
         marked = direct(root, films, lang) if act else []
         for key, film in films:
-            beats = film["beats"]
+            beats = film["beats"]; att, out = root / "batch" / key / f"t{film.get('tries')}", root / "films" / f"{key}.mp4"
+            if film["state"] == "done" and out.is_file() and att.is_dir() and not film.get("was"):  # what is finished stays the film that is out until the new one passed: a rebuild that fails never costs it
+                VS.keep(att, film, "out", long=film.get("seconds")); (att / "versions/out/film.mp4").write_bytes(out.read_bytes())  # what it is drawn from now: an older version may have won over the last one
+                film["was"] = json.loads(json.dumps(dict(folder="versions/out", review=True, had={k: film.get(k) for k in dict.fromkeys(("seconds", "post", "way", "first", "landed", "dress", "plain", "changed", "watched", "remarks", "setting", "landing", "held", *V.WORDS))})))
             if note:  # the words themselves are sent back: the same idea, written again, then spoken and built from the start
-                film.pop("session", None); film.pop("post", None); film.update(state="script", note=note, way=None, redo=0, first=False); again.append(key)
+                film.pop("session", None); film.pop("post", None); film.update(state="script", note=note, way=None, redo=0, first=False, seen=[], watched=""); again.append(key)
                 continue
             for b in beats:  # a silent beat keeps the length it had
                 if not (b.get("say") or "").strip():
                     b["seconds"] = round(b["end_s"] - b["start_s"], 3)
             takes = F.speak(beats, voice or None, cfg.get("speed", 1.1), root / "batch/voice-cache", lang)
             film["beats"] = F.timed(beats, takes)
-            if film["state"] in ("build", "view", "done"):  # built on the old timing: built again, from the same shot list where there is one
-                if film.get("way") != "player":
+            if film["state"] in ("build", "view", "done", "drawn"):  # built on the old timing: built again, from the same shot list where there is one
+                if film.get("way") not in ("player", "clips"):  # a film from bought clips keeps its list and its clips: they are played at the new pace
                     film.pop("session", None); film["way"] = None  # a film drawn in code is played from a new shot list on the stage it built
-                film.update(state="build", redo=0, first=False, seen=[]); film.pop("changed", None); again.append(key)
+                film.update(state="build", redo=0, first=False, seen=[], watched=""); film.pop("changed", None); again.append(key)
             else:
                 kept.append(key)
         s["voice"], s["speed"] = str(cfg.get("voice") or ""), cfg.get("speed", 1.1)  # the batch checks its settings against these
@@ -92,7 +97,8 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
         for key in again:  # and only now: a film with the old voice never stays where finished films lie
             old = root / "films" / (key + ".mp4")
             if old.is_file():
-                old.replace(old.with_name(key + ".old-voice.mp4"))
+                turn = len(list(old.parent.glob(key + ".old-voice*.mp4")))  # a second change of voice never writes over the first old film
+                old.replace(old.with_name(key + ".old-voice" + (f"-{turn + 1}" if turn else "") + ".mp4"))
     return dict(run=name, voice=voice or "free", built_again=again, script_kept=kept, **({"lines_marked": {k: n for k, n, _ in marked}, "director_failed": {k: why for k, _, why in marked if why}} if marked else {}))
 
 

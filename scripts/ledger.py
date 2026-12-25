@@ -39,6 +39,41 @@ def exclusive(path):
         yield
 
 
+def grab(path):
+    """The lock on this file as an open file, or nothing when somebody else holds it. Closing it, or the end of the program, gives it back."""
+    with path.open("ab") as fd:
+        if not fd.tell():
+            fd.write(b"1")
+    fd=path.open("r+b",buffering=0)
+    try:
+        if os.name=="nt":
+            import msvcrt
+            msvcrt.locking(fd.fileno(),msvcrt.LK_NBLCK,1)
+        else:
+            import fcntl
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return fd
+    except OSError:
+        fd.close()
+        return None
+
+
+def busy(path):
+    """Whether somebody holds this lock now. The file itself stays on the disk, so only trying the lock tells."""
+    try:
+        got=grab(path)
+    except OSError:
+        return True
+    if got:
+        got.close()
+    return not got
+
+
+def running():
+    """The runs whose batch is at work right now."""
+    return [path.parents[1].name for path in sorted((HOME/"runs").glob("*/batch/batch.lock")) if busy(path)]
+
+
 def number(x,label):
     check(type(x) is int and x>=0,f"{label} needs a nonnegative integer")
     return x

@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-import core, batch_film as F, batch_jobs as J, batch_play as P, batch_round
+import core, batch_film as F, batch_handed as H, batch_jobs as J, batch_parts, batch_play as P, batch_round, batch_upstream
 from batch_jobs import Fault
 
 HOME = Path(__file__).resolve().parents[1]
@@ -26,24 +26,24 @@ BANNED = r"\b(child|children|kid|kids|boy|girl|baby|toddler|teen|teenager|school
 HURTS = re.compile(r"under.?18|\b(child|children|kid|kids|boy|girl|teen\w*|young|logo|brand|letters?|words?|text|watermark)\b", re.I)  # what may never be in a picture. Everything else a viewer dislikes is a remark
 MOTION = "Movement that fits the moment, quick in a fight, calm in a quiet one. Hands and faces keep their shape. No cut, no text, no letters appear."
 GATE, NAMES, PAY, BUYING, HELD = threading.Lock(), threading.Lock(), threading.Lock(), {}, {}  # the sheets of a format are made by one film at a time; a picture is bought by one film at a time
-WORLD = ("This film is made from short moving clips in the look \"{look}\", one clip for each beat, so anything a camera could film can be shown: any place of the brand, any weather, any prop, any crowd. "
+WORLD = ("This film is made from short moving clips in the look \"{look}\", one clip for each beat, so anything a camera could film can be shown: any place where the brand is at home or its product is used, any weather, any prop, any crowd. "
          "A clip is a few seconds long and holds ONE simple action by one or two people (lifts it, turns round, starts to laugh, walks in). Write each beat around one action that is seen happening, never two after each other.")
 
 SHEETS = """A set of short videos for {brand} ({kind}) will be made from pictures in this look: {look}.
 Every picture must show the same few people and the same place. Describe them once, so two reference pictures can be made.
 
-WHAT IS TRUE ABOUT THE BRAND AND ITS PLACE
+WHAT IS TRUE ABOUT THE BRAND
 {facts}
-What makes the place recognisable: {place}
+What makes its place or product recognisable: {place}
 
 THE KIND OF STORY (the format): {format}
 
 Give:
 - "cast": two to five characters who can carry such stories: people, animals or creatures of our own, whoever the format needs, each with "name" (a role word such as Papa, the aunt, the tall friend),
-  and "looks": age, build, hair, clothes with their colours, one thing that sets them apart. Every human is 30 or older and looks it at a glance, also the youngest (a young animal is fine): a drawn look makes people
+  and "looks": age, build, hair, clothes with their colours, one thing that sets them apart. Nobody may look under 18, so aim for 30 or older at a glance, also for the youngest (a young animal is fine): a drawn look makes people
   look younger than their age, so give the youngest a grown face, a grown build and grown clothes (no hoodie, no headphones, no school or college look). Everyday clothes, nobody famous,
   no brand on any clothing.
-- "place": the brand's own place as one wide view, true to what is said above, with the three or four things that make it recognisable. No people, no signs with words.
+- "place": the brand's own place, or where its product is used, as one wide view, true to what is said above, with the three or four things that make it recognisable. No people, no signs with words.
 Shape: {{"cast":[{{"name":"","looks":""}}],"place":""}}"""
 
 SHEETS_AGAIN = """The reference picture of the people was made from your description and a viewer who knew nothing stopped at it:
@@ -122,11 +122,11 @@ def style_of(look):
 
 def reserve(B, usd):
     """Sets money aside for one purchase, or pauses the batch when it would pass what the user agreed to. One at a time, so several films buying at once cannot pass the limit together."""
-    limit = B.cfg.get("spend_limit_usd")
+    limit = B.money()[0] if hasattr(B, "money") else B.cfg.get("spend_limit_usd")
     with PAY:
         held = HELD.get(str(B.dir), 0.0)
         if limit is not None and B.spent() + held + usd > float(limit) + 1e-9:
-            raise J.Limit(f"Pictures and voice have cost {B.spent():.2f} US dollars and the next ones would pass the agreed limit of {float(limit):.2f}. Raise spend_limit_usd in batch.json only on the user's word, then start the same command again")
+            raise J.Limit(f"Pictures and voice have cost {B.spent():.2f} US dollars and the next ones would pass the agreed limit of {float(limit):.2f}. Raise spend_limit_usd in batch.json only on the user's word, then start the same command again", "money")
         HELD[str(B.dir)] = held + usd
 
 
@@ -162,6 +162,8 @@ def keeping(B, kept, price, what, make, out):
             except Exception as error:  # refused, busy, no answer: the film is tried again
                 if isinstance(error, M.Refused):
                     ticket.unlink(missing_ok=True)
+                if isinstance(error, M.Shut):  # another idea cures no empty account: everything stays as it is until the same command is started again
+                    raise J.Limit(f"The {what} could not be bought: {str(error)[:300]}. Mend that, then start the same command again: nothing is bought twice", "money")
                 raise Fault(f"The {what} could not be bought ({type(error).__name__}: {str(error)[:200]})")
             finally:
                 part.unlink(missing_ok=True)
@@ -172,6 +174,7 @@ def keeping(B, kept, price, what, make, out):
 
 
 def buy(B, prompt, refs, out):
+    if H.on(B): return H.take(B, out, prompt, refs)
     fine = str(B.cfg.get("clips") or "") == "fine"
     model, price = (M.FINE_STILL if refs else M.FINE_FIRST) if fine else (M.STILL if refs else M.FIRST)
     return keeping(B, B.dir / "pictures" / (M.name_of(prompt, refs, model) + ".jpg"), price, "picture", lambda part, ticket, accepted: M.still(prompt, refs, part, ticket, accepted, **(dict(model=model) if fine else {})), out)
@@ -179,9 +182,12 @@ def buy(B, prompt, refs, out):
 
 def animate(B, picture, motion, out, need=0.0):
     """The clip that starts from this picture. A clip that came back lying down cannot be used, and neither could any other from the same maker: the batch stops."""
+    if H.on(B): return M.shape(H.take(B, out, motion, [picture], need))[2]
     maker = M.FINE if str(B.cfg.get("clips") or "") == "fine" else M.CLIP
-    long = M.seconds_of(maker, need)
-    keeping(B, B.dir / "pictures" / (M.name_of(motion, [picture], str(maker) + (str(long) if maker is M.FINE else "")) + ".mp4"), round(maker[1] * long, 4), "clip",
+    long = M.seconds_of(maker, need); kept = lambda k: B.dir / "pictures" / (M.name_of(motion, [picture], str(maker) + (str(k) if maker is M.FINE else "")) + ".mp4")
+    if maker is M.FINE and not kept(long).is_file():  # the same clip is there a little shorter or longer (the lines were spoken in another voice): it is played at another pace, not bought again
+        long = next((k for k in sorted(range(M.FINE[2], 16), key=lambda k: abs(k - long)) if need * .75 <= k <= long + 3 and kept(k).is_file()), long)
+    keeping(B, kept(long), round(maker[1] * long, 4), "clip",
             lambda part, ticket, accepted: M.clip(picture, motion, part, ticket, accepted, **(dict(maker=maker, seconds=long) if maker is M.FINE else {})), out)
     wide, high, seconds = M.shape(out)
     if wide >= high:
@@ -196,6 +202,8 @@ def home_of(look):
 
 def banned(text):
     """The word that may never be asked for, or nothing. "No logo" and "not a teenager" ask for none."""
+    named = look_sample.NAMED.search(text)
+    if named: return named[0]
     found = re.search(BANNED, re.sub(r"\b(no|not|without|never)\s+(?:an?\s+|any\s+)?(?:\w+\s+or\s+)?" + BANNED, " ", text, flags=re.I), re.I)
     return found[0] if found else ""
 
@@ -225,7 +233,7 @@ def sheets(B, home, card):
     """Once per format and look: the people and the place every film of it is made from. Seen by a blind viewer before any film."""
     if (home / "look.json").is_file():
         return core.read(home / "look.json")
-    with GATE:
+    with GATE, batch_parts.alone(B, home):  # one run at a time buys them, a sister part takes what is there
         if (home / "look.json").is_file():
             return core.read(home / "look.json")
         if B.stop:  # the batch is stopping (another format's look was refused, the limit, the stop file): nothing more is bought
@@ -255,10 +263,11 @@ def sheets(B, home, card):
             core.write_json(kept, doc, replace=True)
         while True:  # two tries, never more: each costs again
             cast, firm = doc["cast"], doc["firm"]
-            buy(B, f"{look}. A reference sheet: {len(cast)} characters standing side by side, whole body, facing us, plain light background, even light. Every human among them is plainly a grown adult. From left to right: "
+            people = lambda: buy(B, f"{look}. A reference sheet: {len(cast)} characters standing side by side, whole body, facing us, plain light background, even light. Every human among them is plainly a grown adult. From left to right: "
                    + "; ".join(f"{i}) {c['name']}: {c['looks']}" for i, c in enumerate(cast, 1)) + ". " + M.NEVER + firm["cast"], [], desk / "cast.jpg")
-            buy(B, f"{look}. " + (f"Redraw the place in the reference photograph completely in this look, seen wide: {doc['place'][:600]}. It is a drawing from the first line to the last: no part of it may look like a photograph. "
+            place_ = lambda: buy(B, f"{look}. " + (f"Redraw what the reference photograph shows completely in this look, seen wide: {doc['place'][:600]}. It is a drawing from the first line to the last: no part of it may look like a photograph. "
                                   if real else doc["place"][:700] + ". ") + "Nobody in the picture. " + M.NEVER + firm["place"], [real["path"]] if real else [], desk / "place.jpg")
+            H.gather([people, place_]) if H.on(B) else (people(), place_())
             said = B.jobs.ask("sheets viewer", home.name, SHEETS_SEEN.format(look=look), ["under_18", "wrong", "words", "cast_look", "place_look"], kind="reader", folder=desk, tools="Read", blind=True)
             blame = {k: [] for k in ("cast", "place")}  # what is wrong with which of the two: only that one is made again, the other is kept and not paid for twice
             for k in ("under_18", "wrong", "words"):
@@ -297,6 +306,7 @@ class Painter:
     def __init__(self, B, film, home, desk, script):
         self.B, self.film, self.home, self.desk, self.script, self.key, self.card = B, film, home, desk, script, film["slot"], B.cards[film["slot"]]
         self.kit, self.shots, self.things, self.bed, self.unseen = None, None, "", "warm", set()  # unseen: the beats whose picture no viewer has passed yet
+        self.again = {}  # how often pictures and clips were sent back so far: kept with the list, so a new start is no new set of tries
 
     def checked(self, data):
         """The clip list as the player needs it, or the reasons it cannot be used."""
@@ -309,7 +319,7 @@ class Painter:
             why = fault_of(s)
             if why:
                 errors.append(f"- beat {i}: {why}")
-            out.append(dict(n=i, picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), sound=heard(s.get("sound"), (beats[i - 1]["last_frame"] + 1 - beats[i - 1]["first_frame"]) / F.FPS)))
+            out.append(dict(n=i, picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light") if str(s.get(k) or "").strip()}, sound=heard(s.get("sound"), (beats[i - 1]["last_frame"] + 1 - beats[i - 1]["first_frame"]) / F.FPS)))
         if errors:
             raise ValueError("\n".join(errors[:12]))
         return out
@@ -334,7 +344,7 @@ class Painter:
         film, desk = self.film, self.desk
         self.kit = sheets(self.B, self.home, self.card)
         if film.get("way") == "clips" and film.get("session") and (desk / "shots.json").is_file():  # started again after a stop: the list that exists is kept
-            doc = core.read(desk / "shots.json"); self.shots, self.things, self.bed, self.unseen = doc["shots"], doc.get("things", ""), doc.get("bed", "warm"), set(doc.get("unseen", range(1, len(doc["shots"]) + 1)))
+            doc = core.read(desk / "shots.json"); self.shots, self.things, self.bed, self.unseen = doc["shots"], doc.get("things", ""), doc.get("bed", "warm"), set(doc.get("unseen", range(1, len(doc["shots"]) + 1))); self.again = dict(doc.get("again") or {})
         else:
             shutil.rmtree(desk, ignore_errors=True); desk.mkdir(parents=True)
             film["session"] = None
@@ -343,7 +353,7 @@ class Painter:
                                                         place=self.kit["place"], script=json.dumps(beats, ensure_ascii=False, indent=1), sounds=", ".join(F.EFFECTS),
                                                         hear="Few: at most one beat in three" if any(b["say"].strip() for b in beats) else "Nobody speaks in this film, so its sounds carry it: every beat has the one to three its actions make, at the moment they happen")
                                                         + ("\n\nStrangers who were told this script stumbled here. Solve it in the picture wherever you can (sooner, bigger, longer, plainer):\n- " + "\n- ".join(str(x)[:300] for x in self.script["strangers_stumbled_here"]) if self.script.get("strangers_stumbled_here") else "")
-                                                        + (f"\n\n{self.script['after_your_last_frame']}." if self.script.get("after_your_last_frame") else "") + batch_round.often(self.B, "film"))
+                                                        + (f"\n\n{self.script['after_your_last_frame']}." if self.script.get("after_your_last_frame") else "") + batch_upstream.opening(self.script) + batch_round.often(self.B, "film") + H.form(self.B))
             for last in (False, False, True):
                 try:
                     self.shots = self.checked(data); break
@@ -370,7 +380,7 @@ class Painter:
         return F.music(bed) or "warm"
 
     def save(self):
-        core.write_json(self.desk / "shots.json", dict(bed=self.bed, things=self.things, unseen=sorted(self.unseen), shots=self.shots), replace=True); self.B.save()
+        core.write_json(self.desk / "shots.json", dict(bed=self.bed, things=self.things, unseen=sorted(self.unseen), shots=self.shots, **({"again": self.again} if any(self.again.values()) else {})), replace=True); self.B.save()
 
     def file(self, n, kind="jpg"):
         return self.desk / f"p-{n:02d}.{kind}"
@@ -378,7 +388,7 @@ class Painter:
     def paint(self, which):
         """Buy the first pictures of these beats, a few at a time."""
         things = self.desk / "things.jpg"
-        if self.things and not things.is_file():
+        def shown():
             buy(self.B, f"{self.kit['look']}. A reference sheet of things on a plain light grey background, large and clear, drawn one above the other, nobody in the picture: {self.things} " + M.NEVER, [], things)
         def one(n):
             shot = self.shots[n - 1]
@@ -394,21 +404,32 @@ class Painter:
                 refs.append(things); words.append("The things on the {} reference picture look exactly like that wherever they are seen, and are left out where this picture does not name them.")
             order = iter(("first", "second", "third"))
             buy(self.B, f"{self.kit['look']}. {shot['picture']} " + " ".join(w.format(next(order)) if "{}" in w else w for w in words) + " " + M.NEVER, refs, self.file(n))
+        first = [shown] if self.things and not things.is_file() else []
+        if H.on(self.B):
+            before = {n: H.mark(self.file(n)) if self.file(n).is_file() else "" for n in which}
+            try: H.gather(first + [lambda n=n: one(n) for n in which])
+            finally:
+                self.unseen |= {n for n in which if self.file(n).is_file() and H.mark(self.file(n)) != before[n]}; self.save()  # a picture somebody exchanged is a new one: a viewer sees it
+            return
+        for make in first: make()
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(one, list(which)))
 
     def alive(self):
         """Every picture brought to life. The first clip alone: when the maker gives something unusable, one was bought and not eleven. Returns the seconds of each."""
         need = {b["n"]: (b["last_frame"] + 1 - b["first_frame"]) / F.FPS for b in self.script["beats"]}
-        one = lambda s: animate(self.B, self.file(s["n"]), f"{s['motion']} The look stays exactly as in the picture: {self.kit['look']}. The same people, nobody new. " + MOTION, self.file(s["n"], "mp4"), need[s["n"]])
+        told = lambda s: H.words(self.B, s, self.kit, s["motion"], f"{s['motion']} The look stays exactly as in the picture: {self.kit['look']}. The same people in the same place, nobody new. " + MOTION)
+        one = lambda s: animate(self.B, self.file(s["n"]), told(s) + (H.with_sheets(self.B, self.kit) if H.on(self.B) else ""), self.file(s["n"], "mp4"), need[s["n"]])
+        if H.on(self.B):
+            long = {}; H.gather([lambda s=s: long.update({s["n"]: one(s)}) for s in self.shots]); return [long[s["n"]] for s in self.shots]
         first = one(self.shots[0])
         with ThreadPoolExecutor(3) as pool:
             return [first] + list(pool.map(one, self.shots[1:]))
 
     def built(self):
         """The build folder of this film: the player, the list, the voice and the clips."""
-        beats, lengths = self.script["beats"], self.alive()
-        rows, most = [], 1.4 if str(self.B.cfg.get("clips") or "") == "fine" else 1.0
+        beats, lengths = self.script["beats"], self.watched(self.alive())
+        rows, most = [], 1.4 if str(self.B.cfg.get("clips") or "") == "fine" or H.on(self.B) else 1.0
         for b, s, have in zip(beats, self.shots, lengths):
             need = (b["last_frame"] + 1 - b["first_frame"]) / F.FPS
             rows.append(dict(a=b["first_frame"], b=b["last_frame"] + 1, file=self.file(s["n"], "mp4").name, rate=round(min(most, max(.25, (have - .1) / need)), 3)))  # a beat longer than its clip plays it slower, so nothing ever stands still; a clip bought for its beat may play a little faster, so its action is over in time
@@ -420,8 +441,36 @@ class Painter:
         place(folder, [self.file(s["n"], "mp4") for s in self.shots])
         return folder
 
+    def watched(self, lengths):
+        """Each clip is seen by one blind viewer before it is joined (reader `clip_viewer`, and always when it was made elsewhere). What is wrong is made again, twice at most."""
+        if not H.reader(self.B): return lengths
+        from deliver import lifelike
+        seen, real = self.desk / "clips-seen.json", upright(next(iter(self.B.photos[self.card["platform"]].values()), None), self.desk)
+        while True:
+            last = self.again.get("clips", 0) >= 2
+            passed = core.read(seen) if seen.is_file() else {}
+            now = {s["n"]: H.mark(self.file(s["n"], "mp4")) for s in self.shots}; new = [n for n in now if passed.get(str(n)) != now[n]]
+            with ThreadPoolExecutor(4) as pool:
+                found = dict(zip(new, pool.map(lambda n: H.look(self.B, self.desk, self.home, self.kit, self.script, self.shots, n, self.file(n, "mp4"), real and real["path"], lifelike(self.B.root.name), self.desk / "things.jpg"), new)))
+            bad = {n: why for n, why in found.items() if why}
+            core.write_json(seen, {**passed, **{str(n): now[n] for n in new if n not in bad}}, replace=True)
+            if bad and last:
+                hurts = {n: why for n, why in bad.items() if HURTS.search(why) or re.search(r"famous|real person|recognis", why, re.I)}
+                if hurts: raise Fault("These clips may not be shown, after three tries: " + "; ".join(f"beat {n}: {why}" for n, why in sorted(hurts.items()))[:600])
+                self.B.note("decisions.jsonl", film=self.key, title=self.film["idea"]["title"], about="clips", found=[f"beat {n}: {why}" for n, why in sorted(bad.items())], decision="keep", reason="Asked for three times and nothing in it breaks the film or the brand")
+                core.write_json(seen, {str(n): v for n, v in now.items()}, replace=True)
+            if not bad or last:
+                self.again["clips"] = 0; self.save(); return lengths
+            self.again["clips"] = self.again.get("clips", 0) + 1
+            self.change("\n".join(f"- beat {n}, seen in its moving clip: {why}" for n, why in sorted(bad.items())))
+            if self.unseen:
+                again = self.judge(sorted(self.unseen)); self.unseen = set(again); self.save()
+                if any(HURTS.search(why) for why in again.values()): raise Fault("These pictures may not be shown: " + "; ".join(again.values())[:600])
+            lengths = self.alive()
+
     def judge(self, which):
         """A blind viewer sees the first pictures of these beats beside what they must show. Returns what is wrong with which. No answer is never a yes."""
+        if H.on(self.B): self.paint(sorted(which))  # changed words need their new file first
         for old in self.desk.glob("look-*.jpg"):
             old.unlink()
         media_sheets.grid([(f"beat {n}", self.file(n)) for n in which], self.desk, "look", 4, 2, (), 400)
@@ -438,9 +487,8 @@ class Painter:
 
     def look(self, rounds):
         """Every first picture is passed by a blind viewer before it becomes a clip. The wrong ones are made again and seen again, twice at most; a film whose pictures still fail is not made."""
-        for last in (False, False, True):
-            if not self.unseen:
-                break
+        while self.unseen:
+            last = self.again.get("pictures", 0) >= 2
             bad = self.judge(sorted(self.unseen))
             self.unseen = set(bad); self.save()
             if bad and last:
@@ -448,9 +496,11 @@ class Painter:
                 if hurts:
                     raise Fault("These pictures may not be shown, after three tries: " + "; ".join(f"beat {n}: {why}" for n, why in sorted(hurts.items()))[:600])
                 self.B.note("decisions.jsonl", film=self.key, title=self.film["idea"]["title"], about="pictures", found=[f"beat {n}: {why}" for n, why in sorted(bad.items())], decision="keep", reason="Asked for three times and nothing in it breaks the film or the brand")
-                self.unseen = set(); self.save(); break
+                self.unseen = set(); break
             if bad:
+                self.again["pictures"] = self.again.get("pictures", 0) + 1
                 self.change("\n".join(f"- beat {n}: {why}" for n, why in sorted(bad.items())), set(bad))
+        if self.again.get("pictures"): self.again["pictures"] = 0; self.save()
         return self.built()
 
     def change(self, faults, refused=()):
@@ -458,12 +508,12 @@ class Painter:
         A picture a viewer refused must really change: a beat the writer leaves out or repeats is asked for once more, then the film is given up."""
         left, asked, changed = set(refused), PICTURES_AGAIN.format(faults=faults), set()
         for last in (False, True):
-            errors, rows = [], self.ask("pictures again", asked).get("shots")
+            errors, rows = [], self.ask("pictures again", asked + H.form(self.B)).get("shots")
             for s in rows if isinstance(rows, list) else []:
                 n = int(s["n"]) if isinstance(s, dict) and str(s.get("n", "")).strip().isdigit() else 0
                 if not 1 <= n <= len(self.shots):
                     continue
-                old, new = self.shots[n - 1], dict(self.shots[n - 1], picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s))
+                old, new = self.shots[n - 1], dict(self.shots[n - 1], picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light") if str(s.get(k) or "").strip()})
                 why = fault_of(new) or ("this picture was refused, so its words must change" if n in left and new["picture"] == old["picture"] else "")
                 if why:
                     errors.append(f"- beat {n}: {why}"); continue
@@ -478,7 +528,7 @@ class Painter:
                 raise Fault("The writer did not change the beats that were wrong" + (": beats " + ", ".join(map(str, sorted(left))) if left else ""))
             asked = "That does not mend it yet.\n" + "\n".join(errors) + ("\nStill to be sent: beats " + ", ".join(map(str, sorted(left))) if left else "\nNothing changed: at least one beat must.") + "\nThe same shape as before, only those beats."
         self.save()
-        self.paint(sorted(changed))
+        if not H.on(self.B): self.paint(sorted(changed))  # handed in: the change is done here, and the new files are asked for when they are needed (judge, alive)
 
     def redo(self, fix, recap):
         """After the viewer of the finished film: the beats that caused the finding are made again. Pictures that were passed and stay as they are, are not judged again."""
@@ -510,7 +560,7 @@ def fault_of(s):
     if len(motion.split()) < 6:
         return '"motion" says what happens, one simple action in 10 to 35 words. Every clip moves'
     found = banned(picture + " " + motion)
-    return f"never a child, a logo, a caption or a watermark (found: {found})" if found else ""
+    return f"never a child, a logo, a caption, a watermark or the name of a studio, a film or a known character (found: {found})" if found else ""
 
 
 def place(folder, files):

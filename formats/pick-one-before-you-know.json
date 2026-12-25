@@ -1,0 +1,218 @@
+{
+ "name": "Pick one, before you know",
+ "platform": "instagram",
+ "seen": "2026-12-25",
+ "clips": [
+  {
+   "url": "https://www.instagram.com/reel/Dg_0I8_MqkB",
+   "creator": "13396803556",
+   "posted": "20261216",
+   "views": null,
+   "seconds": 65.0
+  },
+  {
+   "url": "https://www.instagram.com/reel/DeysOVpu4CP",
+   "creator": "52385600987",
+   "posted": "20261022",
+   "views": null,
+   "seconds": 15.0
+  }
+ ],
+ "watched": {
+  "Dg_0I8_MqkB": {
+   "goal": "The viewer picks a train and wants to learn whether that pick was the safe one. The choice is clear in the first 3 seconds, and the stake is fully stated by about 0:12 with 'Only one of them is safe'. The answer is strongly hinted at 0:34 to 0:37 and confirmed by the last words.",
+   "engine": "A forced choice followed by a reveal of each option. The viewer commits during the countdown, then is walked through each train in turn. Each new detail changes how safe the train seems. Train 1 goes from inviting to wrong: warm room, dinner, your name, unblinking smiles, strange rules, never arrives. Train 2 goes from frightening to kind: frozen, locked in, flight, stars, stove, blanket, dog, bed, home. The first result makes you need to see the second, and the second is the mirror image of the first.",
+   "why_a_child_follows": "The task is one simple sentence and needs only a look: gold train or icy train. The child has a pick of their own to defend. Every line is short, spoken to 'you', written on screen and usually shown as one clear object. The two trains are easy to tell apart by colour. Rules like 'do not look up' feel like a game, and the dog makes safety obvious without explanation. The staring man and the train that never arrives may be too scary for small children.",
+   "best_moment": "The close-up at 0:25 to 0:27, when the man stares and his smile widens on 'none of them blink'. It is when the pretty train clearly turns bad. The strongest warm moment is the old dog lifting its head at 0:52 to 0:54, which turns the scary train good.",
+   "ending": "At sunrise the icy train, now clean, stops near a lit house. The dog trots up the path toward it as the narrator says 'Congratulations. You're safe.' It answers the opening question and rewards those who chose train 2. There is no request to follow or comment, and it ends with the dog still walking.",
+   "must_not_be_dropped": "The immediate choice between two options that look clearly different; the real pause with a 3, 2, 1 countdown so the viewer commits; the line that only one is safe; the looks that mislead, with the pretty one dangerous and the grim one safe; the same order for both options (title, step inside, details, rules, where it ends); details that turn step by step instead of giving the answer at once; speaking to 'you' from your own viewpoint; the safe option coming second; and a plain final verdict.",
+   "voice": "One narrator speaking directly to 'you' in the present tense. Short sentences, roughly 170 words over 65 seconds, unhurried, with small gaps between lines and a three second silence for the countdown. The wording is calm and matter of fact, like someone reading rules, even when the content is creepy. The actual tone, gender and accent cannot be heard.",
+   "music": "Unclear. The loudness never shows a big musical change or drop. Level falls to near silence between countdown beats and around 30.0s, so any background bed is probably quiet. The only clear non-speech hits are three pulses on 3, 2, 1.",
+   "look": "Tall phone-shaped video with realistic, film-like, probably computer-made pictures. Shots last about 1.5 to 6 seconds, mostly 2 to 4, with a slow glide forward, seen as if through your own eyes. Gold and red mean luxury, icy blue and black mean danger, and the colours later swap meaning: the gold train ends in blackness, the icy one in firelight and sunrise. Small white lower-case captions with a dark outline sit a little below the middle and show nearly every spoken line. Title cards read TRAIN 1 and TRAIN 2, and the countdown uses huge white numbers.",
+   "seconds": 65.0,
+   "rounds": 2,
+   "speech": "faster-whisper",
+   "watched": "2026-12-24",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:03",
+     "picture": "Night station platform, wet stone, seen from the middle. A gold lit train with an open door is on the left; a black train covered in ice, door open and dark inside, is on the right. A bright lamp post stands between them and steam drifts. The camera hardly moves."
+    },
+    {
+     "start": "0:03",
+     "end": "0:06",
+     "picture": "Same view. Big white numbers count down in the centre. The lamp goes out and the platform darkens, so the gold train's windows glow more. By about 5.5s the train doors are shut."
+    },
+    {
+     "start": "0:06",
+     "end": "0:12",
+     "picture": "Same platform, now dark. Doors are closed at first, then from about 8.5s to 9s the gold train's door opens again and throws warm light over the wet stone. The black train stays shut and dark. The steam clears."
+    },
+    {
+     "start": "0:12",
+     "end": "0:14",
+     "picture": "Cut to the gold train alone. The camera glides toward its open door, showing a red seat and warm light inside."
+    },
+    {
+     "start": "0:14",
+     "end": "0:19",
+     "picture": "Through a doorway into an empty, luxurious dining carriage: dark wood, ceiling lamps, red velvet chairs, white tablecloths, patterned carpet. The camera moves slowly down the aisle."
+    },
+    {
+     "start": "0:19",
+     "end": "0:21",
+     "picture": "Close view of a dinner plate with meat in gravy, peas, carrots and a pale side, with red wine and a candle. A knife blade rests at the meat. The camera drifts sideways."
+    },
+    {
+     "start": "0:21",
+     "end": "0:23",
+     "picture": "Close view of a folded cream place card beside a burning candle. The side facing us looks blank; no name can be seen."
+    },
+    {
+     "start": "0:23",
+     "end": "0:25",
+     "picture": "The same dining carriage is now full of smartly dressed, old-fashioned passengers. Many smile toward the camera as it moves down the aisle."
+    },
+    {
+     "start": "0:25",
+     "end": "0:27",
+     "picture": "Very tight close-up of a man staring straight at us with wide eyes. His smile widens until his teeth show. No blink is seen."
+    },
+    {
+     "start": "0:27",
+     "end": "0:30",
+     "picture": "Top view of a nearly empty plate with gravy smears, a few peas and one round pale piece of food. Hands put the cutlery down and withdraw. The candle flickers."
+    },
+    {
+     "start": "0:30",
+     "end": "0:33",
+     "picture": "Seated viewpoint. A conductor in a dark blue uniform with gold buttons and white gloves walks up to the table. His face is cut off by the top of the frame. He holds out an open gloved hand. The seated person's fist stays on their lap."
+    },
+    {
+     "start": "0:33",
+     "end": "0:37",
+     "picture": "End of the gold train in a black tunnel, red light on top and two white lights below, with a dark figure standing in the door window. It moves away from us along the rails, shrinking until only tiny lights are left in blackness."
+    },
+    {
+     "start": "0:37",
+     "end": "0:39",
+     "picture": "Cut to the black icy train on the platform with a lit lamp and steam. The camera moves closer as its doors slide open on complete darkness."
+    },
+    {
+     "start": "0:39",
+     "end": "0:42",
+     "picture": "Through a doorway into a dark blue frozen carriage. Snow and icicles cover the seats, racks and floor. Mist drifts as the camera moves in."
+    },
+    {
+     "start": "0:42",
+     "end": "0:44",
+     "picture": "Close view of a frosty door closing beside a brass rail. The handle moves and ice spreads in branching cracks around the lock."
+    },
+    {
+     "start": "0:44",
+     "end": "0:47",
+     "picture": "The black train bursts up out of the clouds at a steep angle toward a full moon, its windows glowing faintly red. Pieces of ice fall away."
+    },
+    {
+     "start": "0:47",
+     "end": "0:49",
+     "picture": "Inside the frozen carriage a bright galaxy shows through the frosted window. Pale light grows over the icy seats."
+    },
+    {
+     "start": "0:49",
+     "end": "0:51",
+     "picture": "A black iron stove with a lively orange fire stands among frosted seats. The camera moves in, and the frost looks thinner on the walls."
+    },
+    {
+     "start": "0:51",
+     "end": "0:52",
+     "picture": "A thick cream knitted blanket drops and settles over a dark red seat."
+    },
+    {
+     "start": "0:52",
+     "end": "0:54",
+     "picture": "An old golden dog with a pale muzzle lies by the stove. It lifts its head, looks at us and opens its mouth in what looks like a happy smile."
+    },
+    {
+     "start": "0:54",
+     "end": "0:56",
+     "picture": "Through a door into a cosy wood cabin with a neat bed, a blanket and an oil lamp. The galaxy fills the window."
+    },
+    {
+     "start": "0:56",
+     "end": "0:58",
+     "picture": "The camera moves gently along an empty, warmly lit wooden corridor. Nobody is there."
+    },
+    {
+     "start": "0:58",
+     "end": "1:02",
+     "picture": "Bright golden countryside. The dark train, now free of ice, rolls beside a meadow and stops at a small platform. A house with lit windows stands behind."
+    },
+    {
+     "start": "1:02",
+     "end": "1:05",
+     "picture": "The golden dog trots past us and along a grassy path toward the house, tail up, porch light glowing. The video stops while it is still on the path."
+    }
+   ]
+  },
+  "DeysOVpu4CP": {
+   "goal": "The viewer wants to see what is behind the door they picked, and whether it beats the others. This is clear from the first frame, through 'CHOOSE A DOOR' and 'Pick 1–6 before the reveal'.",
+   "engine": "The viewer makes a private pick, then the rooms are revealed in number order. Before their number comes up they are waiting for it, and afterwards they compare their room with the rest. The count from 1 to 6 always shows what is left. The door's outside is a clue that may mislead: some rooms fit their door (rustic wood leads to a library lodge, pink to a pink terrace, green ivy to a jungle room), while the rusty door hides a beach villa and the gold door hides a filthy cell. The last question turns the result into a new choice: keep or swap.",
+   "why_a_child_follows": "The rule is one simple action: pick a door. The doors are easy to tell apart by colour and number, no story or speech is needed, and the numbers count up in order. The child has a stake because one door is theirs, and each room reads at a glance as wonderful or horrible. Reading the text helps, but the numbered doors and matching labels carry most of it.",
+   "best_moment": "Door 5 at about 0:10. The fanciest door, shining gold, leads to the only horrible room, a dirty cell with a stained mattress. It comes right after the rusty Door 4 turned out to be a beautiful beach villa, so the two surprises work as a pair.",
+   "ending": "After Door 6, a hallway card asks 'KEEP YOUR CHOICE OR SWAP?' and 'Comment your door number'. The sound drops almost to nothing and then hits its loudest point while the card is held. No winner is named and the question is left to the viewer.",
+   "must_not_be_dropped": "The pick must come before any reveal, with all the doors visible together and enough time to choose (about four seconds here). The doors must look clearly different and be numbered, and each reveal must carry the matching number. Every door must be paid off, in order and quickly (roughly one to two seconds each). At least one good-looking door must hide a bad room, and a shabby door a great one, otherwise there is no surprise or regret. The bad room should come late and be the only one. The closing keep or swap question gives the pick its final meaning.",
+   "voice": "No narrator is evident. The only words picked up are 'And I'm feelin' good' at the start, which are probably sung as part of the music. Speed and tone cannot be judged from the files. The on-screen text does the talking, in short commands and a question aimed straight at the viewer (second person: 'your choice', 'your door number').",
+   "music": "Probably a song with a sung line at the start. The loudness shows a moderate opening, a near-silent gap at about 2.5s, a jump at about 4.5s as the first room is showing, a steady middle, a louder stretch from about 9.0s during Doors 4 and 5, a fade to near silence at about 13.5s, and the loudest hit at about 14.0s on the question card. Style, instruments and mood cannot be confirmed.",
+   "look": "Vertical, glossy, realistic pictures that look computer made. Warm lantern light and rich colour, with no people or characters. It opens on one board showing all six numbered doors, each with its own colour and material. Then come full-screen rooms, one per door, joined by apparent straight cuts. Each room has a big cream label near the top, DOOR 1 to DOOR 6. The pictures look close to still. The last card is a darker hallway with the question in the middle.",
+   "seconds": 15.0,
+   "rounds": 6,
+   "speech": "faster-whisper",
+   "watched": "2026-12-24",
+   "scenes": [
+    {
+     "start": "0:00",
+     "end": "0:04",
+     "picture": "A still, front-on view of a stone wall with six numbered doors in two columns and three rows, lit by lanterns with potted plants and ivy. 1 is dark rustic wood with iron straps, 2 is pink with pink flowers around it, 3 is plain black and modern, 4 is chipped, rusty blue, 5 is ornate shining gold double doors, 6 is green surrounded by ivy. No door opens and nobody appears. Nothing visibly changes for about four seconds."
+    },
+    {
+     "start": "0:04",
+     "end": "0:06",
+     "picture": "Cut to the room for Door 1: a tall, cosy library lodge with a lit stone fireplace, walls of books, a balcony, a ladder, leather chairs, lamps, a patterned rug and huge windows onto a forest. No people. The framing looks almost still."
+    },
+    {
+     "start": "0:06",
+     "end": "0:07",
+     "picture": "Cut to the room for Door 2: a rooftop terrace with pink velvet chairs, marble tables, flowers, blossom trees and hanging lanterns, facing a city skyline and water at an orange and purple sunset. No people."
+    },
+    {
+     "start": "0:07",
+     "end": "0:08",
+     "picture": "Cut to the room for Door 3: an underwater bedroom with a large white bed under a curved glass ceiling, with blue sea, reef and small fish outside and rippling light on the floor. No people. The shot lasts until just before 8.5s."
+    },
+    {
+     "start": "0:08",
+     "end": "0:10",
+     "picture": "By 8.5s, cut to the room for Door 4: a bright, open beach villa lounge with cream sofas, a wooden coffee table and a woven stool, looking onto a pool, palm trees and turquoise sea. No people. This lovely room belongs to the chipped, rusty door."
+    },
+    {
+     "start": "0:10",
+     "end": "0:11",
+     "picture": "Cut to the room for Door 5: a small, grimy, cell-like room with peeling, mouldy walls, a stained bare mattress, a ragged blanket, a barred window, a bare bulb and a wet-looking floor. No people. This awful room belongs to the shining gold door."
+    },
+    {
+     "start": "0:11",
+     "end": "0:13",
+     "picture": "Cut to the room for Door 6: a luxury jungle bedroom with a big cream bed, a bench, candles, a small dining table and glass walls facing a waterfall and pool among green plants. No people."
+    },
+    {
+     "start": "0:13",
+     "end": "0:15",
+     "picture": "Cut to a dim, arched stone hallway with wooden doors, glowing lanterns, a small lit door at the far end, and orange and teal reflections on the floor. The picture holds to the end while the text asks the viewer a question."
+    }
+   ]
+  }
+ },
+ "learned": "The viewer chooses before anything is shown, so they stay to see what their own choice holds, and write it under the film."
+}

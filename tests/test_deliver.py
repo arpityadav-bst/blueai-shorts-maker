@@ -78,17 +78,22 @@ class Deliver(unittest.TestCase):
         self.assertEqual(len(self.rows()), 1)
 
     def test_claim_then_cancel_leaves_the_rows_marked_dropped_never_deleted(self):
-        self.assertEqual(self.call("r1", "--claim")[1]["status"], "HOLD", "a claim goes into other people's list: it needs the user's words or the standing note")
+        self.assertEqual(self.call("r1", "--claim")[1]["status"], "HOLD", "a claim goes into other people's list: it needs the user's words")
         self.assertEqual(len(self.rows()), 1)
         self.assertEqual(self.call("r1", "r1", "--claim", "--yes", "claim them")[1]["status"], "CLAIMED")
         made = [r for r in self.rows() if r["id"] != "old-1"]
         self.assertEqual([(r["status"], r["made_by"], r["template"]) for r in made], [("built", "asha", "other:same-nag")] * 2, "a run named twice is taken once")
         self.note["claim"] = True
-        self.call("r1", "--claim"); self.assertEqual(len(self.rows()), 3, "claiming twice adds nothing")
-        code, got = self.call("r1", "--cancel")
+        self.assertEqual(self.call("r1", "--claim")[1]["status"], "HOLD", "a line in the brand's notes is not the user's word")
+        for words in ("ok whatever", "no", "claim them tomorrow"): self.assertEqual(self.call("r1", "--claim", "--yes", words)[1]["status"], "HOLD", words)
+        self.call("r1", "--claim", "--yes", "yes claim them"); self.assertEqual(len(self.rows()), 3, "claiming twice adds nothing")
+        for more in ((), ("--yes", "go"), ("--yes", "don't cancel"), ("--yes", "should we cancel?"), ("--yes", "cancel the second one")):
+            self.assertEqual(self.call("r1", "--cancel", *more)[1]["status"], "HOLD", more)
+        self.assertEqual({r["status"] for r in self.rows() if r["id"] != "old-1"}, {"built"}, "nothing is dropped without words that cancel")
+        code, got = self.call("r1", "--cancel", "--yes", "yes, cancel them")
         self.assertEqual((got["status"], got["uploaded"]), ("CANCELLED", 0))
         self.assertEqual({r["status"] for r in self.rows() if r["id"] != "old-1"}, {"dropped"}); self.assertEqual(len(self.rows()), 3)
-        self.assertIn("already says so", self.call("r1", "--cancel")[1]["team_list"], "cancelling twice changes nothing")
+        self.assertIn("already says so", self.call("r1", "--cancel", "--yes", "cancel it")[1]["team_list"], "cancelling twice changes nothing")
         code, got = self.go(words="go after all")  # cancelled, then uploaded after all: the list may not go on saying dropped for films that are out
         self.assertEqual((got["status"], {r["status"] for r in self.rows() if r["id"] != "old-1"}), ("UPLOADED", {"shared"}))
         self.assertTrue(all("asset" in r["notes"] for r in self.rows() if r["id"] != "old-1"))
@@ -114,8 +119,8 @@ class Deliver(unittest.TestCase):
         shared = [r for r in self.rows() if r["id"] != "old-1"]
         self.assertEqual({r["status"] for r in shared}, {"shared"}); self.assertTrue(all("asset-" in r["notes"] and "Sunny_Camp" in r["notes"] for r in shared))
         self.assertEqual(json.loads((self.home / "runs/r1/films/upload.json").read_text(encoding="utf-8"))["approved_by"], "go, upload both")
-        for flag in ("--cancel", "--claim"):  # what went out stays out: never set back to dropped or built, its asset id kept
-            self.call("r1", flag)
+        for flag, words in (("--cancel", "cancel it"), ("--claim", "claim them")):  # what went out stays out: never set back to dropped or built, its asset id kept
+            self.assertNotEqual(self.call("r1", flag, "--yes", words)[1]["status"], "HOLD")
             again = [r for r in self.rows() if r["id"] != "old-1"]
             self.assertEqual({r["status"] for r in again}, {"shared"}); self.assertTrue(all("asset-" in r["notes"] for r in again))
         code, again = self.go()  # asked twice: nothing is sent a second time
@@ -188,6 +193,15 @@ class Deliver(unittest.TestCase):
         import core
         for x in "abhi nhi|rehne do|nah|na|mt karo|रुकिए|रहने दो|अभी नही|cannot go out yet|we can't upload these|they aren't ready|hang on|let me think|skip it|change the title of 2 first|don't touch them|no worries, leave it|no problem, forget it|again|can we upload?|band karo|band kar do|delete kar do|reject karo|रद्द कर दो|कैंसल कर दो|बंद करो|abort, ok|ok pause|kal karo|post it tomorrow|ok give me 5 minutes|go back|title theek karo|caption sahi karo|make it shorter|film 2 is bad, make a new one|send me a preview|great, show me the captions again|no|yes but not 2".split("|"): self.assertFalse(core.plain_yes(x), x)
         for x in "मैं सहमत हूँ, अपलोड करो|yes, can't wait!|no objections, upload|upload no. 1 and 3|yes, no more changes needed|haan kar do na|theek hai|हाँ अपलोड कर दो|👍|go, upload all 50|abhi kar do|haan abhi|bilkul|looks good, upload|ok|kar do|send them|go ahead and upload both films please|हाँ|ठीक है, भेज दो".split("|"): self.assertTrue(core.plain_yes(x), x)
+
+    def test_words_that_agree_to_a_cost(self):
+        import core
+        chris = "The owner, 23 Dec 2026: H-Chris-his-opening-lines.mp3 this one is the one"
+        anime = 'AC ki jung looks good to me, go with anime and 3d both, to: 5 to 8 US dollars for this one film in anime | Raised from 8 to 11: asked "can the anime limit go from 8 to 11 dollars?", answered "Sure"'
+        for x in (chris, anime, "yes, 7 dollars is fine", "go with the good one", "yes but not more than 5 dollars"): self.assertTrue(core.agrees(x), x)
+        for x in ("", "ok whatever", "whatever", "no", "wait", "let me think", "not sure", "maybe later", "no, too expensive", "ok, how much?"): self.assertFalse(core.agrees(x), x)
+        self.assertTrue(core.agrees("Jessica please", "Jessica")); self.assertFalse(core.agrees("not Jessica", "Jessica"))
+        for x in ("cancel", "cancel it", "yes, cancel them", "no, stop", "drop them all"): self.assertTrue(core.cancels(x), x)
 
     def test_one_film_can_be_left_out_or_renamed(self):
         screen = self.call("r1", "--title", "1", "Papa gayab", "--caption", "1", "Dhoondo unhe")[1]["films"]

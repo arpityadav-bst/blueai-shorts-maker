@@ -1,0 +1,21 @@
+{
+  "eyes": true,
+  "landing": "lead",
+  "upstream": true,
+  "route": true,
+  "short_check": true,
+  "eager_read": true,
+  "wait_on_limit": true,
+  "batch_draw": 3,
+  "new_line": true,
+  "readers": [
+    "promise",
+    "clip_viewer",
+    "card_viewer",
+    "seats",
+    "pickers3",
+    "digest",
+    "meaning",
+    "title_again"
+  ]
+}

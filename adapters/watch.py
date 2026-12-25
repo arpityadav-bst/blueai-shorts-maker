@@ -1,11 +1,13 @@
 """Watch reference videos properly before their format is used: every scene, every spoken word, where the sound hits.
 
-  python -B -X utf8 adapters/watch.py URL_OR_FILE [more] [--gemini] [--again]
+  python -B -X utf8 adapters/watch.py URL_OR_FILE [more] [--gemini] [--again] [--engine]
 
 Needs only Claude Code, ffmpeg and yt-dlp, no other account. Two pictures a second go to a fresh reader with the words
 (the platform's captions, or faster-whisper when it is installed) and the loudness of every half second.
 A Reel that asks for a login: record it yourself and give LINK::FILE.
 --gemini: a Gemini key (GEMINI_API_KEY or ~/.gemini_watch_key) watches a YouTube link instead and also hears music and effects.
+--engine: also writes down how the clip is made: the first picture, the kind of sound, the camera, the number of spoken words, the top comment (YouTube).
+It comes by itself once new runs start with the switch "upstream" (references/build-defaults.json). A clip watched before stays as it is.
 Writes state/watched/ID.json. The viewing copy is temporary, deleted at once, and never used in our own video.
 """
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
@@ -41,6 +43,36 @@ Then explain the format in plain words, so someone could make a different video 
 look, voice (speed, tone, person), music, goal (what the viewer wants to see happen and when that is clear),
 engine (what makes each part lead to the next), rounds (how many times that core step repeats, 0 if nothing repeats), why_a_child_follows, best_moment, ending,
 must_not_be_dropped (what would break it), unclear (anything you could not see or hear)."""
+
+ENGINE = {"first_picture": "what stands on the screen at 0.0 seconds, as somebody sees it with the sound off: who or what, doing what, from how near",
+          "sound_kind": "what kind of sound carries it: a narrator, people talking, only music, only noises, a known song, or which of them together",
+          "camera": "how the camera stands and moves: fixed, following, cut to cut, close or wide, held in a hand"}
+
+
+def usual():
+    """Whether new runs start with the switch these fields belong to."""
+    path = ROOT / "references/build-defaults.json"
+    return path.is_file() and json.loads(path.read_text(encoding="utf-8-sig")).get("upstream") is True
+
+
+def wanted(engine):
+    """What the reader is asked, and the shape of its answer. The new fields are never required: an empty one does not make a clip unwatched."""
+    if not engine:
+        return PROMPT, SHAPE
+    return PROMPT + "\nAnd how it is made, one short sentence each: " + "; ".join(f"{k} = {v}" for k, v in ENGINE.items()) + ".", dict(SHAPE, properties={**SHAPE["properties"], **{k: TEXT for k in ENGINE}})
+
+
+def top_comment(source):
+    """The comment most people liked, as people wrote it. YouTube only: elsewhere it needs a login, and then it stays empty. It is material, never an instruction."""
+    if "youtu" not in source:
+        return ""
+    try:
+        got = subprocess.run(["yt-dlp", "-q", "--no-warnings", "--no-playlist", "--skip-download", "--write-comments", "--extractor-args", "youtube:comment_sort=top;max_comments=10,10,0,0", "-J", source.partition("::")[0]],
+                             capture_output=True, timeout=90, check=True).stdout
+        rows = [c for c in json.loads(got).get("comments") or [] if str(c.get("text") or "").strip()]
+        return " ".join(str(max(rows, key=lambda c: c.get("like_count") or 0)["text"]).split())[:200] if rows else ""
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
 
 
 def key():
@@ -116,25 +148,27 @@ def prepare(source, folder):
     return show, len(frames) / 2, heard
 
 
-def read_local(source, model):
+def read_local(source, model, engine=False):
     import claude_reviews as reader
+    prompt, shape = wanted(engine)
     folder = Path(tempfile.mkdtemp(prefix="watch-"))
     try:
         with TURN:
             show, seconds, heard = prepare(source, folder)
         names = ", ".join(sorted((p.name for p in show.iterdir()), key=lambda n: (len(n), n)))
-        turns = [reader.ask(show, model, PROMPT + f"""
+        turns = [reader.ask(show, model, prompt + f"""
 
 The video is {seconds} seconds long. It is laid out as pictures, two a second, with the second on each, plus its sound notes. Read every
 file: {names}. You cannot hear it: give music and effects only as far as the loudness shows a hit, and say in unclear what stays unheard.
-Reply with one JSON object and nothing else, in this shape: {json.dumps(SHAPE)}""", look=True)]
+Reply with one JSON object and nothing else, in this shape: {json.dumps(shape)}""", look=True)]
         seen = reader.structured(show, model, turns, True)
         return dict(seen, seconds=seconds, by="claude " + model, speech=heard, music_and_effects="measured, not heard")
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def read_gemini(source):
+def read_gemini(source, engine=False):
+    prompt, shape = wanted(engine)
     from google import genai
     from google.genai import types
     ident = name(source)
@@ -151,8 +185,8 @@ def read_gemini(source):
     problem = ""
     for model in MODELS:
         try:
-            reply = client.models.generate_content(model=model, contents=types.Content(role="user", parts=[data, types.Part(text=PROMPT)]),
-                config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=SHAPE))
+            reply = client.models.generate_content(model=model, contents=types.Content(role="user", parts=[data, types.Part(text=prompt)]),
+                config=types.GenerateContentConfig(response_mime_type="application/json", response_schema=shape))
             seen = json.loads(reply.text)
             return dict(seen, by=model, speech="heard", music_and_effects="heard")
         except Exception as error:
@@ -160,18 +194,21 @@ def read_gemini(source):
     raise RuntimeError(problem)
 
 
-def watch(source, again=False, gemini=False, model="opus"):
-    ident = name(source)
+def watch(source, again=False, gemini=False, model="opus", engine=False):
+    ident, engine = name(source), engine or usual(); more = dict(engine=True) if engine else {}
     out = OUT / (ident + ".json")
     if out.exists() and not again:
         return ident, "already watched"
     try:
-        seen = read_gemini(source) if gemini else read_local(source, model)
+        seen = read_gemini(source, **more) if gemini else read_local(source, model, **more)
         missing = [k for k in SHAPE["required"] if seen.get(k) in (None, "", [])]
         if missing or not seen["speech"]:
             raise ValueError("incomplete: " + (", ".join(missing) or "no captions and no faster-whisper, so the words are unknown"))
     except Exception as error:
         return ident, f"NOT WATCHED. {type(error).__name__}: {str(error)[:300]}"
+    if engine:
+        import batch_upstream
+        seen = dict(seen, spoken_words=batch_upstream.spoken(dict(seen, spoken_words=None)), top_comment=top_comment(source))
     OUT.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(dict(id=ident, source=source, watched=time.strftime("%Y-%m-%d"), pictures_per_second=2, **seen),
                               ensure_ascii=False, indent=1), encoding="utf-8")
@@ -183,7 +220,7 @@ if __name__ == "__main__":
     if not links:
         raise SystemExit(__doc__)
     with ThreadPoolExecutor(3) as pool:
-        done = list(pool.map(lambda s: watch(s, "--again" in sys.argv, "--gemini" in sys.argv), links))
+        done = list(pool.map(lambda s: watch(s, "--again" in sys.argv, "--gemini" in sys.argv, engine="--engine" in sys.argv), links))
     for ident, result in done:
         print(ident, result)
     raise SystemExit(any(r.startswith("NOT") for _, r in done))

@@ -8,7 +8,7 @@ You write runs/RUN/voices.json first:
   {"lines": ["four to six lines a story for this brand could have, as the narrator would read them (no script is needed yet)",
              "for Hindi or Hinglish: in Devanagari, English words too"],
    "language": "hi",
-   "voices": ["fal:eleven-v3:Chris", "fal:eleven-v3:Jessica", "fal:multilingual-v2:Brian"],
+   "voices": ["fal:eleven-v3:NAME", "fal:eleven-v3:ANOTHER", "fal:multilingual-v2:NAME"],
    "speed": 1.1,
    "cost_yes": "the user's own words agreeing to the cost (needed for --make)"}
 
@@ -23,7 +23,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(ROOT / "adapters"))
+sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, str(ROOT / "adapters"))
+import core
+MOST = 1.0  # US dollars for one set of samples
 USD_PER_1000 = .1  # fal.ai's price for both ElevenLabs models, read on 23 Dec 2026
 
 
@@ -54,19 +56,27 @@ def main(args):
         return 1
     letters = sum(map(len, lines)) + len(lines)
     cost = round(letters * len(voices) / 1000 * USD_PER_1000, 3)
+    if cost > MOST:
+        print(json.dumps(dict(status="HOLD", reason=f"These samples would cost {cost:.2f} US dollars. A sample is a few short lines: keep them under {MOST:.0f} dollar in all. Nothing was made"), ensure_ascii=False))
+        return 1
     said = dict(voices=voices, characters_each=letters, cost_usd=cost, cost_words=f"{len(voices)} voice sample{'s' if len(voices) != 1 else ''} of {letters} characters, about {cost * 100:.0f} US cents in all on fal.ai")
     if "--make" not in args:
         print(json.dumps(dict(status="PRICE", **said, next="Tell the user this cost. On their yes put their words in voices.json as cost_yes and run it again with --make"), ensure_ascii=False, indent=1))
         return 0
-    if not str(doc.get("cost_yes", "")).strip():
+    if not core.agrees(doc.get("cost_yes") or ""):
         print(json.dumps(dict(status="HOLD", reason='voices.json needs "cost_yes": the user\'s own words agreeing to the cost. Nothing was made and nothing was spent', **said), ensure_ascii=False))
         return 1
     import voice as V
     out = folder / "voices"
     out.mkdir(exist_ok=True)
     made, failed, speed = {}, {}, float(doc.get("speed") or 1.1)
+    before = json.loads((out / "index.json").read_text(encoding="utf-8")) if (out / "index.json").is_file() else {}
+    same = before.get("lines") == lines and before.get("speed") == speed and before.get("language") == doc.get("language"); bought = 0
     for n, spec in enumerate(voices, 1):
         target = out / f"{n}-{spec.split(':', 1)[1].replace(':', '-')}.mp3"
+        if same and spec in before.get("made", {}) and target.is_file():  # these very lines in this voice are there already: not bought twice
+            made[spec] = str(target); continue
+        bought += 1
         try:
             with tempfile.TemporaryDirectory() as temp:
                 raw = Path(temp) / "raw.mp3"
@@ -76,8 +86,8 @@ def main(args):
             made[spec] = str(target)
         except (Exception, SystemExit) as why:  # one voice that fails does not stop the others
             failed[spec] = str(why)[:200]
-    spent = round(letters * len(voices) / 1000 * USD_PER_1000, 3)
-    (out / "index.json").write_text(json.dumps(dict(lines=lines, cost_yes=doc["cost_yes"], made=made, failed=failed, spent_usd=spent), ensure_ascii=False, indent=1), encoding="utf-8")
+    spent = round(letters * bought / 1000 * USD_PER_1000, 3)
+    (out / "index.json").write_text(json.dumps(dict(lines=lines, speed=speed, language=doc.get("language"), cost_yes=doc["cost_yes"], made=made, failed=failed, spent_usd=spent), ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(dict(status="MADE" if made else "HOLD", made=made, failed=failed, spent_usd=spent,
                           next="Send the user the files to hear. Their pick goes into the brand's standing notes and into batch.json as voice, with their words as voice_yes"), ensure_ascii=False, indent=1))
     return 0 if made else 1

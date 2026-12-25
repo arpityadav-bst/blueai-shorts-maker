@@ -17,12 +17,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
-FIRST = ("fal-ai/nano-banana", 0.0398)              # a picture from words alone: the two reference sheets
-STILL = ("fal-ai/nano-banana/edit", 0.0398)         # a picture from words and reference pictures, so the people and the place stay the same
-CLIP = ("fal-ai/minimax/hailuo-02/standard/image-to-video", 0.017, 6)  # a clip from a still: dollars a second at 512P, six seconds each
-FINE = ("alibaba/happy-wan/prime/image-to-video", 0.14 if time.strftime("%Y-%m-%d") < "2027-01-14" else 0.28, 3)  # the better maker, 1080 by 1920, paid by the second from 3 to 15: "clips": "fine" in batch.json. Half price until 14 Jan 2027
+sys.path.insert(1, str(ROOT / "adapters"))
+import makers
+_T = makers.load()
+_picture = lambda what: (makers.buys(what, _T)["model"], makers.buys(what, _T)["usd_picture"])
+_clip = lambda what: (makers.buys(what, _T)["model"], makers.dollars(makers.buys(what, _T)))
+# Names and prices stand in references/makers.json, one table for the whole skill (adapters/makers.py reads the prices on fal's pages again)
+FIRST = _picture("cheap first")              # a picture from words alone: the two reference sheets
+STILL = _picture("cheap still")         # a picture from words and reference pictures, so the people and the place stay the same
+CLIP = (*_clip("cheap"), 6)  # a clip from a still: dollars a second at 512P, six seconds each
+FINE = (*_clip("good"), 3)  # the better maker, 1080 by 1920, paid by the second from 3 to 15: "clips": "fine" in batch.json. Half price until 14 Jan 2027
 # chosen by the owner on 24 Dec 2026 for quality, from the same shot by Kling 4.5 (0.246 a second), HappyWan Prime (0.14) and HappyWan (0.10). Try again when a newer maker comes out: one shot each, seen side by side by the user
-FINE_FIRST, FINE_STILL = ("google/nano-banana-3", 0.065), ("google/nano-banana-3/edit", 0.08)  # the pictures that go with it: the clip is never better than the picture it starts from
+FINE_FIRST, FINE_STILL = _picture("good first"), _picture("good still")  # the pictures that go with it: the clip is never better than the picture it starts from
 SHEETS, BEATS, AGAIN = 2, 11, 1.25                  # sheets a format, beats in a film of about 25 seconds, and one picture and one clip in four made a second time
 NEVER = ("Every person is a grown adult of adult height, nobody under 18. Natural relaxed hands with five fingers. No text, no letters, no captions, no logos, "
          "no watermark, no brand names anywhere in the picture. Vertical picture, 9:16, filled from edge to edge with no border, band or blank strip, the main action in the middle, "
@@ -59,6 +65,10 @@ class Refused(ValueError):
     """fal's final no to a job: asking for its answer again would not help."""
 
 
+class Shut(ValueError):
+    """The account or the line, never the job: no money left, a wrong key, fal not reachable. Another idea cures none of it, and a job that was taken stays ours."""
+
+
 def call(model, args, secret, wait=600, ticket=None, accepted=None):
     """One job on fal's queue: asked, waited for, answered. From the moment fal takes the job it costs money, so that is when `accepted` is called and
     when the job's own addresses are kept in the `ticket` file. Whatever breaks after that (the line, the wait, this computer), the next try picks the same job up."""
@@ -69,12 +79,16 @@ def call(model, args, secret, wait=600, ticket=None, accepted=None):
             with urllib.request.urlopen(ask, timeout=180) as answer:
                 return json.loads(answer.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
+            if error.code in (401, 402, 403):
+                raise Shut(f"fal.ai lets nobody in ({error.code}: no money on the account, or the key): " + error.read().decode("utf-8", "replace")[:300])
+            if body is not None and accepted and error.code >= 500:
+                accepted()  # it broke while it was ordering: it may have been taken, so it is counted
             final = 400 <= error.code < 500 and error.code not in (408, 425, 429)
             raise (Refused if final else ValueError)(f"fal.ai refused ({error.code}): " + error.read().decode("utf-8", "replace")[:300])
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:  # no line, no answer, an answer that is not JSON
             if body is not None and accepted and not isinstance(getattr(error, "reason", None), (ConnectionRefusedError, socket.gaierror)):
                 accepted()  # it was sent and may have been taken: counted, so the limit holds even if it has to be asked for again
-            raise ValueError(f"fal.ai could not be reached: {type(error).__name__} {str(error)[:160]}")
+            raise (Shut if body is not None and isinstance(getattr(error, "reason", None), (ConnectionRefusedError, socket.gaierror)) else ValueError)(f"fal.ai could not be reached: {type(error).__name__} {str(error)[:160]}")
     job = json.loads(Path(ticket).read_text(encoding="utf-8")) if ticket and Path(ticket).is_file() else None
     if not job:
         job = send("https://queue.fal.run/" + model, args)
@@ -90,7 +104,7 @@ def call(model, args, secret, wait=600, ticket=None, accepted=None):
                 return send(job["response_url"])
             if state.get("status") not in ("IN_QUEUE", "IN_PROGRESS"):
                 raise Refused("fal.ai could not make it: " + json.dumps(state)[:300])
-        except Refused:
+        except (Refused, Shut):
             raise
         except ValueError as error:  # one lost question is not a lost job
             trouble = str(error)
@@ -163,7 +177,8 @@ def main(args):
     fine = json.loads((folder / "batch.json").read_text(encoding="utf-8")).get("clips") == "fine" if (folder / "batch.json").is_file() else False
     print(json.dumps(dict(status="PRICE", **cost(films, formats, maker=FINE if fine or "--fine" in args else CLIP),
                           next='Tell the user this cost before anything is bought. On their yes: their words into batch.json as "cost_yes", this amount as "spend_limit_usd", '
-                               'and "way": "clips", "look": "the look" (references/bought-looks.md)'), ensure_ascii=False, indent=1))
+                               'and "way": "clips", "look": "the look" (references/bought-looks.md). Say both prices, with --fine and without. '
+                               'For the good maker also write "clips": "fine": without it the cheap one is bought, whatever they agreed to. No film in a bought look has left a batch yet: say that too'), ensure_ascii=False, indent=1))
     return 0
 
 

@@ -2,7 +2,7 @@
 
   python -B -X utf8 adapters/voice.py measure LINES.txt            seconds each line takes, one line per row. Do this before timing the beats
   python -B -X utf8 adapters/voice.py make RUN SLOT                free local voice (Kokoro)
-  python -B -X utf8 adapters/voice.py make RUN SLOT --elevenlabs VOICE_ID [--spend]    paid. Without --spend it only says how many characters
+  python -B -X utf8 adapters/voice.py make RUN SLOT --elevenlabs VOICE_ID [--spend --yes "their words"]    paid. Without both it only says how many characters
 
 Options: --voice NAME (Kokoro, default am_puck), --speed 1.1
 Writes SLOT/voice.wav and SLOT/voice.json. A scene imports "./voice.json" and gives its caps to <Caps list={voice.caps} />.
@@ -178,8 +178,19 @@ def align(spoken, heard):
     return [max(t, spoken[i][1]) for i, t in enumerate(times)], hits / max(1, len(want)), [w for w, g in zip(want, times) if w and w not in got]
 
 
-def captions(spoken, times):
-    """A few words at a time, never across two lines."""
+def captions(spoken, times, sense=""):
+    """A few words at a time, never across two lines. sense: the language of the words, to break where the meaning allows it (scripts/batch_captions.py); empty breaks by length alone."""
+    if sense:
+        from batch_captions import groups
+        caps, i = [], 0
+        while i < len(spoken):
+            n = next((k for k in range(i, len(spoken)) if spoken[k][1] != spoken[i][1]), len(spoken)); line = groups([w for w, *_ in spoken[i:n]], sense)
+            for g in line:
+                w = [[spoken[i + k][0], round(times[i + k] * FPS)] for k in g]; last = i + g[-1] + 1 == n
+                caps.append(dict(a=w[0][1], b=max(round((spoken[n - 1][2] + .1) * FPS) if last else round(times[i + g[-1] + 1] * FPS), w[-1][1] + 2), w=w, who="N"))
+            i = n
+        for one, two in zip(caps, caps[1:]): one["b"] = min(one["b"], two["a"])
+        return caps
     caps, group = [], []
     for i, (word, start, end) in enumerate(spoken):
         group.append([word, round(times[i] * FPS)])
@@ -200,7 +211,7 @@ def captions(spoken, times):
 def make(run, slot, a):
     import numpy as np
     import studio
-    from core import Run, file_id, read, write_json
+    from core import Run, agrees, file_id, read, write_json
     folder = Run(run, snapshot=True).folder(slot); plan = read(folder / "plan.json"); brief = read(folder.parent / "brief.json")
     beats = [b for b in plan["beats"] if (b.get("spoken") or "").strip()]
     lines = [b["spoken"].strip() for b in beats]
@@ -208,8 +219,8 @@ def make(run, slot, a):
         sys.exit("No spoken lines in plan.json")
     keep = folder / ".voice"
     cost = sum(len(x) for x in dict.fromkeys(lines) if not take(keep, x, a).is_file()) if a.elevenlabs else 0
-    if cost and not a.spend:
-        return dict(characters=cost, spent=False)
+    if cost and not (a.spend and agrees(a.yes)):
+        return dict(characters=cost, spent=False, **({"needs": '--yes "the user\'s own words agreeing to these characters"'} if a.spend else {}))
     keep.mkdir(exist_ok=True)
     temp = Path(tempfile.mkdtemp(prefix="voice-"))
     try:
@@ -258,7 +269,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("task", choices=("measure", "make")); parser.add_argument("what"); parser.add_argument("slot", nargs="?")
     parser.add_argument("--voice", default="am_puck"); parser.add_argument("--speed", type=float, default=1.1)
-    parser.add_argument("--elevenlabs", metavar="VOICE_ID"); parser.add_argument("--spend", action="store_true")
+    parser.add_argument("--elevenlabs", metavar="VOICE_ID"); parser.add_argument("--spend", action="store_true"); parser.add_argument("--yes", default="", metavar="WORDS")
     a = parser.parse_args()
     if a.task == "make" and not a.slot or a.task == "measure" and a.elevenlabs:
         parser.error("make needs RUN SLOT, measure is free only")

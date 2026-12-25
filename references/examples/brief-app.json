@@ -1,0 +1,377 @@
+{
+ "made_up": true,
+ "_how": "An invented example, complete and passing. Copy its shape for your own brand, replace every value, and take \"made_up\" and this line out. A run with a made-up brief starts only as a test and is never uploaded.",
+ "brand": "Chorlo",
+ "market": "Worldwide",
+ "language": "English",
+ "edition": "invented for the example",
+ "recognisable_without_logo": false,
+ "doubt_ok": true,
+ "joke_ok": true,
+ "max_level": 3,
+ "campaign_goal": "awareness",
+ "provable_claims": [],
+ "proven_videos": [],
+ "specialist_review": "unneeded",
+ "assumed": [
+  "campaign_goal",
+  "takeaway",
+  "audience",
+  "max_level"
+ ],
+ "worlds_allowed": [
+  "3D cartoon",
+  "comedy",
+  "everyday life"
+ ],
+ "category": "software",
+ "product_kind": "chore app for flatmates",
+ "name_spoken_as": "Chore-low",
+ "heard_as": [
+  "Chorlo",
+  "Chore low"
+ ],
+ "kind_words": [
+  "app",
+  "chore app",
+  "household app"
+ ],
+ "product_action": "Spin a wheel that decides who does a chore, swap it with a flatmate when both agree, and tick it off with a photo.",
+ "problem_before": "The dishes stand there for three days and everybody is sure it is somebody else's turn.",
+ "change_after": "The wheel stops on a name, the whole flat has seen it, and that person gets up.",
+ "takeaway": "There is an app where a wheel decides who does the dishes.",
+ "feature_focus": "the wheel, one other real thing per film",
+ "recognition_asset": "A phone screen in warm yellow with one big wheel, a slice in another colour for each flatmate, and a small arrow on top; the name Chorlo in dark blue letters above the wheel.",
+ "scene_colour": "warm yellow and dark blue",
+ "brand_devices": [
+  "the wheel with coloured slices"
+ ],
+ "natural_home": "a shared kitchen, a hallway, a phone on the table",
+ "use_situation": "the evening somebody finally says something about the dishes",
+ "buyer": "people who share a flat",
+ "user": "everybody in the flat, up to eight people",
+ "surprising_fact": "Whoever did a chore last gets a smaller slice of the wheel.",
+ "customer_line": "Nobody argues with a wheel.",
+ "no_go": [
+  "children or anyone who looks under 18",
+  "a real person's name, face, number or chat on a screen",
+  "a store badge, a web address, \"download now\", or a price",
+  "a robot or a mascot that stands for the app",
+  "a promise that it saves time or money or ends every quarrel",
+  "a screen or a button the app does not have",
+  "the name of another app"
+ ],
+ "next_action": "remember the wheel",
+ "audience": "People of about 18 to 35 who share a flat",
+ "timely_hook": "January: people move in together, and everybody has made plans to be tidier",
+ "not_us": "A smiling team around a laptop and a voice that says productivity.",
+ "identity": {
+  "colours": [
+   {
+    "hex": "#FFC933",
+    "role": "primary"
+   },
+   {
+    "hex": "#1E2A5A",
+    "role": "text"
+   },
+   {
+    "hex": "#FF6F61",
+    "role": "accent"
+   }
+  ],
+  "fonts": [],
+  "logos": []
+ },
+ "facts": {
+  "f01": {
+   "statement": "A wheel on the screen decides who does a chore. It has one slice for each flatmate.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f02": {
+   "statement": "Whoever did a chore last gets a smaller slice for it the next time.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f03": {
+   "statement": "Two flatmates can swap a chore when both tap the swap button.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f04": {
+   "statement": "A chore is ticked off with a photo of the finished work, which only the people of that flat can see.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f05": {
+   "statement": "The wheel can be spun once a day for each chore.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f06": {
+   "statement": "The reminder is a knocking sound, at the hour the flat has chosen.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f07": {
+   "statement": "A flat can have up to eight people.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f08": {
+   "statement": "A new flatmate joins with a code made of four words.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f09": {
+   "statement": "A chore can be given any name.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f10": {
+   "statement": "The page of the month shows each person's finished chores as a stack of plates.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f11": {
+   "statement": "Somebody who is travelling can be set to away and then has no slice on the wheel.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f12": {
+   "statement": "The list of chores can be read without the internet, the wheel needs a connection.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f13": {
+   "statement": "It runs on Android phones and on iPhones.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f14": {
+   "statement": "Its screens are warm yellow, and every flatmate has a colour of their own.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f15": {
+   "statement": "It is in English only.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f16": {
+   "statement": "The flat's list shows no advertisements.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Chorlo",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  }
+ },
+ "assets": {}
+}

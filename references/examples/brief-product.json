@@ -1,0 +1,376 @@
+{
+ "made_up": true,
+ "_how": "An invented example, complete and passing. Copy its shape for your own brand, replace every value, and take \"made_up\" and this line out. A run with a made-up brief starts only as a test and is never uploaded.",
+ "brand": "Minto",
+ "market": "Worldwide",
+ "language": "English",
+ "edition": "invented for the example",
+ "recognisable_without_logo": false,
+ "doubt_ok": true,
+ "joke_ok": true,
+ "max_level": 3,
+ "campaign_goal": "awareness",
+ "provable_claims": [],
+ "proven_videos": [],
+ "specialist_review": "unneeded",
+ "assumed": [
+  "campaign_goal",
+  "takeaway",
+  "audience",
+  "max_level"
+ ],
+ "worlds_allowed": [
+  "3D cartoon",
+  "comedy",
+  "everyday life"
+ ],
+ "category": "general",
+ "product_kind": "toothpaste",
+ "name_spoken_as": "Min-toe",
+ "heard_as": [
+  "Minto",
+  "Mint toe"
+ ],
+ "kind_words": [
+  "toothpaste",
+  "tube of toothpaste"
+ ],
+ "product_action": "Brush with it, stand the tube on its wide cap, and turn the little key at its end to push out the last of the paste.",
+ "problem_before": "The tube is nearly empty, nobody wants to be the one who opens a new one, and everybody squeezes it another way.",
+ "change_after": "One turn of the key, a click, and there is a neat stripe on the brush.",
+ "takeaway": "There is a toothpaste with a little key at its end that gets the last bit out.",
+ "feature_focus": "the key at the end of the tube, one other real thing per film",
+ "recognition_asset": "A white metal toothpaste tube with two green stripes, standing on its head on a wide round green cap, a small brass key across its rolled-up end, the name Minto in green letters on its side.",
+ "scene_colour": "fresh green and white tiles",
+ "brand_devices": [
+  "two green stripes"
+ ],
+ "natural_home": "a bathroom shelf, a washbasin, a travel bag",
+ "use_situation": "two minutes in the morning and at night, often beside somebody else",
+ "buyer": "adults who share a bathroom",
+ "user": "everybody in the flat or the family",
+ "surprising_fact": "The key clicks once with every turn.",
+ "customer_line": "I have never been so slow to throw a tube away.",
+ "no_go": [
+  "children or anyone who looks under 18",
+  "whiter teeth, healthy gums, fresh breath for hours or any other promise about health or looks",
+  "a dentist, a doctor or anybody in a white coat",
+  "the name, pack or colours of another toothpaste, also not as a joke",
+  "somebody swallowing the paste",
+  "prices or offers",
+  "the cinnamon tube outside November to January"
+ ],
+ "next_action": "remember the tube with the key",
+ "audience": "Adults of about 18 to 45 who share a bathroom with a partner, family or flatmates",
+ "timely_hook": "November to January: the cinnamon tube is on sale, guests stay over, bags are packed for holidays",
+ "not_us": "A white bathroom with a perfect smile and a voice that lists benefits.",
+ "identity": {
+  "colours": [
+   {
+    "hex": "#1FA86B",
+    "role": "primary"
+   },
+   {
+    "hex": "#FFFFFF",
+    "role": "accent"
+   },
+   {
+    "hex": "#C9A24B",
+    "role": "text"
+   }
+  ],
+  "fonts": [],
+  "logos": []
+ },
+ "facts": {
+  "f01": {
+   "statement": "A small key sits at the end of the tube. Turning it rolls the tube up and pushes the last of the paste out.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f02": {
+   "statement": "The key clicks once with every full turn.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f03": {
+   "statement": "The key can be pulled off an empty tube and put on the next one.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f04": {
+   "statement": "The cap is a wide round disc, so the tube stands on its head by itself.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f05": {
+   "statement": "The paste comes out in two stripes, one green and one white.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f06": {
+   "statement": "The tube is made of metal and stays the way it was squeezed or rolled.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f07": {
+   "statement": "A narrow clear strip on the side shows how much paste is left.",
+   "distinctive": true,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f08": {
+   "statement": "The usual tube holds 75 millilitres.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f09": {
+   "statement": "It tastes of mint with a little ginger.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f10": {
+   "statement": "From November to January there is also a tube that tastes of mint and cinnamon.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f11": {
+   "statement": "The small print on the back says to use an amount the size of a pea, to spit it out and not to swallow it.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f12": {
+   "statement": "The small print asks to keep the tube below 25 degrees.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f13": {
+   "statement": "The cap comes off after one and a half turns.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f14": {
+   "statement": "The box is plain brown card without any plastic around it.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f15": {
+   "statement": "It is sold as a single tube or as three tubes held by a paper band.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  },
+  "f16": {
+   "statement": "It foams only a little.",
+   "distinctive": false,
+   "claim_allowed": false,
+   "source": "made up for the example",
+   "scope": [
+    "Minto",
+    "Worldwide",
+    "invented for the example"
+   ],
+   "checked_on": "2026-12-25",
+   "verified": true,
+   "permission": "Invented, so nobody has to allow it. In a real brief: where it was read and why it may be used.",
+   "permitted": true,
+   "expires": null,
+   "valid_while": "the example stands",
+   "move": null
+  }
+ },
+ "assets": {}
+}

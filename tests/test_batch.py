@@ -92,6 +92,7 @@ def machine(test, film=None):
                            sheets=lambda *a: dict(clip=["clip-1.jpg", "words.md"], buttons=[], loudness="", effects=0)).items():
         p = patch.object(F, name, fake); p.start(); test.addCleanup(p.stop)
     p = patch.object(C, "glimpses", lambda *a, **k: ["seen-1.jpg", "heard.md"]); p.start(); test.addCleanup(p.stop)
+    p = patch("batch_facts.measured", lambda *a, **k: {}); p.start(); test.addCleanup(p.stop)
     p = patch.object(batch.shutil, "copyfile", lambda *a: None); p.start(); test.addCleanup(p.stop)
     p = patch.object(batch.P, "board", lambda b, home: (home / "board.failed").write_text("no board in this test")); p.start(); test.addCleanup(p.stop)  # the coded way, unless a test gives the format a board
 
@@ -152,7 +153,7 @@ class BatchTest(unittest.TestCase):
         firsts = {film for film, place, shown in asked if place}
         self.assertTrue(firsts and all(shown for _, place, shown in asked if place))  # only the films that draw a format's place get the photo and the question
         self.assertLess(len(firsts), 3)
-        self.assertIn("The drawn place is not the real one", (b.dir / "decisions.jsonl").read_text(encoding="utf-8"))
+        self.assertIn("The drawn place or thing is not the real one", (b.dir / "decisions.jsonl").read_text(encoding="utf-8"))
 
     def test_a_stage_is_kept_when_only_the_story_of_its_first_film_failed(self):
         machine(self)
@@ -430,7 +431,7 @@ class BatchTest(unittest.TestCase):
     def test_a_remark_is_mended_once_and_never_costs_a_good_film(self):
         """24 Dec: three good films were thrown away because one viewer still had a small remark after the mending."""
         stand = Stand(bad_films=["yt-01"] * 5); b, out = self.go(stand); film = b.s["films"]["yt-01"]
-        self.assertEqual((out["made"], film["redo"], film["tries"]), (3, 1, 1)); self.assertIn("hand misses the log", film["remarks"][0]); self.assertIn("WHY IT STAYED: it belongs to the joke", film["remarks"][0], "advice is mended or it gets a reason")
+        self.assertEqual((out["made"], film["redo"], film["tries"]), (3, 1, 1)); self.assertIn("hand misses the log", film["remarks"][0]["text"]); self.assertIn("WHY IT STAYED: it belongs to the joke", film["remarks"][0]["text"], "advice is mended or it gets a reason")
         self.assertIn("What viewers still said", (b.root / "films/report.md").read_text(encoding="utf-8"))
 
     def test_only_a_broken_film_or_brand_is_replaced(self):
@@ -459,7 +460,7 @@ class BatchTest(unittest.TestCase):
                 if role == "scene redo": raise Fault("the scene could not be built")
                 return super().run(role, film, prompt, **how)
         b, out = self.go(Fails(bad_films=["yt-01"])); film = b.s["films"]["yt-01"]
-        self.assertEqual((out["made"], film["tries"]), (3, 1)); self.assertIn("A later mending failed", film["remarks"][-1])
+        self.assertEqual((out["made"], film["tries"]), (3, 1)); self.assertIn("A later mending failed", film["remarks"][-1]["text"])
 
     def test_a_change_that_fails_leaves_the_film_the_person_had(self):
         b, out = self.go(Stand()); import batch_judge as V
@@ -472,7 +473,7 @@ class BatchTest(unittest.TestCase):
                 if role == "scene change": raise Fault("The scene broke")
                 return super().run(role, film, prompt, **how)
         stand = Fails(); again = batch.Batch(b.root.name, lanes=3, jobs=stand); stand.films = lambda: again.s["films"].values(); done = again.go(); film = again.s["films"][slot]
-        self.assertEqual((done["made"], film["tries"], film["post"]), (3, 1, title)); self.assertIn("could not be made", film["remarks"][0]); self.assertNotIn("was", film)
+        self.assertEqual((done["made"], film["tries"], film["post"]), (3, 1, title)); self.assertIn("could not be made", film["remarks"][0]["text"]); self.assertNotIn("was", film)
 
     def test_a_finished_film_can_get_new_words_and_a_narrator(self):
         """24 Dec, the owner: the same story, but with a voice, or with a clearer question."""
@@ -492,7 +493,7 @@ class BatchTest(unittest.TestCase):
             def run(self, role, film, prompt, **how):
                 if role == "viewer": raise Fault("The viewer fell over")
                 return super().run(role, film, prompt, **how)
-        b, out = self.go(NoEyes()); self.assertEqual((out["state"], out["made"]), ("DONE", 3)); self.assertTrue(all("nobody could watch" in f["remarks"][0] and f["tries"] == 1 for f in b.s["films"].values()))
+        b, out = self.go(NoEyes()); self.assertEqual((out["state"], out["made"]), ("DONE", 3)); self.assertTrue(all("nobody could watch" in f["remarks"][0]["text"] and f["tries"] == 1 for f in b.s["films"].values()))
 
     def test_an_answer_that_was_left_out_is_asked_again_and_is_no_verdict(self):
         asked = []

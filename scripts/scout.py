@@ -3,6 +3,8 @@ import re
 from datetime import date, datetime, timezone
 from html import escape
 import core
+import look_ways
+import scout_marks as H
 from core import *
 from links import video
 
@@ -138,7 +140,7 @@ def trend(run, platform, source, code, row, start):
         if e.get("seconds") is not None:
             check(positive(e["seconds"]), "Invalid runtime")
         examples.append({k: e.get(k) for k in ("url", "creator", "posted", "metric", "metric_type", "seconds",
-                          "opening", "middle", "ending", "audio", "access", "observed_at", "samples")})
+                          "opening", "middle", "ending", "audio", "access", "observed_at", "samples")} | (H.numbers(e, check, f"{code}, {e['creator']}") if H.begun(run) else {}))
     check(examples, "No inspected evidence")
     if start and any(watcher):  # the label must be what the watcher of the clips wrote down, never what the scout hoped for
         for label in [x for x in looks if x in SAID]:
@@ -146,6 +148,7 @@ def trend(run, platform, source, code, row, start):
                   + " | ".join(w[:110] for w in watcher if w)[:420] + ". Take the look from those lines")
     named = dict(name=row["name"]) if text(row.get("name")) else {}
     named.update(look=row["look"]) if start else None
+    named.update(rides_on=row["rides_on"]) if source == "saved" and H.ride(row) else None  # from a shelf card that lives from a date
     return dict(named, id=code, area=area, source=source, observed=row["observed"], examples=examples,
                 confidence=("single creator hypothesis" if len(creators) < 2 else "multiple creators, assess comparability") + ("" if any(e.get("posted") and 0 <= (stamp - day(e["posted"])).days <= 90 for e in row["examples"]) else ", none of its clips is known to be from the last 90 days"),
                 observation_limit=row["structure_basis"], risk=transfer["risk"], appeal=transfer["driver"],
@@ -179,7 +182,14 @@ def collect(run):
                     check(area["status"] == "observed" and row["transfer"]["query"] in area["queries"],
                           "Evidence is outside the recorded search")
                 formats[code] = value
-            view[src] = dict(formats=formats, coverage=data.get("coverage", {}).get(platform, "Saved coverage unavailable"))
+            hunts = data.get("coverage", {}).get(platform, "Saved coverage unavailable")
+            if src == "fresh" and H.begun(run):
+                for x in (hunts.get("breakout") or {}).get("seen") or []:
+                    if isinstance(x, dict): H.numbers(x, check, f"breakout, {x.get('url')}")
+                H.handed_on(hunts, formats, platform, check)
+            else:
+                hunts = H.without_new(hunts)
+            view[src] = dict(formats=formats, coverage=hunts)
     return report
 
 
@@ -400,8 +410,10 @@ def recommend(run):
                 evidence=view["formats"][code]
                 times=evidence["seconds"] if src=="campaign" else [e["seconds"] for e in evidence["examples"]]
                 ordered.append(dict(format=code,observed_seconds=times,look=evidence.get("look"),speaks=(evidence.get("proposed") or evidence).get("voice"),
-                                 support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
+                                 **({"rides_on":H.ride(row,evidence)} if H.ride(row,evidence) else {}),support=evidence.get("confidence",evidence.get("cohort")),recommendation=row))
             check(len({x["recommendation"]["rank"] for x in ordered})==len(ordered),"Resolve tied suggestions")
-            results[platform][src]=sorted(ordered,key=lambda r:r["recommendation"]["rank"])
+            late = not (run.root / "binding.json").is_file()  # films that are bound keep the order they were chosen from
+            results[platform][src]=sorted(ordered,key=lambda r:(bool(late and H.passed(r)), r["recommendation"]["rank"]))
     seen=sorted({x for sources in results.values() for rows in sources.values() for r in rows if r.get("look") for x in (r["look"] if isinstance(r["look"], list) else [r["look"]]) if x != "mixed"})
-    return dict(platforms=results,recommendation_id=digest(rec),looks_seen_working=seen)
+    return dict(platforms=results,recommendation_id=digest(rec),looks_seen_working=seen, **({"notes": H.notes(run, raw, results)} if H.begun(run) else {}),
+                **({"looks_and_cost": look_ways.said(run, results)} if not (run.root / "binding.json").is_file() else {}))

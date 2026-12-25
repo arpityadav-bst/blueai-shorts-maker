@@ -37,7 +37,7 @@ def write(run, marker, advice):
     words = run.req.get("delegate_picks") or "The user's yes to the plan, which gives this part its format"
     agreed = run.root / ".work/agreed.json"
     count = int((core.read(agreed).get("order") or {}).get("formats") or 1) if agreed.is_file() and not run.req.get("order", {}).get("part") else 1
-    turn, used = {}, {}
+    turn, used, chosen = {}, {}, {}
     groups = [(m["platform"], m["source"]) for m in run.slots.values()]
     share = shared(count, {g: groups.count(g) for g in groups}, {g: len(advice["platforms"][g[0]].get(g[1]) or []) for g in groups})
     for key, meta in run.slots.items():
@@ -45,13 +45,13 @@ def write(run, marker, advice):
         core.check("+" not in source, "A film that blends two sources needs its choice written by hand")
         ranked = advice["platforms"][platform][source]
         core.check(ranked, f"{key}: the scout recommends no format for this film. Write recommendations.json for it first")
-        first, ranked = ranked[0], trial.ranked(run, advice, platform, source, ranked)  # what the trial ideas showed comes before the scout's own order
+        ranked = trial.ranked(run, advice, platform, source, ranked); first = ranked[0]  # what the trial ideas showed comes before the scout's own order, and a film departs from that one
         pool = ranked[:max(1, share[(platform, source)])]  # as many formats as the plan says, in the scout's order
         i = turn[(platform, source)] = turn.get((platform, source), -1) + 1
         top = pool[i % len(pool)]  # shared out in turn, so the first format gets the odd film
         code, rec, seen = top["format"], top["recommendation"], observed[platform][source]["formats"][top["format"]]
         works = seen.get("proposed") or seen  # how the watched clips open, move and speak
-        used.setdefault(platform, set()).add(str(seen.get("name") or code))
+        used.setdefault(platform, set()).add(str(seen.get("name") or code)); chosen.setdefault(platform, set()).add(code)
         times = list(seen["seconds"]) if source == "campaign" else [e["seconds"] for e in seen["examples"]]  # past results carry their lengths themselves
         seconds = round(max(min(times), .75 * median(times), min(45, median(times))), 1)  # as long as the clips that work, never stretched to the longest of them; a long format is told in three quarters of a minute when its clips allow
         mine = ([next(moves)] if moves else []) + [next(ring) for _ in range(min(3 if moves else 4, len(facts)))]  # a game film always has one thing the player does
@@ -62,7 +62,20 @@ def write(run, marker, advice):
                       "style": style, "timing_basis": "Watched clips of " + ", ".join(f"{t:g}" for t in times) + " seconds",
                       "seconds": seconds, "facts": list(dict.fromkeys(mine)), "by": "delegated", "authority": words,
                       **({"departure": (f"The trial ideas put it at number {ranked.index(top) + 1} for this brand. " if trial.why(run, platform, code) else "") + f"The plan asks for {len(pool)} formats, this film uses the scout's number {rec['rank']}"} if top is not first else {})}
-    left = {p: {v["name"]: "Not among the formats the plan's number allows: the ones in use came out ahead for this brand, or it is the same format under another name"
+    got = trial.of(run.root) or {}; got = got if got.get("recommendation_id") == advice["recommendation_id"] else {}
+    def truly(platform, name):  # the reason is the trial's own, or there is none
+        links = {u for v in (advice["strong_formats"].get(platform) or {}).values() if v["name"] == name for u in v.get("links") or []}
+        here = [(s, c) for s, view in observed[platform].items() for c, f in view["formats"].items() if core.norm(f.get("name") or c) == core.norm(name) or len(links & {e["url"] for e in f.get("examples") or []}) >= 2]  # also when the shelf keeps an older name for the same clips
+        if not here: return "Not tried on this brand: it was not among the formats of this search"
+        row = next((r for r in (got.get("platforms") or {}).get(platform, []) if (r["source"], r["format"]) in here), None)
+        if not row:
+            word = [run.load("recommendations.json")["platforms"][platform][s][c] for s, c in here if s != "reference"]
+            skipped = next((r for r in word if r.get("status") == "skip"), None)
+            if skipped: return f"Not tried on this brand. The scout left it out: {skipped['reason']}"
+            return "Not tried on this brand: the scout ranked other formats before it" + (", and the plan takes no more" if not got else "")
+        if row["format"] in chosen.get(platform, ()): return "Used, under the name this search gave it"
+        return f"Tried on this brand, and others came out ahead. What spoke against it: {row['against']}" if row.get("against") else f"Tried on this brand, and others came out ahead. Its best story was: {row['best']}"
+    left = {p: {v["name"]: truly(p, v["name"])
                 for v in rows.values() if v["name"] not in used.get(p, set())} for p, rows in (advice.get("strong_formats") or {}).items()}
     core.write_json(run.root / "choices.json", dict(evidence_id=marker, recommendation_id=advice["recommendation_id"], slots=slots, **({"passed_over": {p: r for p, r in left.items() if r}} if any(left.values()) else {})), replace=True)
     return len(slots)

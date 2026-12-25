@@ -1,7 +1,8 @@
 """One-time setup: finds what this computer is missing and, with the user's yes, downloads and installs it.
 
   python -B -X utf8 setup.py                    says what is missing and how big it is. Changes nothing
-  python -B -X utf8 setup.py --yes "their yes"  installs all of it, checks everything and says READY, or what is left and why
+  python -B -X utf8 setup.py --yes "their yes"  installs all of it, checks everything and makes a ten second film and says READY, or what is left and why
+  python -B -X utf8 setup.py --film             makes that film again when nothing is missing: it shows that this computer can make one. Downloads nothing
 
 Everything comes from its maker's own address, in a fixed version where there is one. It can be started again at any time: what is there already is left alone."""
 import argparse, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, urllib.request
@@ -112,10 +113,26 @@ def signed_in():
     return "" if not data.get("is_error") or re.search(r"limit|overloaded", said, re.I) else f"Claude Code is installed but does not answer ({said}). Tell the user to open a terminal, type claude and sign in once."
 
 
+def film():
+    """The ten second film that proves this computer can make one, in a fresh process: a part may have been installed a moment ago. Returns what it made, and what went wrong."""
+    got = subprocess.run([sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/first_film.py")], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        made = json.loads(got.stdout.strip().splitlines()[-1])
+        if got.returncode == 0 and Path(made["film"]).is_file(): return made, ""
+    except (ValueError, KeyError, IndexError):
+        pass
+    return {}, (got.stderr or got.stdout).strip()[-600:] or "The first film was not made and gave no reason"
+
+
 def main():
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); ask.add_argument("--yes", metavar="WORDS", help="the user's own words that allow the downloads")
     ask.add_argument("--hindi", action="store_true", help="the films will be spoken in Hindi or Hinglish: one more listening model")
+    ask.add_argument("--film", action="store_true", help="make the ten second test film again. Only when nothing is missing, and nothing is downloaded")
     got = ask.parse_args(); words, todo = got.yes, plan(got.hindi)
+    if words is None and got.film:
+        still = [t[0] for t in todo] or left()
+        made, wrong = ({}, "") if still else film()
+        print(json.dumps(dict(status="READY" if made else "LEFT", missing=still, **made, **({"wrong": wrong} if wrong else {})), ensure_ascii=False)); return int(not made)
     if words is None:
         still = [] if todo else left() + [x for x in (signed_in(),) if x and x != CLAUDE]
         print(json.dumps(dict(status="ASK" if todo else "READY" if not still else "LOOK", missing=[t[0] for t in todo], megabytes=sum(t[1] for t in todo), still=still,
@@ -129,7 +146,10 @@ def main():
             how()
         except Exception as error:  # one part that fails does not stop the others; all are named at the end
             failed.append(f"{what}: {error}")
-    still = left() + [x for x in (signed_in(),) if x and x != CLAUDE]; print(json.dumps(dict(status="READY" if not still and not failed else "LEFT", installed=len(todo) - len(failed), failed=failed, still=still), ensure_ascii=False)); return int(bool(still or failed))
+    still = left() + [x for x in (signed_in(),) if x and x != CLAUDE]; made = {}
+    if not still and not failed:  # only a film shows that a film can be made
+        print("... a ten second film", file=sys.stderr, flush=True); made, wrong = film(); still += [wrong] if wrong else []
+    print(json.dumps(dict(status="READY" if not still and not failed else "LEFT", installed=len(todo) - len(failed), failed=failed, still=still, **made), ensure_ascii=False)); return int(bool(still or failed))
 
 
 if __name__ == "__main__":

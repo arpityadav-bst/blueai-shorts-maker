@@ -1,6 +1,6 @@
 # Drawing one film
 
-**What must be so:** the files work together (How to build it, Sound, frames.json), a viewer can follow the story, faces, the action and the brand name are not cut or hidden, and nothing on the short "never" list under Staging is shown. **Everything else here is craft that usually works, not law.** You are the director: when your own idea makes the film better, do that. A film that keeps every habit below and surprises nobody has failed.
+**What must be so:** the files work together (How to build it, Sound, frames.json), a viewer can follow the story, faces, the action and the brand name are not cut or hidden, nobody looks under 18, and no robot for an AI, no other brand and no money is shown. **Everything else here is craft that usually works, not law.** You are the director: when your own idea makes the film better, do that. A film that keeps every habit below and surprises nobody has failed.
 
 You write three files in this folder: `scene.tsx`, `cues.json`, `frames.json`. Nothing else is taken from here.
 
@@ -14,7 +14,7 @@ You write three files in this folder: `scene.tsx`, `cues.json`, `frames.json`. N
 
 - Import the kit from `./core` and `./text` and the brand's own parts from the files listed in `PARTS.md`. Reuse parts. When the brand has no part for a thing, build it small, from `Part` and `G`, inside `scene.tsx`.
 - Draw 3D inside `ThreeCanvas` from `@remotion/three` with `width={W} height={H}`, a `Rig` for the camera and `Lights`, or use the brand's stage part, which holds all three.
-- Captions: `import voice from "./voice.json"` and show them once, on top of everything: `<Caps list={voice.caps as any} />`. They sit in the top band by themselves. A beat with `written` in script.json has its words in there already. Draw no other words over the picture, only words that are on things in the story (a sign, a board, a name tag, a chat bubble): a thing nobody could know gets its name on it, big enough to be read at one look.
+- Captions: `import voice from "./voice.json"` and show them once, on top of everything: `<Caps list={voice.caps as any} />`. They sit in the top band by themselves. A beat with `written` in script.json has its words in there already. Usually no other words lie over the picture, only words that are on things in the story (a sign, a board, a name tag, a chat bubble): a thing nobody could know gets its name on it, big enough to be read at one look.
 - Export the scene as the default export. Also export two functions that use the same numbers the drawing uses:
   - `camAt(frame)`: the camera at that frame (`Cam` from `./core`).
   - `spots(frame)`: the things the viewer must see at that frame, at least one for every frame: `{ id, kind: "action" | "face" | "product", c: [x, y, z], w, h }` (centre, width and height in world units). They are measured against the app's buttons.
@@ -26,19 +26,19 @@ You write three files in this folder: `scene.tsx`, `cues.json`, `frames.json`. N
 
 ## Real pictures
 
-When `script.json` has `photos`, those files lie in this folder: look at them. Each is a real photo of the product. Show one only as a thing inside the world, where the script says so: `import { Photo, Pictures } from "./player"`, wrap the whole scene in `<Pictures files={["veranda.jpg"]}>` so the files are loaded before the first frame, and put `<Photo file="veranda.jpg" s={[2, 1.4]} />` on a frame, a phone, a postcard, a poster or in a window, with a character who looks at it or holds it. Give it a spot in `spots` while it is on screen. It is never a card that fills the picture with words on it. A film may end on it. Build the drawn place so that it looks like the real one in these photos.
+When `script.json` has `photos`, those files lie in this folder: look at them. Each is a real photo of the product. Show one only as a thing inside the world, where the script says so: `import { Photo, Pictures } from "./player"`, wrap the whole scene in `<Pictures files={["real-1.jpg"]}>` so the files are loaded before the first frame, and put `<Photo file="real-1.jpg" s={[2, 1.4]} />` on a frame, a phone, a postcard, a poster or in a window, with a character who looks at it or holds it. Give it a spot in `spots` while it is on screen. It is never a card that fills the picture with words on it. A film may end on it. Build the drawn place or product so that it looks like the real one in these photos.
 
 ## Directing: this is a film, not a stage play from the middle seat
 
 Before any drawing, it helps to write the list of shots as a comment at the top of `scene.tsx`: for each one the size (from very close to very wide), the angle, the height, the lens, what is near the lens, where the light comes from, and why the camera moves or holds. The camera of the first pilot stood straight in front eleven times out of thirteen, with one lens and one light, and the film was called bleak.
 
-- **Angle.** Most shots are turned 25 to 60 degrees round their subject. Low makes strong, high makes small. The next shot has another size by two steps or another angle by 30 degrees. The same set-up twice only with a reason. The computer counts the straight ones and says so.
-- **Lens** (`fov` of `camAt`): wide, 50 to 65, close to something big or scary; long, 18 to 26, for a face or a small thing that matters. Never one lens for a whole film.
-- **Near, middle, far.** In at least half the shots something large stands near the lens at an edge (a shoulder, grass, a post, a paw), the action is in the middle and a world is behind it. Nothing near ever covers a face, the action or a word.
+- **Angle.** Most shots are turned 25 to 60 degrees round their subject. Low makes strong, high makes small. The next shot has another size by two steps or another angle by 30 degrees. The same set-up twice is seldom better. The computer counts the straight ones and says so.
+- **Lens** (`fov` of `camAt`): wide, 50 to 65, close to something big or scary; long, 18 to 26, for a face or a small thing that matters. One lens for a whole film looks flat.
+- **Near, middle, far.** In about half the shots something large stands near the lens at an edge (a shoulder, grass, a post, a paw), the action is in the middle and a world is behind it. Nothing near ever covers a face, the action or a word.
 - **Light with a reason.** Name the main light of each shot (window, fire, moon, lamp) and give `Lights` its `from`, `color`, `key_` and `fill`; `Glow` goes where a light burns; `Finish` lies over the picture. Allow dark parts. The colour of the light tells where the story stands: cold when it is bad, warm when it turns.
 - **A hit** has a wind-up of 6 to 10 frames, the move itself in 2 to 4 with a stretched shape, the contact, everything still for 3 to 5 (`stop`), one push of the camera along the blow (`jolt`), then things settle past their place and back. Debris and dust fly on after it.
 - **Acting.** Eyes first, the head about 3 frames later, the body about 9, loose things (ears, tail, cloth) last. A thought is seen in the eyes before the move. Cause and reaction are two shots. After a big moment a held picture in which only breath moves.
-- **Rhythm.** Quick shots in a fight, long ones for a feeling, and a change of pace where the story turns. No shot where nothing changes. Yet nothing is over before it can be understood.
+- **Rhythm.** Quick shots in a fight, long ones for a feeling, and a change of pace where the story turns. A shot in which nothing changes is usually too long. Yet nothing is over before it can be understood.
 - **Sound follows the cut.** Everything steps back a moment before the biggest hit, and the air of a place starts with its first picture.
 
 ## Staging
@@ -46,7 +46,7 @@ Before any drawing, it helps to write the list of shots as a comment at the top 
 - Hands touch what they hold: compute both from the same position. Feet stand on the ground. Nothing floats, passes through another thing, or changes without a visible cause.
 - A beat with `feel: "surprise"`: the picture holds still from `first_frame` until `voice_starts_frame`, then the character reacts on the word (a jump, wide eyes, a turn of the head).
 - The film ends on the story's last picture: it answers the first one, it is held, and it may be the real place or product. No end card, no logo, no web address, no text asking to buy, follow or download. A film built on a choice may show its question on the last picture.
-- Never: a child, a robot or mascot standing for an AI, another brand or a look-alike of a famous character, money amounts. Every person is drawn as a grown adult: adult height and build, nobody under about nine tenths of the tallest, no child's proportions (a small round figure reads as a kid and the film is thrown away for it). A person keeps the same clothes and colours through the whole film: a change of costume reads as another person.
+- Never: a child, a robot or mascot standing for an AI, another brand or a look-alike of a famous character, money amounts. Every person is drawn as a grown adult: adult height and build, nobody under about nine tenths of the tallest, no child's proportions (a small round figure reads as a kid, and the film is sent back for it). A person keeps the same clothes and colours through the whole film: a change of costume reads as another person.
 
 ## Sound: cues.json
 

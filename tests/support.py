@@ -413,5 +413,5 @@ class Base(unittest.TestCase):
 def breakout_row():
     """What a real breakout hunt writes down, invented for the tests."""
     kinds = ("choice", "choice", "fight", "fight", "animal", "animal")
-    return dict(access="public", status="observed", queries=[f"breakout {i}" for i in range(6)], finding="f", limits="l", misses=20,
+    return dict(access="public", status="observed", queries=[f"breakout {i}" for i in range(6)], finding="f", limits="l", none_because="n", misses=20,
                 seen=[dict(url=f"https://www.youtube.com/shorts/b{i}", kind=k, views=900000, followers=900, why="people pick a side", comments_read=i < 3) for i, k in enumerate(kinds)])
