@@ -13,7 +13,7 @@ import json, re, shutil, statistics, subprocess, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-import batch_clear as C, batch_film as F, batch_jobs as J, batch_remarks as M
+import batch_clear as C, batch_film as F, batch_guard, batch_jobs as J, batch_remarks as M
 
 FIRST, CHECK = 3, 1  # strangers at the first look, and after a mending
 LONG = 1800  # letters of what strangers told that go to the maker
@@ -73,7 +73,7 @@ def one_list(self, film, by_reader, kind):
         return [x for _, x in rows]
     known = habits(self, kind, 40, 1)
     try:
-        got = self.jobs.ask("one list", film["slot"], LIST.format(story=C.really(film.get("key")) or film["idea"].get("turn"), known="\n".join("  - " + x for x in known) or "  (none yet)",
+        got = self.jobs.ask("one list", film["slot"], LIST.format(story=str(C.really(film.get("key")) or film["idea"].get("turn")) + batch_guard.keep(self, film), known="\n".join("  - " + x for x in known) or "  (none yet)",
                             beats="\n".join(f"{i}. {b['start_s']:.0f} to {b['end_s']:.0f} s. Seen: {b['show']}" + (f' Said: "{b["say"]}"' if b.get("say") else "") for i, b in enumerate(film["beats"], 1)),
                             remarks="\n".join(f"{i}. (person {n}) {x}" for i, (n, x) in enumerate(rows, 1))), ["causes"], kind="reader", blind=True)["causes"]
     except (J.Limit, J.Stop):

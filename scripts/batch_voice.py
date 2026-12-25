@@ -52,6 +52,7 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
     paid = str(voice).startswith("fal:")
     core.check(not paid or core.agrees(yes, str(voice).rsplit(":", 1)[-1]) or not yes.strip() and cfg.get("voice") == voice and (core.agrees(cfg.get("voice_yes") or "", str(voice).rsplit(":", 1)[-1]) or order.noted(core.read(root / "brief.json").get("brand", ""), "batch").get("voice") == voice),
                'A bought voice needs the user\'s own words choosing it and agreeing to its cost (about 5 US cents a film): --yes "their words". A yes given for another voice does not count')
+    heard = bool(speed) or (voice or "") != (cfg.get("voice") or "")  # sounds different: no reader can say which of the two is better
     if not voice:
         cfg.pop("voice", None); cfg.pop("voice_yes", None)
     else:
@@ -76,7 +77,7 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
             beats = film["beats"]; att, out = root / "batch" / key / f"t{film.get('tries')}", root / "films" / f"{key}.mp4"
             if film["state"] == "done" and out.is_file() and att.is_dir() and not film.get("was"):  # what is finished stays the film that is out until the new one passed: a rebuild that fails never costs it
                 VS.keep(att, film, "out", long=film.get("seconds")); (att / "versions/out/film.mp4").write_bytes(out.read_bytes())  # what it is drawn from now: an older version may have won over the last one
-                film["was"] = json.loads(json.dumps(dict(folder="versions/out", review=True, had={k: film.get(k) for k in dict.fromkeys(("seconds", "post", "way", "first", "landed", "dress", "plain", "changed", "watched", "remarks", "setting", "landing", "held", *V.WORDS))})))
+                film["was"] = json.loads(json.dumps(dict(folder="versions/out", review=True, retold=bool(note), heard=heard, asked=note, had={k: film.get(k) for k in dict.fromkeys(("seconds", "post", "way", "first", "landed", "dress", "plain", "changed", "watched", "remarks", "setting", "landing", "held", *V.WORDS))})))
             if note:  # the words themselves are sent back: the same idea, written again, then spoken and built from the start
                 film.pop("session", None); film.pop("post", None); film.update(state="script", note=note, way=None, redo=0, first=False, seen=[], watched=""); again.append(key)
                 continue

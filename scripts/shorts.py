@@ -153,7 +153,7 @@ def inspect_step(a,run):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action",choices=("batch order trial scout recommend bind catalog packet critiques minds kill jury finalists slate selected "
-        "change swap land again review setting looks pair sheet brand-report concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
+        "change swap other land again review setting looks pair sheet brand-report concept seed direction story plan script route preflight media viewer marketing bundle accept advance resume take submit recap followup forecast repair drop status reconcile extend").split())
     parser.add_argument("run")
     parser.add_argument("slot",nargs="?")
     parser.add_argument("--lens",choices=brand.MINDS)
@@ -202,6 +202,10 @@ def main():
             from batch_judge import land
             with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
                 result=land(a.run,a.slot,a.words or "")
+        elif a.action=="other":
+            from batch_guard import take
+            with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):
+                result=take(a.run,a.slot)
         elif a.action=="swap":
             from batch_judge import swap
             with exclusive(HOME/"runs"/identifier(a.run)/"batch/batch.lock"):

@@ -1,7 +1,7 @@
 """One film from its script to the finished file: drawn, looked at, rendered, watched by strangers, mended by one list, delivered.
 `self` is the batch (scripts/batch.py). The counts of the whole batch stand here, so that the batch and the mending read the same ones."""
 import shutil
-import core, face, batch_after as A, batch_cause as W, batch_draw, batch_film as F, batch_jobs as J, batch_judge as V, batch_library, batch_paint, batch_play as P, batch_remarks as M, batch_round, batch_upstream, batch_versions as VS
+import core, face, batch_after as A, batch_cause as W, batch_draw, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_library, batch_paint, batch_play as P, batch_remarks as M, batch_round, batch_upstream, batch_versions as VS
 from batch_landing import join, landing, lead_in, said_until, way as how  # how a film arrives at the real thing
 from batch_jobs import Fault
 
@@ -114,6 +114,7 @@ def shoot(self, film, home, first):
             found = told
             fix = "\n".join((f"{i}. " if route else "- ") + x for i, x in enumerate(M.texts(found), 1))
             if route and any(x["sits_in"] == "figures" for x in apart): fix += "\n\nAlso said, about how the people or the place are drawn. You cannot redraw them, but you may turn, cover or leave out of the picture what is not needed:\n" + "\n".join("- " + M.text(x) for x in apart if x["sits_in"] == "figures")
+            fix += batch_guard.keep(self, film)
         if go == "mend" and way:
             answer = way.redo(fix, recap); film["answered"] = V.replies(answer)
             if route: apart += W.handed_on(told, answer)

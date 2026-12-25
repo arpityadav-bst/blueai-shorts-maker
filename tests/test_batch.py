@@ -48,6 +48,12 @@ class Stand:
             for slot in {x.split("#")[0] for x in film.split(",")} - getattr(self, "filmed", set()):
                 if slot in self.bad_scripts: self.bad_scripts.remove(slot)  # all who read this version stumbled
             return dict(scripts=out)
+        if role == "heart":  # what carries the film, and whether a new script still has it
+            return dict(moment="the log grows until it touches the sky", before="he lifts a small log")
+        if role == "heart check":
+            return dict(moment_there="yes", before_there="yes", missing="")
+        if role == "beside the film before":
+            return dict(opened="yes", better=getattr(self, "better", "same"), why="its joke is told")
         if role == "one list":
             return dict(causes=[dict(remarks=[int(x)], where="beat 2", cause=text, do="show it plainly", habit="") for x, text in re.findall(r"(?m)^(\d+)\. \(person \d+\) (.*)$", prompt)])
         if role == "eyes":

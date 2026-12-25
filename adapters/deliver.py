@@ -34,7 +34,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts"))
-import batch_ask, batch_judge as V, batch_parts, batch_past, posted, batch_remarks as M, core, paths
+import batch_ask, batch_guard, batch_judge as V, batch_parts, batch_past, posted, batch_remarks as M, core, paths
 
 VIDEO = ".mp4"
 SETTLE = 300  # seconds: the upload script refuses a file that changed in the last five minutes
@@ -74,11 +74,14 @@ FIRST = "nobody could watch it, or something in it is broken: look at it yoursel
 GROUPS = (FIRST, "two strangers stopped at the same thing", "a buyer or the brand's owner picked it as the one that puts off", "changed after its last viewer saw it",
           "the speech check did not hear every word", "one sample of each format", "the rest")
 
+BEFORE = "told anew, and strangers liked the film from before better: that one goes out, unless the user wants the new one"
+
 
 def group(row, seen):
     """The first group this film fits. `seen`: the formats that have their sample already."""
     said = row["said"]
     if any(M.starts(x, (V.UNSEEN, V.UNREAD, V.CARD, batch_ask.UNCHECKED)) for x in said) or V.broken(said) or row.get("moved"): return FIRST
+    if any(M.starts(x, batch_guard.KEPT) for x in said): return BEFORE
     if any((M.record(x).get("said_by") or 0) >= 2 for x in said): return GROUPS[1]
     if any(str(x).startswith(("It puts a buyer off", "The brand's owner")) for x in row["seats"]): return GROUPS[2]
     if changed(row): return GROUPS[3]
@@ -446,7 +449,7 @@ def main(args):
                            **({"no_caption_yet": "its posting text was never written, this is only its working title. Offer the user one, --title and --caption write it down"} if r["plain"] else {})) for r in rows]
             if len(rows) > 10:  # too many to read one by one: what a person should look at first stands on top
                 seen = set(); by = {r["n"]: group(r, seen) for r in rows}
-                shows = sorted((dict(group=by[x["n"]], **x) for x in shows), key=lambda x: (GROUPS.index(x["group"]), x["n"]))
+                shows = sorted((dict(group=by[x["n"]], **x) for x in shows), key=lambda x: ((FIRST, BEFORE, *GROUPS[1:]).index(x["group"]), x["n"]))
             try:
                 listed(); fresh = "looked at again now, brought up to date"
             except Exception as error:  # only looking: a list that cannot be brought up to date is read as it lies here, and that is said

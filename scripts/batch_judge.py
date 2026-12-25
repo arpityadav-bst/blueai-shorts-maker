@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import batch_clear as C
 import batch_film as F
+import batch_guard
 import batch_jobs as J
 import batch_remarks as M
 import batch_versions as VS
@@ -287,7 +288,9 @@ def deliver(batch, film):
     """The best version that was seen goes out, with what was still remarked, and with the end card the order may have asked for."""
     import core, endcard
     key, films = film["slot"], batch.root / "films"; films.mkdir(exist_ok=True)
-    good = chosen(batch, film); VS.restore(batch.folder(film), film, good["video"]); long = good["long"]; film["shown"] = good.get("understood"); film["remarks"] = M.records(reasons(film, good) + F.doubt(batch.folder(film)) + (film.get("doubts") or []), film.get("beats"), good.get("long"))
+    good = chosen(batch, film); VS.restore(batch.folder(film), film, good["video"])
+    if batch_guard.stays(batch, film, good): return  # told anew, and strangers liked the film from before better: that one stays out
+    long = good["long"]; film["shown"] = good.get("understood"); film["remarks"] = M.records(reasons(film, good) + F.doubt(batch.folder(film)) + (film.get("doubts") or []), film.get("beats"), good.get("long"))
     place(batch.folder(film) / good["video"], films / (key + ".mp4"))
     for k in ("watched", "join_seen", "said_back", "seats", "card_seen"): film.pop(k, None)
     bare = batch.folder(film) / str(good["video"]).replace("video-", "plain-"); film.pop("plain", None)
@@ -327,7 +330,14 @@ def rescue(batch, film, error):
     """A film that failed on its way is not lost when something good is already there: the version without anything broken goes out, or, for a film that a person
     asked to change, the film they already had. True when the film is done."""
     if film.get("seen") and not broken(best(film["seen"])["found"]):
-        deliver(batch, film); film["remarks"] = film["remarks"] + [M.record("A later mending failed, so this is the version before it")]; batch.save(); return True
+        deliver(batch, film)
+        if film.get("seen"): film["remarks"] = film["remarks"] + [M.record("A later mending failed, so this is the version before it")]; batch.save()  # else the film from before won, and that is said
+        return True
+    return before(batch, film, error)
+
+
+def before(batch, film, error, said=False):
+    """The film from before goes out again, whole: its video, its words, its voice and what it was drawn from. `said` is what the report says about it, when it is not that something failed."""
     was = film.get("was")
     if not was:
         return False
@@ -340,10 +350,10 @@ def rescue(batch, film, error):
     if not out.is_file() and videos:
         place(videos[-1], out); landed(batch, film, out)
     wish, again = film.pop("change", None) or film.get("changed"), was.get("review")
-    batch.note("decisions.jsonl", film=film["slot"], title=film.get("title"), about="second look" if again else "change", decision="the film from before stays", reason=str(error)[:400])
-    said = [x for x in was["had"].get("remarks") or []]  # what was said about the film from before is true of it again
+    if said is False: batch.note("decisions.jsonl", film=film["slot"], title=film.get("title"), about="second look" if again else "change", decision="the film from before stays", reason=str(error)[:400])
+    had = [x for x in was["had"].get("remarks") or []]  # what was said about the film from before is true of it again
     with batch.lock:
-        film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[*said, M.record("The film was looked at anew and could not be finished that way, so this is the film from before" if again else f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}")])
+        film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[*had, *([said] if said else [])] if said is not False else [*had, M.record("The film was looked at anew and could not be finished that way, so this is the film from before" if again else f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}")])
         film["session"] = was["had"].get("session")  # also when it is empty: whoever drew the failed change remembers another film
         if was["had"].get("watched") is None: film.pop("watched", None)
         if not was["had"].get("speed"): film.pop("speed", None)
@@ -457,7 +467,7 @@ def asked_for(run, slot, note, words=False, voice="", speed=None):
     state = core.read(path); film = (state.get("films") or {}).get(slot)
     core.check(film and film.get("beats") and film.get("tries"), f"{slot} is not a film of this run that was made")
     core.check(str(note or "").strip(), "Say what should change, in the person's own words")
-    old = {k: film.get(k) for k in WORDS}  # the telling as it is now, before anything is changed
+    retold = bool(words); old = {k: film.get(k) for k in WORDS}  # the telling as it is now, before anything is changed
     core.check(speed is None or .8 <= speed <= 1.3, "--speed is how fast the narrator is played, between 0.8 and 1.3 (1.1 is usual)")
     if speed:
         words = True  # other times for every line: the script is timed again, so its pictures are fitted again too
@@ -479,6 +489,7 @@ def asked_for(run, slot, note, words=False, voice="", speed=None):
         shutil.copyfile(done, kept / "film.mp4")
     waiting = [film[k] for k in ("change", "rework") if film.get(k)][:1]  # said twice before the batch ran: both count
     film.setdefault("was", dict(folder=kept.name, had={**{k: film.get(k) for k in ("seconds", "post", "way", "first", "session", "landed", "watched", "remarks", "setting", "landing", "held")}, **old}))
+    film["was"].update({k: True for k, now in dict(retold=retold, heard=voice or speed).items() if now}, asked="\n".join(x for x in (film["was"].get("asked"), str(note).strip()) if x))  # told anew: it has to win against the film from before. Not when another voice or pace was wished for: readers hear nothing
     if words:
         told_so(film, voice, speed); wish = "\n".join(waiting + [str(note).strip()]); film.pop("change", None)
         fresh(film); film.update(state="script", fixes=0, redo=0, seen=[], wish=wish, rework=wish, sound=film.get("sound") or old,

@@ -13,7 +13,7 @@ import json, math, re, shutil, sys, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-import core, batch_after, batch_film as F, batch_jobs as J, batch_judge as V, batch_ask, batch_digest, batch_draw, batch_landing, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
+import core, batch_after, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_ask, batch_digest, batch_draw, batch_landing, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
 from batch_jobs import Fault, yes
 
 from batch_mend import CHUNK, FIXES, MENDS, TRIES, Replaced, TOOLS
@@ -258,7 +258,7 @@ class Batch:
                 self.save(); return False
             film.pop("post", None)  # a new idea is a new film: its title and caption are written again
             film.update(idea=idea, idea_no=film.get("idea_no", film["tries"]) + 1, tries=film["tries"] + 1, state="script", fixes=0, redo=0, note="", seen=[]); V.fresh(film); [film.pop(k, None) for k in ("held", "landing", "setting")]
-            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "stumbled", "key", "told", "why_left", "answered", "past", "reads", "broken", "dirty", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone"):
+            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "heart", "remake", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "stumbled", "key", "told", "why_left", "answered", "past", "reads", "broken", "dirty", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone"):
                 film.pop(old, None)
             self.s["used"].append(film["idea"]); self.save(); return True
 
@@ -312,7 +312,7 @@ class Batch:
         """One script, timed from the real voice. The story sets its length: only what no platform takes goes back."""
         card, fix, note = self.cards[film["slot"]], film.get("note", ""), ""
         if fix and film.get("beats"):  # the writer is a new one every time: it gets the script the fix is about
-            fix += "\n\nTHE SCRIPT THAT WAS SENT BACK. Keep what worked and change what the note asks:\n" + json.dumps(dict(title=film.get("title"), name_on=film.get("name_on"),
+            fix += batch_guard.keep(self, film) + "\n\nTHE SCRIPT THAT WAS SENT BACK. Keep what worked and change what the note asks:\n" + json.dumps(dict(title=film.get("title"), name_on=film.get("name_on"),
                    beats=[dict(say=b["say"], show=b["show"], feel=b["feel"], **({"written": b["written"]} if b.get("written") else {})) for b in film["beats"]]), ensure_ascii=False, indent=1)
         if self.paint and batch_paint.H.on(self): batch_paint.sheets(self, self.home(card), card)  # handed in: a film waits for its sheets before a script is written
         for n in range(3):
@@ -324,7 +324,7 @@ class Batch:
             if str(film["idea"].get("words", "")).strip().lower() == "none":
                 for b in beats:
                     b["say"] = ""; b.pop("voice", None)
-            note = V.wording(beats, self.brief["brand"], self.lang) or (V.unspoken(beats) if n == 0 else "")
+            note = V.wording(beats, self.brief["brand"], self.lang) or ((V.unspoken(beats) or fix and batch_guard.lost(self, film, beats)) if n == 0 else "")
             if note:
                 continue
             if self.paint:

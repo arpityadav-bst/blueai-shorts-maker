@@ -1,7 +1,7 @@
 """The report of a batch: what was made, what was decided for the owner, what failed, what was paid for and what nobody checked."""
 import hashlib, json, math, statistics, time
 from pathlib import Path
-import core, face, batch_facts, batch_landing, batch_pace, batch_remarks as M, batch_upstream as U, posted
+import core, face, batch_facts, batch_guard, batch_landing, batch_pace, batch_remarks as M, batch_upstream as U, posted
 
 SKILL = Path(__file__).resolve().parents[1]
 OWN = ("SKILL.md", "README.md", "ready.py", "scripts/*.py", "adapters/*.py", "references/*.md", "studio-kit/*.mjs", "studio-kit/*.py", "studio-kit/src/*.tsx")
@@ -16,7 +16,7 @@ def rounds(film):
 def watched_whole(film):
     """Somebody watched the film, and no remark that stands says something in it is broken."""
     import batch_judge as V
-    return bool(film.get("seen")) and not V.broken(film.get("remarks") or []) and not M.has(film.get("remarks"), V.UNSEEN) and not any(M.starts(x, V.CARD) for x in film.get("remarks") or [])
+    return bool(film.get("seen") or any(M.starts(x, batch_guard.KEPT) for x in film.get("remarks") or [])) and not V.broken(film.get("remarks") or []) and not M.has(film.get("remarks"), V.UNSEEN) and not any(M.starts(x, V.CARD) for x in film.get("remarks") or [])
 
 
 def understood(film):
