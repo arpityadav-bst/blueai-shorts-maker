@@ -165,7 +165,7 @@ class Run:
 # ---- what a run switches on. Everything is off for a run that says nothing, for ever: films made before stay what they were.
 # What new runs start with stands in references/build-defaults.json: an order writes it into the run it creates.
 SWITCHES = dict(eyes=False, life=0, look3d="", landing="today", upstream=False, route=False, short_check=False, batch_draw=0, eager_read=False, wait_on_limit=False,
-                new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, heard_once=False, length_advice=False, keep_turns=False, cast_check=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, light=False, readers=[])
+                new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, heard_once=False, length_advice=False, keep_turns=False, cast_check=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, brisk=False, light=False, readers=[])
 READERS = ("sayback", "promise", "seats", "mute_retell", "join_viewer", "board_parade", "pickers3", "digest", "meaning", "clip_viewer", "title_again", "card_viewer", "clip_rank", "cause_label")
 LANDINGS = ("today", "lead", "none")
 # The looks the skill draws with three.js: the 23 of the catalogue, in its order (references/looks/threejs, DRAWN: id to its row). studio-kit/src/looks.tsx holds how each is made.

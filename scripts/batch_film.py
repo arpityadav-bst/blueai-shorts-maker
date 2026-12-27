@@ -12,6 +12,7 @@ from batch_jobs import Fault, Limit
 from batch_sheets import bare, draw, measure, real_beside, sheets  # what a reader looks at, and the camera check: called as F.draw and so on
 
 FPS, RATE, LEAD, TAIL = 30, 48000, .08, .22
+BREATH, BRISK = .3, (.04, 0.0)      # every take ends with that much breath (adapters/voice.py); switch "brisk": what is laid before and after it, so .34 s lie between two lines and not .6
 PAUSE = dict(surprise=.5, turn=.3)  # silence before such a line, so it lands
 SLOW = dict(surprise=.9)            # and it is read a little slower
 VOICE_USD_PER_1000 = .1             # a bought voice through fal.ai, US dollars for 1,000 characters (fal's own price page, 23 Dec 2026)
@@ -143,22 +144,32 @@ def acted(beat, lang="en"):
     return re.sub(r"\s*…\s*", " ", act).strip()  # everywhere else a sentence is said in one go: a pause in its middle chops it into two-word bursts
 
 
-def timed(beats, takes, read=False):
+def breaths(film):
+    """Whether this film is told with the short breaths: it is once its speed was looked for (scripts/batch_talk.py)."""
+    return {"brisk": True} if "told_at" in film else {}
+
+
+def seconds(beat):
+    """How long a silent beat is meant to last."""
+    return min(LONG, max(.3, float(beat.get("seconds") or 1.2)))
+
+
+def timed(beats, takes, read=False, brisk=False):
     """Start, end and the second the voice begins, from the real length of every line. Beats follow each other without a gap.
-    read: written words stand long enough to be read, a third of a second for each (switch "upstream")."""
-    at, out = 0.0, []
+    read: written words stand long enough to be read, a third of a second for each (switch "upstream"). brisk: shorter breaths between the lines (switch "brisk", scripts/batch_talk.py)."""
+    lead, tail, less, hold = (*BRISK, .7, 1.2) if brisk else (LEAD, TAIL, 1, HOLD); at, out = 0.0, []
     for i, (b, take) in enumerate(zip(beats, takes)):
         row = dict(n=i + 1, say=(b.get("say") or "").strip(), show=b["show"], feel=str(b.get("feel") or "plain").strip().lower(), start_s=round(at, 3), **({"voice": b["voice"].strip()} if (b.get("voice") or "").strip() else {}), **({"act": b["act"].strip()} if str(b.get("act") or "").strip() else {}),
                    **({"written": str(b["written"]).strip()} if str(b.get("written") or "").strip() and take is None else {}))  # words that stand on the picture while nobody speaks
         if take is None:
-            end = at + min(LONG, max(.3, float(b.get("seconds") or 1.2)))  # a silent beat sets its own length
+            end = at + seconds(b)  # a silent beat sets its own length
             if read and row.get("written"): end = max(end, at + len(row["written"].split()) / 3 + .2)
         else:
-            pause = PAUSE.get(row["feel"], 0) if i else 0
-            row["say_at"] = round(at + pause + LEAD, 3)
-            end = row["say_at"] + len(take) / RATE + TAIL
+            pause = PAUSE.get(row["feel"], 0) * less if i else 0
+            row["say_at"] = round(at + pause + lead, 3)
+            end = row["say_at"] + len(take) / RATE + tail
         if i == len(beats) - 1:
-            end = max(end + (HOLD if take is not None else 0), at + HOLD)  # the last picture is held: a film that stops on its last word feels cut in the middle
+            end = max(end + (hold if take is not None else 0), at + hold)  # the last picture is held: a film that stops on its last word feels cut in the middle
         at = frame(end)
         out.append(dict(row, end_s=round(at, 3)))
     return out

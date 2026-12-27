@@ -123,7 +123,7 @@ def borrow(o, folder):
             if name == "batch.json":  # the look and the voice hold for the brand. A yes to money, the amount, how far that order went, that it was a test and what it switched on were for that order alone
                 theirs_ = read(folder / name); tried = core.is_test(theirs_) or "purpose" in theirs_  # of a test only the look and the voice are the user's choice
                 worn = str((theirs_.get("build") or {}).get("look3d") or "") if isinstance(theirs_.get("build"), dict) else ""  # the look of the three.js sheet the user picked is theirs like the words beside it: the other switches of that run are not
-                kept = {k: v for k, v in theirs_.items() if (not tried or k in ("art_style", "art_style_by", "look", "grade", "way", "voice", "voice_yes", "speed")) and k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes", "purpose", "purpose_lifted", "build", "series_from", "bought_from", "maker")} | mine
+                kept = {k: v for k, v in theirs_.items() if (not tried or k in ("art_style", "art_style_by", "look", "grade", "way", "voice", "voice_yes", "speed", "speed_said")) and k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes", "purpose", "purpose_lifted", "build", "series_from", "bought_from", "maker")} | mine
                 if worn and str(kept.get("art_style", "")).startswith("three.js, look "): kept["build"] = {**(kept.get("build") or {}), "look3d": worn}
                 write_json(folder / name, kept, replace=True)
     if (src / "assets").is_dir() and not (folder / "assets").exists():

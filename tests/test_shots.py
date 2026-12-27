@@ -249,7 +249,7 @@ class PlayedTest(unittest.TestCase):
 
     def timed(self):
         """The stand-in voice gives beats of its own length: the shot list of the test is cut for these."""
-        fixed = lambda beats, takes: [dict(n=b["n"], say=b["say"], show=b["show"], feel=b["feel"], start_s=b["first_frame"] / 30, end_s=(b["last_frame"] + 1) / 30,
+        fixed = lambda beats, takes, **how: [dict(n=b["n"], say=b["say"], show=b["show"], feel=b["feel"], start_s=b["first_frame"] / 30, end_s=(b["last_frame"] + 1) / 30,
                                            say_at=b["voice_starts_frame"] / 30) for b in SCRIPT["beats"]]
         for name, fake in dict(timed=fixed).items():
             p = patch.object(batch.F, name, fake); p.start(); self.addCleanup(p.stop)
@@ -268,6 +268,15 @@ class PlayedTest(unittest.TestCase):
         self.assertTrue(all(f["way"] == "player" for f in b.mine))
         self.assertEqual(stand.looked, 2, "one look at the drawn frames per film")
 
+    def test_a_drawing_that_is_given_up_is_drawn_anew_once_and_only_then_costs_the_story(self):
+        """Left open on 26 Dec 2026: after a third break a script that had passed its readers was thrown away with its drawing."""
+        for breaks, scripts, lists in ((3, 1, 2), (6, 2, 3)):
+            machine(self); self.timed(); asked = []
+            p = patch.object(batch.F, "measure", lambda *a, **how: asked.append(1) or ("The safe-area check failed: TypeError: reading 'at'" if len(asked) <= breaks else "")); p.start()
+            stand = Shooter(wrong=0); b = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01"]); stand.films = lambda: b.mine; self.ready(b); out = b.go(); p.stop()
+            self.assertEqual((out["state"], out["made"]), ("DONE", 1)); self.assertEqual((stand.calls.count("script"), stand.calls.count("shots")), (scripts, lists), f"{breaks} breaks")
+            import shutil; shutil.rmtree(self.home / "runs/t1/batch"); shutil.rmtree(b.stages)
+
     def test_a_list_that_breaks_the_player_goes_back_to_its_writer_and_the_story_stays(self):
         import batch_sheets
         machine(self); self.timed(); asked, told = [], []
@@ -282,7 +291,7 @@ class PlayedTest(unittest.TestCase):
         stand = Spy(wrong=0); b = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01"]); stand.films = lambda: b.mine; self.ready(b)
         out = b.go()
         self.assertEqual((out["state"], out["made"]), ("DONE", 1))
-        self.assertEqual(len(told), 1, "one break, one repair"); self.assertIn("Cannot read properties of undefined", told[0], "its writer reads what the player said")
+        self.assertEqual(len(told), 1, "one break, one repair"); self.assertNotIn("broke", b.s["films"]["ig-01"]); self.assertIn("Cannot read properties of undefined", told[0], "its writer reads what the player said")
         self.assertEqual(b.mine[0]["tries"], 1, "the story that passed its readers was not thrown away for one break")
         stack = "x.mjs:12\n  const p = things[name].at;\n\nTypeError: Cannot read properties of undefined (reading 'at')\n" + "\n".join(f"    at file:///C:/long/path/measure.mjs:{n}:28" for n in range(40)) + "\nNode.js v24"
         said = batch_sheets.said(stack)

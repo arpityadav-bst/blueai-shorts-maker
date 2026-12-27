@@ -8,7 +8,7 @@ import core
 
 VOICE = ("voice.wav", "voice.json")
 DESK = ("shots.json", "play.json", "cues.json", "scene.tsx", "stage.tsx", "frames.json", "script.json", "voice.json")
-TELLING = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "idea", "speed", "way", "first", "landed", "dress")
+TELLING = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "idea", "speed", "told_at", "way", "first", "landed", "dress")
 
 
 def _copy(src, dst):

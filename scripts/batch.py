@@ -13,7 +13,7 @@ import json, math, re, shutil, sys, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-import core, batch_after, batch_world, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_ask, batch_cast, batch_digest, batch_draw, batch_fast, batch_landing, batch_lean, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
+import core, batch_after, batch_talk, batch_world, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_ask, batch_cast, batch_digest, batch_draw, batch_fast, batch_landing, batch_lean, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
 from batch_jobs import Fault, yes
 
 from batch_mend import CHUNK, FIXES, MENDS, TRIES, Replaced, TOOLS
@@ -145,12 +145,13 @@ class Batch:
             raise J.Limit(f"The paid voice has cost {self.spent():.2f} US dollars and the next lines would pass {'the agreed limit' if agreed else 'the safety stop of half a dollar a film (several times what a voice costs, so something went wrong: look at batch/spend.jsonl before anything else)'}: {float(limit):.2f}. Raise spend_limit_usd in batch.json only on the user's word, then start the same command again", "money")
 
     def speed(self, film):
-        """How fast this film is told: the run's speed, unless a person asked for this one film to be slower or faster."""
-        return film.get("speed") or self.cfg.get("speed", 1.1)
+        """How fast this film is told: the run's speed, unless a person asked for this one film to be slower or faster, or its own speed was found (scripts/batch_talk.py)."""
+        return film.get("speed") or film.get("told_at") or self.cfg.get("speed", 1.1)
 
-    def speak(self, beats, speed=None, draft=False):
+    def speak(self, beats, speed=None, draft=False, again=False):
         """The narrator's lines, with their cost set aside while they are being bought, so no picture or clip can take the same money.
-        draft: timed with the free voice, nothing is bought (switch "voice_once")."""
+        draft: timed with the free voice, nothing is bought (switch "voice_once"). again: lines that were bought a moment ago, only played at another speed: they cost nothing."""
+        if again: return F.speak(beats, self.cfg.get("voice"), speed, self.dir / "voice-cache", self.lang)
         if draft:
             return F.speak(beats, None, speed or self.cfg.get("speed", 1.1), self.dir / "voice-cache", self.lang)
         self.afford(beats)
@@ -206,6 +207,8 @@ class Batch:
 
     def technical(self, film, error):
         """True when this fault is the machine's (the voice, the speech check, a busy maker) and the film has not been tried again twice for it."""
+        if "could not play this shot list" in str(error) and not self.stop and not any(film.get(k) for k in ("broke", "seen", "was", "change", "changed")):  # the story passed its readers: another writer draws it from nothing, once, before an idea takes its place. A film that was finished before is never drawn from nothing: it goes back to what it was
+            film.pop("session", None); film.update(broke=1, way=None); return True
         if isinstance(error, J.Limit) or self.stop or not re.search(r"voice|speech|words were heard|could not be fetched|could not be bought|reader (gave|failed)|viewer gave|says nothing about the film|no usable|timed out|overloaded", str(error), re.I):
             return False
         film["tech"] = film.get("tech", 0) + 1
@@ -276,7 +279,7 @@ class Batch:
                 self.save(); return False
             film.pop("post", None)  # a new idea is a new film: its title and caption are written again
             film.update(idea=idea, idea_no=film.get("idea_no", film["tries"]) + 1, tries=film["tries"] + 1, state="script", fixes=0, redo=0, note="", seen=[]); V.fresh(film); [film.pop(k, None) for k in ("held", "landing", "setting")]
-            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "heart", "remake", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "stumbled", "key", "told", "why_left", "answered", "spared", "past", "reads", "broken", "dirty", "last_cure", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone", "looked", "stills", "stills_drawn", "cured", "unheard", "unwatched", "rest", "mapped", "meant", "cures", "forbidden", "own"):
+            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "heart", "remake", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "told_at", "own_waits", "broke", "stumbled", "key", "told", "why_left", "answered", "spared", "past", "reads", "broken", "dirty", "last_cure", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone", "looked", "stills", "stills_drawn", "cured", "unheard", "unwatched", "rest", "mapped", "meant", "cures", "forbidden", "own"):
                 film.pop(old, None)
             self.s["used"].append(film["idea"]); self.save(); return True
 
@@ -335,7 +338,7 @@ class Batch:
         if self.paint and batch_paint.H.on(self): batch_paint.sheets(self, self.home(card), card)  # handed in: a film waits for its sheets before a script is written
         for n in range(3):
             got = self.jobs.ask("script", film["slot"], J.script(card, film["idea"], self.brief, self.taste, "\n".join(x for x in (fix, note) if x),
-                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=J.taken(self.clips[card["platform"]], self.mine, film), often=batch_round.often(self, "script"), up=self.up, **({"near": True} if self.build["length_advice"] else {}), **({"look": self.cfg["look"]} if self.paint else {"look": J.styled(core.DRAWN[self.build["look3d"]])} if self.build["look3d"] in core.DRAWN else {})), ["beats", "title"], fixed=self.fixed(card))
+                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=J.taken(self.clips[card["platform"]], self.mine, film), often=batch_round.often(self, "script"), up=self.up, **({k: "own" if k == "brisk" and batch_talk.said_so(self, film) else True for k in ("near", "brisk") if self.build["length_advice" if k == "near" else k]}), **({"look": self.cfg["look"]} if self.paint else {"look": J.styled(core.DRAWN[self.build["look3d"]])} if self.build["look3d"] in core.DRAWN else {})), ["beats", "title"], fixed=self.fixed(card))
             beats = [b for b in got["beats"] if isinstance(b, dict) and b.get("show")]
             if len(beats) < 2:
                 note = "Send the beats, each with what is seen."; continue
@@ -347,8 +350,9 @@ class Batch:
                 continue
             if self.paint:
                 batch_paint.sheets(self, self.home(card), card)  # the people and the place first: a look that cannot be made stops the batch before a voice is bought for it
-            takes = self.speak(beats, self.speed(film), draft=self.drafts())
-            timed = F.timed(beats, takes, **({"read": True} if self.up else {}))
+            if self.build["brisk"]: batch_talk.waits(film, beats); film.pop("told_at", None)
+            takes = batch_talk.told(self, film, beats, self.speak(beats, self.speed(film), draft=self.drafts()), lambda at: self.speak(beats, at, draft=self.drafts(), again=not self.drafts()), draft=self.drafts())
+            timed = F.timed(beats, takes, **({"read": True} if self.up else {}), **F.breaths(film))
             note = f"It runs {timed[-1]['end_s']:.0f} seconds, and the platforms take at most three minutes." if timed[-1]["end_s"] > V.MOST else ""
             if not note:
                 break

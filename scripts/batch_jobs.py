@@ -303,7 +303,9 @@ LENGTH = ("The clips that work ran about {seconds} seconds, and that is about wh
           "viewers leave: no beat the story can do without. Longer only when the story truly cannot be told in that time. Advice, never a rule.")
 
 
-def script(card, idea, brief, taste, note="", world="", lang="en", photos=None, look="bright 3D cartoon", clips=None, often="", up=None, near=False):
+def script(card, idea, brief, taste, note="", world="", lang="en", photos=None, look="bright 3D cartoon", clips=None, often="", up=None, near=False, brisk=False):
+    from batch_talk import TELL
+    swift = brisk is True and str(idea.get("words", "")).strip().lower() not in ("none", "few")  # brisk: "own" when a person said how fast it is told: neither the target nor the advice to go slower
     seconds = card["seconds"]; words = str(idea.get("words", "")).strip().lower()
     heard = {"none": "Nobody speaks in it: pictures, sounds and music tell it", "few": "It has only a handful of short spoken lines", "told": "A narrator tells it"}.get(words, "A narrator reads its lines")
     import batch_story
@@ -341,9 +343,8 @@ Craft that usually works. It is yours to break whenever the film gets better for
 - A question to the viewer is one short plain sentence with the choices named the way people talk, and the choices are seen while it is asked. No riddle in the first seconds.
 - What HAPPENS is seen: {", ".join(parts)}, each in its own picture where the story has it. {"The voice adds what a picture cannot: a thought, a dry joke, a wait before the surprise." if words == "told" else "Read only your show texts, one after the other: the whole story should be there."}
 - Vary the pace. A fight may fly, a feeling may stand still. What matters is only that a thing is understood before it is gone.
-- Spoken lines are short, in words a 12 year old knows, and few. A line that only repeats the picture is a wasted line.
-- People watch it once and slower than you think: after each step of the story the picture stays long enough to be taken in before the next one begins. When in doubt a little slower, never by filling it with nothing.
-- Clear is not the same as long. A thing that was not understood is mostly shown sooner, bigger or plainer, or something beside it goes: one more explaining beat is the last way, not the first. Two beats that tell the same thing are one beat.
+- Spoken lines are short, in words a 12 year old knows{"" if swift else ", and few"}. A line that only repeats the picture is a wasted line.
+{"" if brisk == "own" else TELL if swift else "- People watch it once and slower than you think: after each step of the story the picture stays long enough to be taken in before the next one begins. When in doubt a little slower, never by filling it with nothing." + chr(10)}- Clear is not the same as long. A thing that was not understood is mostly shown sooner, bigger or plainer, or something beside it goes: one more explaining beat is the last way, not the first. Two beats that tell the same thing are one beat.
 - A memory or another time looks different at once (its light, its place, a line that says when), and what it changes in the hero is seen the moment it ends.
 - Let the last picture stand for a moment, without words over it.
 - Each beat is one clear picture. Say what is SEEN in "show": who does what to what, and the result.

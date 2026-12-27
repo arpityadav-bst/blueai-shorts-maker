@@ -26,7 +26,7 @@ MISSED = "The viewer remembered neither the place or product nor why one would w
 MOST = 175.0  # seconds. The platforms take three minutes: the only length that is ever refused
 
 
-WORDS = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "sealed", "idea", "speed", "hook", "touches", "draft_voice")  # everything that belongs to one telling of a story
+WORDS = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "sealed", "idea", "speed", "told_at", "hook", "touches", "draft_voice")  # everything that belongs to one telling of a story
 
 
 def broken(found):
@@ -271,7 +271,8 @@ def back(film):
     if film.get("wish"):
         film.pop("rework", None); film["doubts"] = [f"What was wished for this script could not be written, so it is the one from before: {film.pop('wish')[:200]}"]
     old = film.pop("sound"); film.pop("key", None); film.update({k: v for k, v in old.items() if v is not None}, state="build", note="")
-    if not old.get("speed"): film.pop("speed", None)
+    for k in ("speed", "told_at"):
+        if not old.get(k): film.pop(k, None)
     return True
 
 
@@ -372,8 +373,7 @@ def before(batch, film, error, said=False):
         film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[*had, *([said] if said else [])] if said is not False else [*had, M.record("The film was looked at anew and could not be finished that way, so this is the film from before" if again else f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}")])
         film["session"] = was["had"].get("session")  # also when it is empty: whoever drew the failed change remembers another film
         if was["had"].get("watched") is None: film.pop("watched", None)
-        if not was["had"].get("speed"): film.pop("speed", None)
-        for k in ("setting", "landing", "held", "sealed"):  # it stands on the setting it was made on, also when that was the first one
+        for k in ("setting", "landing", "held", "sealed", "speed", "told_at"):  # it stands on the setting it was made on, also when that was the first one
             if k in was["had"] and was["had"][k] is None: film.pop(k, None)
         film.pop("was", None); film.pop("changed", None); film.pop("rework", None); film.pop("review", None); batch.save()
     return True
@@ -387,7 +387,7 @@ def retime(film, takes, longer):
         share = max(0, 1 - over / sum(more.values())); longer = {n: round(had[n] + more[n] * share, 2) if n in more else v for n, v in longer.items()}
     for b in film["beats"]:
         b["seconds"] = longer[b["n"]] if b["n"] in longer and not b.get("say") else round(b["end_s"] - b["start_s"], 3)
-    film["beats"] = F.timed(film["beats"], takes)
+    film["beats"] = F.timed(film["beats"], takes, **F.breaths(film))
 
 
 def unspoken(beats):

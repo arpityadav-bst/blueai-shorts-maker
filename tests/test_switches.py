@@ -14,7 +14,7 @@ class Switches(unittest.TestCase):
         for cfg in (None, {}, dict(voice="x"), dict(build={}), dict(build=None)):
             got = core.switches(cfg)
             self.assertEqual(got, dict(eyes=False, life=0, look3d="", landing="today", upstream=False, route=False, short_check=False, batch_draw=0, eager_read=False,
-                                       wait_on_limit=False, new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, cast_check=False, heard_once=False, length_advice=False, keep_turns=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, light=False, readers=[]))
+                                       wait_on_limit=False, new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, cast_check=False, heard_once=False, length_advice=False, keep_turns=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, brisk=False, light=False, readers=[]))
             self.assertFalse([r for r in core.READERS if r in got["readers"]])
         core.switches({})["readers"].append("seats"); self.assertEqual(core.switches({})["readers"], [], "one run never switches a reader on for the next")
 

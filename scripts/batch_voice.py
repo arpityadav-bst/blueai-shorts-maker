@@ -11,11 +11,12 @@ The batch of that run must not be running (stop it with the stop file: it holds 
 """
 import json, sys
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "scripts")); sys.path.insert(0, str(ROOT / "adapters"))
-import core, batch_film as F, batch_jobs as J, batch_judge as V, batch_versions as VS
+import core, batch_film as F, batch_jobs as J, batch_judge as V, batch_talk, batch_versions as VS
 from concurrent.futures import ThreadPoolExecutor
 
 
@@ -58,7 +59,7 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
     else:
         cfg.update(voice=voice, **({"voice_yes": yes.strip()} if yes.strip() else {}))
     if speed:
-        cfg["speed"] = speed
+        cfg["speed"], cfg["speed_said"] = speed, True  # a person said how fast: no film looks for its own speed any more
     if not state.is_file():
         core.write_json(card, cfg, replace=True)
         return dict(run=name, voice=voice or "free", films=0)
@@ -84,8 +85,10 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
             for b in beats:  # a silent beat keeps the length it had
                 if not (b.get("say") or "").strip():
                     b["seconds"] = round(b["end_s"] - b["start_s"], 3)
-            takes = F.speak(beats, voice or None, cfg.get("speed", 1.1), root / "batch/voice-cache", lang)
-            film["beats"] = F.timed(beats, takes)
+            say = lambda at: F.speak(beats, voice or None, at, root / "batch/voice-cache", lang); own = lambda f: f.get("speed") or f.get("told_at") or cfg.get("speed", 1.1)  # as the batch counts it (batch.speed): a film with a speed of its own keeps it
+            brisk = "told_at" in film; film.pop("told_at", None); takes = say(own(film))
+            if brisk: takes = batch_talk.told(NS(build=dict(brisk=True), cfg=cfg, speed=own, drafts=lambda: False), film, beats, takes, say)  # another voice has another pace
+            film["beats"] = F.timed(beats, takes, **F.breaths(film))
             if film["state"] in ("build", "view", "done", "drawn"):  # built on the old timing: built again, from the same shot list where there is one
                 if film.get("way") not in ("player", "clips"):  # a film from bought clips keeps its list and its clips: they are played at the new pace
                     film.pop("session", None); film["way"] = None  # a film drawn in code is played from a new shot list on the stage it built

@@ -15,6 +15,7 @@
   "view_gate": true,
   "remark_ledger": true,
   "pace": true,
+  "brisk": true,
   "light": true,
   "readers": [
     "promise",

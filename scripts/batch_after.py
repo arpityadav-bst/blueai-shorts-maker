@@ -8,7 +8,7 @@
 
 The first two work on films played from a shot list and with "route" on. The version before always stays, and the usual rule chooses between them (batch_judge.best)."""
 import hashlib, json, re
-import core, batch_cause as W, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_remarks as M, batch_sight
+import core, batch_cause as W, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_remarks as M, batch_sight, batch_talk
 
 ABOUT_WORDS = re.compile(r"\b(narrator|voice|lines?|says?|said|saying|words?|sentences?|spoken|heard|hear)\b", re.I)
 PUZZLED = re.compile(r"\b(unclear|confus\w*|understand|understood|did(n't| not) (get|know|follow)|do(n't|es not|esn't) (get|know)|mean(s|t|ing)?|makes? no sense|wrong|odd|misheard)\b", re.I)
@@ -227,7 +227,10 @@ def line(batch, film, cut, way=None):
 def timed(batch, film, beats):
     """Spoken again through the spending guard (lines that are there already cost nothing) and timed. Silent beats keep their length."""
     for b in beats: b["seconds"] = round(b["end_s"] - b["start_s"], 3)
-    film["beats"] = F.timed(beats, batch.speak(beats, batch.speed(film)))
+    if film.get("draft_voice"): film.pop("told_at", None)  # the chosen voice speaks it for the first time: it has a pace of its own
+    takes = batch.speak(beats, batch.speed(film))
+    if film.get("draft_voice"): takes = batch_talk.told(batch, film, beats, takes, lambda at: batch.speak(beats, at, again=True))
+    film["beats"] = F.timed(beats, takes, **F.breaths(film))
 
 
 def drop(batch, film, way, cut):
