@@ -21,6 +21,8 @@ export type Kind = {
   draw: (o: Who) => React.ReactNode;
   /** its settings and what each one does: { text: "the words on it" } */
   set?: Record<string, string>;
+  /** true for the one kind that is the room's own switch (its lamps on or off): it is not drawn, its settings go to World as `room` */
+  room?: boolean;
   /** true for the one prop that carries the brand name */
   brand?: boolean;
   /** true when words or numbers are painted on it, also when they are fixed: they are then never shown cut */
@@ -34,8 +36,10 @@ export type Kind = {
 };
 export type Board = {
   /** sky, light, ground and camera in one. `at` = the place being looked at */
-  World: React.FC<{ cam: Cam; at: V3; f: number; children: React.ReactNode }>;
+  World: React.FC<{ cam: Cam; at: V3; f: number; room?: Record<string, any>; children: React.ReactNode }>;
   places: Record<string, { p: V3; note: string }>;
+  /** true when the world itself holds words or people that must always stay sharp: then no background is ever drawn soft */
+  sharp?: boolean;
   kinds: Record<string, Kind>;
   /** short effects at a point, begun at frame `at` */
   fx: Record<string, { v: (o: { f: number; at: number; p: V3; s: number }) => React.ReactNode; note: string }>;
@@ -61,6 +65,8 @@ export type Play = { frames: number; window: [number, number, number, number]; t
   life?: number;
   /** the look of the whole film, a name from looks.tsx. Left out or empty: the setting as it was made */
   look3d?: string;
+  /** light laid over the finished picture: shade where things touch, a shine round fire and lamps at night (light.tsx). Not in a film with a look */
+  light?: boolean;
   /** stretches [from, to) that are a photo: people and camera do not stir */
   still?: [number, number][];
   /** surprise beats [first frame, the word, end]: the picture holds its breath until the word */
@@ -112,13 +118,13 @@ export const Photo: React.FC<{ file: string; s: [number, number] }> = ({ file, s
 export const describe = (b: Board) => ({ life: !!b.life,
   places: Object.fromEntries(Object.entries(b.places).map(([n, q]) => [n, { p: q.p, note: q.note }])),
   fx: Object.fromEntries(Object.entries(b.fx).map(([n, q]) => [n, q.note])),
-  kinds: Object.fromEntries(Object.entries(b.kinds).map(([n, q]) => [n, { note: q.note, box: q.box, set: q.set ?? {}, brand: !!q.brand, words: !!q.words, actor: !!q.poses, face: !!q.face,
+  kinds: Object.fromEntries(Object.entries(b.kinds).map(([n, q]) => [n, { note: q.note, box: q.box, set: q.set ?? {}, brand: !!q.brand, words: !!q.words, actor: !!q.poses, face: !!q.face, ...(q.room ? { room: true } : {}),
     poses: Object.fromEntries(Object.entries(q.poses ?? {}).map(([m, v]) => [m, v.note])), moods: Object.fromEntries(Object.entries(q.moods ?? {}).map(([m, v]) => [m, v.note])),
     gaits: Object.fromEntries(Object.entries(q.gaits ?? {}).map(([m, v]) => [m, v.note])), points: Object.fromEntries(Object.entries(q.points ?? {}).map(([m, v]) => [m, v.note])) }])),
 });
 
 export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
-  wear(data.look3d); const memo = new Map<string, any>(), ids = Object.keys(data.things);
+  wear(data.look3d, data.light); const memo = new Map<string, any>(), ids = Object.keys(data.things);
   const busy = new Set<string>();
   /** worked out once. A question that leads back to itself (a thing placed by a thing that is placed by it) gets `safe`, never an endless loop */
   const once = <T,>(key: string, make: () => T, safe?: T): T => { if (memo.has(key)) return memo.get(key); if (busy.has(key)) return safe as T;
@@ -209,8 +215,8 @@ export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
       return x0 <= x1 && y0 <= y1 ? [(x0 + x1) / 2, (y0 + y1) / 2] : null; };
     let lo = 0.4, hi = 600; for (let i = 0; i < 44; i++) { const m = (lo + hi) / 2; if (span(m)) hi = m; else lo = m; }
     const D = Math.max(hi * room, 2.6), [tx, ty] = span(D) ?? [0, 0], pos = add(o, add(mul(right, tx), add(mul(up, ty), mul(fwd, -D))));
-    return { pos, at: add(pos, mul(fwd, 20)), fov: s.lens ?? FOV }; };
-  const blend = (a: Cam, b: Cam, t: number): Cam => ({ pos: mixV(a.pos, b.pos, t), at: mixV(a.at, b.at, t), fov: lerp(a.fov ?? FOV, b.fov ?? FOV, t) });
+    return { pos, at: add(pos, mul(fwd, 20)), fov: s.lens ?? FOV, focus: D }; };
+  const blend = (a: Cam, b: Cam, t: number): Cam => ({ pos: mixV(a.pos, b.pos, t), at: mixV(a.at, b.at, t), fov: lerp(a.fov ?? FOV, b.fov ?? FOV, t), focus: lerp(a.focus ?? 20, b.focus ?? 20, t), grain: b.grain ?? a.grain });
   const shotAt = (f: number) => Math.max(0, last(data.cams, f));
   /** the strongest shake during a shot: what it sees gets that much room on every side */
   const shakeOf = (s: Shot) => data.fx.reduce((m, x) => (x.fx === "shake" && x.f >= s.a - 12 && x.f < s.b ? Math.max(m, x.amp ?? 0.25) : m), 0);
@@ -220,7 +226,21 @@ export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
       return SWAY * alive * 2 * Math.max(0, dot(sub(mid, c.pos), unit(sub(c.at, c.pos)))) * Math.tan(((s.lens ?? FOV) * Math.PI) / 360); }); };
   const sway = (c: Cam, n: number, f: number): Cam => { if (!n) return c; const fwd = unit(sub(c.at, c.pos)), right = unit(cross(fwd, [0, 1, 0])), up = cross(right, fwd), q = n * calm(f, [...quiet, ...photos]);
     const by = add(mul(right, 0.8 * q * Math.sin((f / 240) * 2 * Math.PI)), mul(up, 0.6 * q * Math.sin((f / 160) * 2 * Math.PI + 1))); return { ...c, pos: add(c.pos, by), at: add(c.at, by) }; };
-  const camOf = (i: number, f: number): Cam => { const s = data.cams[i], end = Math.max(s.a, s.b - 1), g = Math.min(Math.max(f, s.a), end), room = s.room;
+  /** the distance a shot stands at when it has arrived: one number for the whole shot */
+  const grainOf = (i: number): number => { const s = data.cams[i], end = Math.max(s.a, s.b - 1); return once(`g|${i}`, () => fit(s, boxes(s, s.a, s.move === "follow" ? Math.min(end, s.a + 10) : end), s.room).focus ?? 20); };  // a shot that follows stands as near as its first moments ask
+  /** what a thing lies on or is worn by at frame f, step by step: a cup on a tray in somebody's hands */
+  const under = (id: string, f: number): string[] => { const out: string[] = []; for (let n = id; out.length < 6; ) { const segs = T(n).pos, i = last(segs, f), on = i < 0 ? undefined : segs[i].to.on; if (!on) break; out.push((n = on)); } return out; };
+  /** the one person whose face fills this shot, when nothing else of the story is in the picture for as long as it lasts: no other person, no thing, no words, no effect. Then what is behind may be soft.
+   *  What they hold or wear belongs to them. In doubt nobody, and everything stays sharp */
+  const aloneOf = (i: number): string | undefined => once(`o|${i}`, () => { const s = data.cams[i], id = s.see.find((x) => x.part === "face")?.id, end = Math.max(s.a, s.b - 1); if (!data.light || data.look3d || board.sharp || !id || !K(id)?.poses) return undefined;
+    const own = (x: string, f: number) => x === id || under(x, f).includes(id);
+    if (data.fx.some((x) => x.fx !== "shake" && x.f > s.a - 120 && x.f < s.b)) return undefined;
+    for (let f = s.a; ; f = Math.min(end, f + 5)) { const c = viewOf(i, f), q = boxAt({ id, part: "face" }, f); if (!q || tall(c, q) < 0.2 || s.see.some((x) => !x.id || !own(x.id, f))) return undefined;
+      for (const x of ids) { const b = own(x, f) || K(x)?.room ? null : boxAt({ id: x }, f); if (b && onScreen(c, b)) return undefined; } if (f >= end) return id; } });
+  const camOf = (i: number, f: number): Cam => { const c = { ...viewOf(i, f), grain: grainOf(i) }, id = aloneOf(i); if (!id) return c;
+    const q = boxAt({ id }, Math.min(Math.max(f, data.cams[i].a), data.cams[i].b - 1), true)!, b = boxAt({ id, part: "face" }, Math.min(Math.max(f, data.cams[i].a), data.cams[i].b - 1), true)!; const next = data.cams[i + 1], on = Math.min(data.cams[i].glide > 0 && i > 0 ? k(f, data.cams[i].a + data.cams[i].glide, data.cams[i].a + data.cams[i].glide + 8) : 1, next?.glide > 0 ? k(f, next.a - 9, next.a - 1, 1, 0) : 1);  // while the camera glides everything is sharp: the softness comes after it and goes before it
+    return { ...c, soft: on, edge: dot(sub(b.c, c.pos), unit(sub(c.at, c.pos))) + Math.max(q.w, b.w) * 0.75 }; };
+  const viewOf = (i: number, f: number): Cam => { const s = data.cams[i], end = Math.max(s.a, s.b - 1), g = Math.min(Math.max(f, s.a), end), room = s.room;
     if (s.move === "follow") return once(`c|${i}|${g}`, () => fit(s, boxes(s, Math.max(s.a, g - 10), Math.min(end, g + 10)), room));
     const n = swayOf(i), hold = once(`c|${i}`, () => fit(s, n ? boxes(s, s.a, end).map((q) => ({ c: q.c, w: q.w + 2 * n, h: q.h + 2 * n })) : boxes(s, s.a, end), room)); if (s.move !== "push" && s.move !== "pull") return sway(hold, n, g);
     const far = once(`c|${i}|far`, () => fit(s, boxes(s, s.a, end), room * 1.45)), u = k(g, s.a, end, 0, 1, EASE.out); return s.move === "push" ? blend(far, hold, u) : blend(hold, far, u); };
@@ -247,15 +267,18 @@ export const play = (board: Board, data: Play, voice: { caps: any[] }) => {
     const m = mul(list.reduce((a, q) => add(a, q.c), NONE), 1 / list.length); return [m[0], 0, m[2]]; };
 
   // ---- the drawing
-  const Thing: React.FC<{ id: string; f: number }> = ({ id, f }) => { const o = who(id, f), th = data.things[id], kind = K(id); if (o.s <= 0.01) return null;
-    if (kind) return <>{kind.draw(o)}</>;
-    return <group position={o.p} rotation={[o.r[0], o.ry + o.r[1], o.r[2]]} scale={o.s}>{(th.blocks ?? []).map((b, i) => b.photo !== undefined
+  /** the dark outline of a thing built from blocks: never thicker than 1/50 of the thing, or a jar on a table gets black slabs for an edge (27 Dec 2026). In steps, so that a thing that grows needs few materials */
+  const edge = (box: number[] | undefined, s: number) => Math.min(0.03, 1.25 ** Math.round(Math.log(Math.max(0.002, (Math.max(...(box ?? [2]).slice(0, 2)) * s) / 50)) / Math.log(1.25)));
+  const room = ids.find((id) => K(id)?.room);
+  const Thing: React.FC<{ id: string; f: number }> = ({ id, f }) => { const o = who(id, f), th = data.things[id], kind = K(id); if (o.s <= 0.01) return null; const held = !!data.light && under(id, f).some((x) => K(x)?.poses);  // the light asks what somebody wears or holds
+    if (kind) return <group userData={{ alive: !!kind.poses, held }}>{kind.draw(o)}</group>;  // a look may want to know who is alive (the thermal one)
+    return <group userData={{ held }} position={o.p} rotation={[o.r[0], o.ry + o.r[1], o.r[2]]} scale={o.s}>{(th.blocks ?? []).map((b, i) => b.photo !== undefined
       ? <group key={i} position={b.at} rotation={b.turn}><Photo file={b.photo} s={b.size} /></group> : b.text !== undefined
       ? <group key={i} position={b.at} rotation={b.turn}><board.Label text={b.text} s={b.size} color={b.color} /></group>
-      : <Part key={i} g={G[b.shape ?? "box"]} c={b.color} s={b.size} p={b.at} r={b.turn} />)}</group>; };
+      : <Part key={i} g={G[b.shape ?? "box"]} c={b.color} s={b.size} p={b.at} r={b.turn} o={edge(th.box, o.s)} />)}</group>; };
   const pictures = [...new Set(ids.flatMap((id) => (data.things[id].blocks ?? []).flatMap((b) => (b.photo ? [b.photo] : []))))];
   const Scene: React.FC = () => { const f = useCurrentFrame();
-    return <AbsoluteFill><Pictures files={pictures}><board.World cam={camAt(f)} at={focus(f)} f={f}>
+    return <AbsoluteFill><Pictures files={pictures}><board.World cam={camAt(f)} at={focus(f)} f={f} room={room ? setAt(room, f) : undefined}>
       {ids.map((id) => <Thing key={id} id={id} f={f} />)}
       {data.fx.map((x, i) => (board.fx[x.fx] ? <React.Fragment key={i}>{board.fx[x.fx].v({ f, at: x.f, p: x.on ? add(posAt(x.on, x.f), x.off ?? NONE) : x.p ?? NONE, s: 1 })}</React.Fragment> : null))}
     </board.World></Pictures><Caps list={voice.caps as any} /></AbsoluteFill>; };

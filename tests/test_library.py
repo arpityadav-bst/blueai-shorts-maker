@@ -1,4 +1,5 @@
 """Step 13: the kit's own body, a brand's things kept for its next setting, and three cures for a film that was watched."""
+import safe
 import json, shutil, sys, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -55,7 +56,7 @@ class Body(unittest.TestCase):
         if not tsc.is_file(): self.skipTest("the renderer is not on this computer")
         room = studio.RUNTIME / "v3-local/test-body"; shutil.rmtree(room, ignore_errors=True); (room / "src").mkdir(parents=True)
         try:
-            for x in ("body.tsx", "core.tsx", "looks.tsx"): shutil.copyfile(ROOT / "studio-kit/src" / x, room / "src" / x)
+            for x in ("body.tsx", "core.tsx", *(p.name for p in (ROOT / "studio-kit/src").glob("looks*.tsx"))): shutil.copyfile(ROOT / "studio-kit/src" / x, room / "src" / x)
             (room / "src/voice.json").write_text('{"caps": []}', encoding="utf-8"); (room / "src/probe.tsx").write_text(PROBE, encoding="utf-8"); (room / "src/man.tsx").write_text(MAN, encoding="utf-8")
             code, out = F.run(room, "node", tsc, *L.CHECK, "src/man.tsx"); self.assertEqual(code, 0, out[:600])
             names = L.re.findall(r"^export (?:const|type|function) (\w+)", (room / "src/body.tsx").read_text(encoding="utf-8"), L.re.M); self.assertTrue(names and all(n.lower().startswith("body") for n in names), names)

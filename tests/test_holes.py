@@ -82,9 +82,9 @@ class Batch(unittest.TestCase):
         self.assertNotIn(A.UNCHECKED, f["doubts"])
 
     def test_the_look_is_held_once_films_were_drawn(self):
-        b, f, _ = self.made(); path = self.home / "runs/t1/batch.json"; cfg = core.read(path); self.assertEqual(b.s["dress"], ["", ""])
+        b, f, _ = self.made(); path = self.home / "runs/t1/batch.json"; cfg = core.read(path); self.assertEqual(b.s["dress"], ["", "", ""])
         with self.assertRaisesRegex(ValueError, "all look the same way"): batch_rules.settings(self.home / "runs/t1", "t1", dict(cfg, way="clips", bought_from="files", look="anime", art_style="anime"), b.s, "en")
-        batch_rules.settings(self.home / "runs/t1", "t1", cfg, b.s, "en"); fresh = {}; batch_rules.settings(self.home / "runs/t1", "t1", cfg, fresh, "en"); self.assertEqual(fresh["dress"], ["", ""])
+        batch_rules.settings(self.home / "runs/t1", "t1", cfg, b.s, "en"); fresh = {}; batch_rules.settings(self.home / "runs/t1", "t1", cfg, fresh, "en"); self.assertEqual(fresh["dress"], ["", "", ""])
 
 
 class Asked(unittest.TestCase):

@@ -84,6 +84,9 @@ class Marks(unittest.TestCase):
         with patch.object(A, "promise", lambda *a: ([dict(second="3", promise="every room has a pool")], "no room has a pool")): got = batch_view.untrue(b, f, Path("x.mp4"))
         self.assertTrue(V.broken(got) and "no room has a pool" in got[0]); self.assertEqual(f["promises"][0]["promise"], "every room has a pool")
         with patch.object(A, "promise", lambda *a: ([dict(second="3", promise="wooden cottages")], "")): self.assertEqual(batch_view.untrue(b, f, Path("x.mp4")), [])
+        def drowned(jobs, film, *a): film["harm_seen"] = [dict(second="41", looks_like="clothes and glasses left by a still pool")]; return [], ""
+        with patch.object(A, "promise", drowned): got = batch_view.untrue(b, f, Path("x.mp4"))  # 26 Dec 2026: a resort's own film let a guest vanish in its pool for a joke
+        self.assertTrue(got[0].startswith("Picture fault at 41 s") and "clothes and glasses" in got[0]); self.assertTrue(V.weighty(got) and not V.broken(got), "mended once more, never a reason to throw the film away"); self.assertNotIn("harm_seen", f)
 
 
 class Promises(unittest.TestCase):

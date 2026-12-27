@@ -122,7 +122,10 @@ def borrow(o, folder):
             shutil.copyfile(src / name, folder / name)
             if name == "batch.json":  # the look and the voice hold for the brand. A yes to money, the amount, how far that order went, that it was a test and what it switched on were for that order alone
                 theirs_ = read(folder / name); tried = core.is_test(theirs_) or "purpose" in theirs_  # of a test only the look and the voice are the user's choice
-                write_json(folder / name, {k: v for k, v in theirs_.items() if (not tried or k in ("art_style", "art_style_by", "look", "grade", "way", "voice", "voice_yes", "speed")) and k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes", "purpose", "purpose_lifted", "build", "series_from", "bought_from", "maker")} | mine, replace=True)
+                worn = str((theirs_.get("build") or {}).get("look3d") or "") if isinstance(theirs_.get("build"), dict) else ""  # the look of the three.js sheet the user picked is theirs like the words beside it: the other switches of that run are not
+                kept = {k: v for k, v in theirs_.items() if (not tried or k in ("art_style", "art_style_by", "look", "grade", "way", "voice", "voice_yes", "speed")) and k not in ("cost_yes", "spend_limit_usd", "until", "max_jobs", "lanes", "purpose", "purpose_lifted", "build", "series_from", "bought_from", "maker")} | mine
+                if worn and str(kept.get("art_style", "")).startswith("three.js, look "): kept["build"] = {**(kept.get("build") or {}), "look3d": worn}
+                write_json(folder / name, kept, replace=True)
     if (src / "assets").is_dir() and not (folder / "assets").exists():
         shutil.copytree(src / "assets", folder / "assets")  # the pictures the brief names
 
@@ -144,7 +147,7 @@ def brand_notes(brand):
 
 def noted(brand, word):
     """What the standing notes settle for every order of a brand, as data. A notes file may hold one line `order: {...}` (platform, market, look,
-    formats, formats_from, product, product_source, end_card) and one line `batch: {...}` (voice, voice_yes, speed, art_style, grade): the answers the
+    formats, formats_from, product, product_source, end_card) and one line `batch: {...}` (voice, voice_yes, speed, art_style, grade, and "build": {"look3d": ...} for a look of the three.js sheet): the answers the
     owner already gave, so they are never asked again. A brand's own file wins over _all.md."""
     import re
     found = {}
@@ -188,6 +191,8 @@ def order(name):
         settings = noted(read(folder / "order.json").get("brand", ""), "batch")
         there = read(folder / "batch.json") if (folder / "batch.json").is_file() else {}
         lacking = {k: v for k, v in settings.items() if k not in there}
+        if "art_style" in lacking and isinstance(settings.get("build"), dict) and settings["build"].get("look3d") and isinstance(there.get("build"), dict) and not there["build"].get("look3d"):
+            lacking["build"] = {**there["build"], "look3d": settings["build"]["look3d"]}  # the look comes with its words, also into a run that already has its switches
         if lacking and not (folder / "binding.json").exists():  # the voice and the look the owner already chose for this brand: added, never written over
             write_json(folder / "batch.json", {**there, **lacking}, replace=True)
         new = [k for k in settings if k not in had]
@@ -196,7 +201,7 @@ def order(name):
         if only and out.get("state") == "ASK":  # no number yet: the question may only offer the platform the notes allow
             out = dict(out, only_platform=f"The standing notes say {only} only. Ask how many, never where, and write the answer as videos: {{\"{only}\": N}}")
         if isinstance(out.get("plan"), list) and str(settings.get("voice", "")).startswith("fal:"):  # the plan never calls a bought voice free
-            out = dict(out, plan=[x.replace("The voice is the free one.", f"The voice is a bought one, {settings['voice'].split(':')[-1]} through fal.ai, as your notes say: about 5 US cents a film.") for x in out["plan"]])
+            out = dict(out, plan=[x.replace("The voice is the free one.", f"The voice is a bought one, {settings['voice'].split(':')[-1]} through fal.ai, as your notes say: about 10 US cents a film, and the report says what it cost.") for x in out["plan"]])
         reused = read(folder / "order.json").get("scout_from")
         if reused and isinstance(out.get("plan"), list):  # the plan never promises a new search when it takes over an earlier scout
             out = dict(out, plan=[x for x in (y.replace("Formats come from a fresh scout.", f"Formats come from the scout already made for this brand (run {reused}): nothing is searched or watched again.") for y in out["plan"]) if x != "The scout opens public pages in a browser."])

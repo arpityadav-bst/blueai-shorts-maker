@@ -158,7 +158,12 @@ class Handed(unittest.TestCase):
         B = self.desk([], maker="Seedance 2.5"); shot = dict(C.shot(1), who=["Papa"], camera="medium shot, one slow push in", light="low sun from the left", sound=[["thud", 1]]); kit = dict(look="anime", place="a lawn", cast=[])
         said = H.words(B, shot, kit, C.MOVES, "as before"); self.assertTrue(said.startswith("medium shot")); self.assertIn("No BGM", said); self.assertIn("No subtitles", said); self.assertIn("who holds what", said); self.assertIn('"camera"', H.form(B)); self.assertIn("@Image 1 defines", H.with_sheets(B, kit))
         B.cfg["maker"] = "Veo 3.1"; self.assertNotIn("No BGM", H.words(B, shot, kit, C.MOVES, "as before"))
-        B.cfg.update(bought_from="", clips="fine"); self.assertEqual((H.words(B, shot, kit, C.MOVES, "as before"), H.form(B)), ("as before", ""))
+        B.cfg.update(bought_from="", clips="fine"); shot.update(near="a tea bush, out of focus", pace="slow, then one quick turn")  # the makers the batch itself buys from are told in their own way too (26 Dec 2026)
+        said = H.words(B, shot, kit, C.MOVES, "as before"); self.assertTrue(said.startswith("Look: anime"), "this maker wants the look first"); self.assertLess(said.index("In the shot: Papa"), said.index("medium shot"))
+        for word in ("Close to the lens: a tea bush", "Pace: slow, then one quick turn", "Light: low sun", "Sounds of the action: thud", "No music", "who holds what"): self.assertIn(word, said)
+        self.assertTrue(said.rstrip().endswith("no cuts."), "what must not appear stands last"); self.assertIn('"near"', H.form(B)); self.assertIn('"pace"', H.form(B)); self.assertIn("ground-level", H.form(B))
+        B.cfg["clips"] = ""; self.assertIn("[Push in]", H.form(B)); self.assertNotIn("Sounds of the action", H.words(B, dict(shot, sound=[]), kit, C.MOVES, "as before")); self.assertEqual(H.with_sheets(B, kit), "", "the cheap maker takes one first picture and no sheets")
+        import makers; self.assertEqual((makers.find("Kling 4.5 Preview")["references"], makers.find("Kling 4.0")["voices"]), (2, 3)); self.assertTrue(all(r["tell"].get("camera_words") for r in makers.load() if r.get("tell")))
 
     def test_a_clip_that_may_never_be_shown_gives_the_film_up_and_a_small_fault_does_not(self):
         for problem, ends in (("a famous person is recognisable at 1 s", True), ("the lamp jumps at 3 s", False)):

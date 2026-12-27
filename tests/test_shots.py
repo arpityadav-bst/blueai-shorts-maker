@@ -199,7 +199,9 @@ class Shooter(Stand):
             if role == "shots" and self.wrong:
                 self.wrong -= 1
                 return json.dumps(dict(SHOTS, things={**SHOTS["things"], "sign": {"is": "no such thing"}})), "session-2"
-            return "Here it is:\n" + json.dumps(SHOTS), "session-2"
+            if role in ("shots", "shots repair"): return "Here it is:\n" + json.dumps(SHOTS), "session-2"
+            self.turned = getattr(self, "turned", 0) + 1; new = json.loads(json.dumps(SHOTS)); new["beats"][0]["cam"][0]["room"] = round(1.1 + self.turned / 100, 2)  # a mending that changes something: what is never allowed stays said of a list that was not changed (batch_sight.standing)
+            return "Here it is:\n" + json.dumps(new), "session-2"
         return super().run(role, film, prompt, **how)
 
 
@@ -265,6 +267,27 @@ class PlayedTest(unittest.TestCase):
         self.assertTrue((home / "shots-example.json").is_file(), "the first list that made a film is the example for the next writers")
         self.assertTrue(all(f["way"] == "player" for f in b.mine))
         self.assertEqual(stand.looked, 2, "one look at the drawn frames per film")
+
+    def test_a_list_that_breaks_the_player_goes_back_to_its_writer_and_the_story_stays(self):
+        import batch_sheets
+        machine(self); self.timed(); asked, told = [], []
+        def breaks(*a, **how):
+            asked.append(1)
+            return "The safe-area check failed: TypeError: Cannot read properties of undefined (reading 'at')" if len(asked) == 1 else ""
+        p = patch.object(batch.F, "measure", breaks); p.start(); self.addCleanup(p.stop)
+        class Spy(Shooter):
+            def run(self, role, film, prompt, **how):
+                if role == "shots repair": told.append(prompt)
+                return super().run(role, film, prompt, **how)
+        stand = Spy(wrong=0); b = batch.Batch("t1", lanes=1, jobs=stand, only=["ig-01"]); stand.films = lambda: b.mine; self.ready(b)
+        out = b.go()
+        self.assertEqual((out["state"], out["made"]), ("DONE", 1))
+        self.assertEqual(len(told), 1, "one break, one repair"); self.assertIn("Cannot read properties of undefined", told[0], "its writer reads what the player said")
+        self.assertEqual(b.mine[0]["tries"], 1, "the story that passed its readers was not thrown away for one break")
+        stack = "x.mjs:12\n  const p = things[name].at;\n\nTypeError: Cannot read properties of undefined (reading 'at')\n" + "\n".join(f"    at file:///C:/long/path/measure.mjs:{n}:28" for n in range(40)) + "\nNode.js v24"
+        said = batch_sheets.said(stack)
+        self.assertTrue(said.startswith("TypeError: Cannot read properties"), "the line that names the error comes first, not the list of calls"); self.assertLessEqual(len(said), 900)
+        self.assertEqual((batch_sheets.said(""), batch_sheets.said("plain words")), ("", "plain words"))
 
     def test_with_life_writers_take_turns_with_the_lists_that_passed(self):
         import batch_facts, batch_play as P

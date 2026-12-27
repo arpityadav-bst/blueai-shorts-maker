@@ -27,7 +27,25 @@
    "shots": 1,
    "read": "2026-12-25",
    "tried": "no",
-   "tell": null
+   "tell": {
+    "order": "who does what, then the camera as one to three of its own commands in square brackets",
+    "parts": [
+     "who",
+     "motion",
+     "pace",
+     "camera",
+     "place",
+     "light",
+     "look"
+    ],
+    "camera_words": "only these, in square brackets, up to three together like [Pan left,Pedestal up]: [Truck left] [Truck right] [Pan left] [Pan right] [Push in] [Pull out] [Pedestal up] [Pedestal down] [Tilt up] [Tilt down] [Zoom in] [Zoom out] [Shake] [Tracking shot] [Static shot]",
+    "speech": "",
+    "reference": "",
+    "same": "The same faces, the same clothes, who holds what, left stays left and right stays right.",
+    "silent": "No writing appears.",
+    "shortest_good": 6,
+    "source": "MiniMax's API reference and fal's model page, read 2026-12-26. No sound of its own is documented, and its own prompt guide could not be read"
+   }
   },
   {
    "id": "happywan-prime-fal",
@@ -59,7 +77,27 @@
    "shots": 1,
    "read": "2026-12-25",
    "tried": "no",
-   "tell": null,
+   "tell": {
+    "order": "the look in one to three words first, then who and the one action, then the camera (shot size, height, lens, one move), the light, the sounds",
+    "parts": [
+     "look",
+     "who",
+     "motion",
+     "camera",
+     "near",
+     "pace",
+     "place",
+     "light",
+     "sound"
+    ],
+    "camera_words": "sizes: wide, full, medium, medium close-up, close-up. Heights: top-down, high-angle, eye-level, low-angle, ground-level. Lens: ultra-wide, wide-angle, standard, telephoto. Moves: push in, pull back, pan, tilt, truck, tracking, crane, orbit, zoom, fixed shot",
+    "speech": "<Speaker> says (how they say it), in English: \"the exact line\"",
+    "reference": "@Image{n} is {what}.",
+    "same": "The same faces, the same clothes, who holds what, left stays left and right stays right.",
+    "silent": "No music. Keep only the sounds of the action. No subtitles, no watermarks, no logos, no cuts.",
+    "shortest_good": 3,
+    "source": "Alibaba's HappyWan prompt guide and fal's model page, read 2026-12-26. From a first picture it wants only the motion described. Hindi is not among the languages it names"
+   },
    "note": "Chosen by the owner on 24 Dec 2026 from the same shot by three makers. The batch buys it silent."
   },
   {
@@ -94,7 +132,8 @@
     "same": "Maintain consistency: the same faces, the same clothes, who holds what, left stays left and right stays right.",
     "silent": "No BGM, only ambient and action sounds. No subtitles.",
     "shortest_good": 5,
-    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25"
+    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25",
+    "camera_words": "sizes: extreme wide, wide, medium, medium close-up, close-up. Moves: push in, pull out, pan, track, follow, orbit, tilt up, handheld. Angles: low angle, overhead, first-person"
    }
   },
   {
@@ -130,7 +169,8 @@
     "same": "Maintain consistency: the same faces, the same clothes, who holds what, left stays left and right stays right.",
     "silent": "No BGM, only ambient and action sounds. No subtitles.",
     "shortest_good": 5,
-    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25"
+    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25",
+    "camera_words": "sizes: extreme wide, wide, medium, medium close-up, close-up. Moves: push in, pull out, pan, track, follow, orbit, tilt up, handheld. Angles: low angle, overhead, first-person"
    }
   },
   {
@@ -163,8 +203,106 @@
     "same": "The faces, the clothes, the things in their hands and the direction of the room stay the same throughout.",
     "silent": "Ambient noise and the sounds of the action only, a picture free of any writing.",
     "shortest_good": 4,
-    "source": "Google's own Veo 3.1 guide, read 2026-12-25"
+    "source": "Google's own Veo 3.1 guide, read 2026-12-25",
+    "camera_words": "dolly, tracking, crane, aerial, slow pan, POV; wide, close-up, extreme close-up, two-shot; eye-level, low, high, bird's-eye, worm's-eye; wide-angle, telephoto, macro, shallow depth of field"
    }
+  },
+  {
+   "id": "kling-4.5-preview-fal",
+   "name": "Kling 4.5 Preview",
+   "place": "fal",
+   "kind": "clip",
+   "model": "kling/v4.5-preview/image-to-video",
+   "looks": [
+    "anime",
+    "hand-painted anime",
+    "realistic",
+    "ultra realistic",
+    "3d glossy",
+    "2d flat"
+   ],
+   "usd_second": 0.246,
+   "size": "1080p",
+   "price_at": null,
+   "longest": 45,
+   "shortest": 3,
+   "sound": true,
+   "speech": true,
+   "references": 2,
+   "shots": 1,
+   "read": "2026-12-26",
+   "tried": "no",
+   "tell": {
+    "order": "who, the action, one camera move, then the sounds",
+    "parts": [
+     "who",
+     "motion",
+     "camera",
+     "near",
+     "pace",
+     "place",
+     "light",
+     "look",
+     "sound"
+    ],
+    "camera_words": "push-in, pull-out, pan, tracking, orbit, whip pan, handheld, overhead, low angle, extreme long shot; a focal length like 24mm is understood",
+    "speech": "{Speaker} says in Hindi: \"the exact line\"",
+    "reference": "@image_{n} is {what}.",
+    "same": "The same faces, the same clothes, who holds what, left stays left and right stays right.",
+    "silent": "SFX only, no music. No on-screen text, no subtitles, no watermark.",
+    "shortest_good": 3,
+    "source": "fal's Kling 4.5 pages and Kling's own announcement, read 2026-12-26. Kling says that many negative instructions raise errors: keep them few and last"
+   },
+   "note": "A preview since 14 Dec 2026. Takes a first and a last picture, no reference pictures. Always makes sound. Names Hindi among the languages its people speak; one voice across separate clips is not documented (Kling 4.0 has voice ids). The model path was read from fal's page and has not been called by this skill."
+  },
+  {
+   "id": "kling-4.0-fal",
+   "name": "Kling 4.0",
+   "place": "fal",
+   "kind": "clip",
+   "model": "kling/v4/reference-to-video",
+   "looks": [
+    "anime",
+    "hand-painted anime",
+    "realistic",
+    "ultra realistic",
+    "3d glossy",
+    "2d flat"
+   ],
+   "usd_second": 0.235,
+   "size": "1080p",
+   "price_at": null,
+   "longest": 30,
+   "shortest": 3,
+   "sound": true,
+   "speech": true,
+   "references": 10,
+   "shots": 6,
+   "voices": 3,
+   "read": "2026-12-26",
+   "tried": "no",
+   "tell": {
+    "order": "what each reference is, the overall look and place, then what happens shot by shot, then the sound",
+    "parts": [
+     "look",
+     "place",
+     "who",
+     "motion",
+     "camera",
+     "near",
+     "pace",
+     "light",
+     "sound"
+    ],
+    "camera_words": "push-in, pull-out, pan, tracking, orbit, whip pan, handheld, overhead, low angle, extreme long shot; a focal length like 24mm is understood",
+    "speech": "{Speaker} says in Hindi: \"the exact line\"",
+    "reference": "@Image{n} is {what}.",
+    "same": "The same faces, the same clothes, who holds what, left stays left and right stays right.",
+    "silent": "SFX only, no music. No on-screen text, no subtitles, no watermark.",
+    "shortest_good": 3,
+    "source": "Kling's own guide for its 4.0 model and fal's page, read 2026-12-26"
+   },
+   "note": "The one maker that documents both Hindi speech and one voice across separate clips (up to three voice ids, written @Voice1, or a voice bound to an element): the first test of people who speak for themselves belongs here. The price is fal's for 1080p (0.157 at 720p, 0.549 at 4K). The model path was read from fal's page and has not been called by this skill."
   },
   {
    "id": "kling-3.0-fal",
@@ -356,7 +494,8 @@
     "same": "Maintain consistency: the same faces, the same clothes, who holds what, left stays left and right stays right.",
     "silent": "No BGM, only ambient and action sounds. No subtitles.",
     "shortest_good": 5,
-    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25"
+    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25",
+    "camera_words": "sizes: extreme wide, wide, medium, medium close-up, close-up. Moves: push in, pull out, pan, track, follow, orbit, tilt up, handheld. Angles: low angle, overhead, first-person"
    }
   },
   {
@@ -389,7 +528,8 @@
     "same": "Maintain consistency: the same faces, the same clothes, who holds what, left stays left and right stays right.",
     "silent": "No BGM, only ambient and action sounds. No subtitles.",
     "shortest_good": 5,
-    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25"
+    "source": "fal's Seedance 2.5 guide and Runware's page, read 2026-12-25",
+    "camera_words": "sizes: extreme wide, wide, medium, medium close-up, close-up. Moves: push in, pull out, pan, track, follow, orbit, tilt up, handheld. Angles: low angle, overhead, first-person"
    }
   },
   {
@@ -420,7 +560,8 @@
     "same": "The faces, the clothes, the things in their hands and the direction of the room stay the same throughout.",
     "silent": "Ambient noise and the sounds of the action only, a picture free of any writing.",
     "shortest_good": 4,
-    "source": "Google's own Veo 3.1 guide, read 2026-12-25"
+    "source": "Google's own Veo 3.1 guide, read 2026-12-25",
+    "camera_words": "dolly, tracking, crane, aerial, slow pan, POV; wide, close-up, extreme close-up, two-shot; eye-level, low, high, bird's-eye, worm's-eye; wide-angle, telephoto, macro, shallow depth of field"
    },
    "note": "2,400 credits for 8 seconds, the longest it makes."
   },

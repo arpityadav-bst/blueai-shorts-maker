@@ -1,4 +1,5 @@
 """The voice rules, the bought voice's records, what the idea picker is shown, and the sample pictures. No provider, no sound, no network."""
+import safe
 import io, json, sys, unittest
 sys.dont_write_bytecode = True
 from contextlib import redirect_stdout

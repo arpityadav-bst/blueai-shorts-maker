@@ -5,7 +5,7 @@
   sayback      our film among others: which was made for somebody, what is it, what would you type to find it?
   promise      what does the film promise about the place or thing? The fact checker holds the answer against what is true
   seats        a whole order: which would the buyer look up, which would the brand's owner take down?
-Only `promise` can send a film back, and only for something untrue. The others are written down for the person who decides."""
+Only `promise` can send a film back: for something untrue, and since 26 Dec 2026 for a picture that can be taken as harm at the brand's own place. The others are written down for the person who decides."""
 import json, shutil, tempfile, zlib
 from pathlib import Path
 import core, batch_clear as C, batch_eyes as E, batch_handed, batch_jobs as J, batch_remarks as M
@@ -39,7 +39,9 @@ PROMISE = """You see a short video once. It lies in this folder: open {files} in
 
 What does this film promise about the place or the thing it was made for? Not what happens in the joke or the story: what somebody who goes there or buys it would now expect to find, get or be able to do. A picture can promise what no word says. List each promise in plain words, with the second that gave it to you. When it promises nothing, the list is empty.
 
-Shape: {{"opened":"yes or no","promises":[{{"second":"","promise":""}}]}}"""
+One more thing, "harm". Is there a moment where the picture alone, even for a second and even when the next moment turns it into a joke, could be taken as somebody being hurt, in danger, drowning, lost or dead at this place or through this thing: clothes and glasses left beside still water, somebody who goes under and does not come up, a fall, a person lying still? List each with its second and what it looks like. Mostly this list is empty.
+
+Shape: {{"opened":"yes or no","promises":[{{"second":"","promise":""}}],"harm":[{{"second":"","looks_like":""}}]}}"""
 
 CHEATED = """A stranger saw a short video of {brand} ({kind}) and wrote down what they now expect of the place or the thing. Hold each of these against what is true.{careful}
 
@@ -78,8 +80,8 @@ def on(batch, name):
     return name in batch.build["readers"]
 
 
-def room_of(video, beats, folder, end, every=1.0):
-    return [n for n in C.glimpses(video, folder, beats, every, end=end)]
+def room_of(video, beats, folder, end, every=1.0, width=230):
+    return [n for n in C.glimpses(video, folder, beats, every, width, end)]
 
 
 def seconds_of(video, beats, folder, start, end):
@@ -198,6 +200,7 @@ def promise(jobs, film, video, brief, careful="", end=None):
             if last: raise J.Fault("the reader did not look at the film, asked twice")
     finally:
         shutil.rmtree(room, ignore_errors=True)
+    film["harm_seen"] = [dict(second=str(x.get("second") or "").strip(), looks_like=str(x["looks_like"]).strip()[:240]) for x in got.get("harm") or [] if isinstance(x, dict) and str(x.get("looks_like") or "").strip()][:3]
     rows = [dict(second=str(x.get("second") or ""), promise=str(x["promise"]).strip()) for x in got["promises"] if isinstance(x, dict) and str(x.get("promise") or "").strip()]
     if not rows: return rows, ""
     def judge(some):
@@ -217,6 +220,57 @@ def promise(jobs, film, video, brief, careful="", end=None):
         for r in doubt:
             if r not in sure: r["is"] = "harmless, two checkers did not agree"
     return rows, "; ".join(f"at {r['second']} s a viewer expects: {r['promise']} {r['why']}" for r in rows if r["is"].startswith("cheated"))
+
+
+STILL = """You see one short video. It lies in this folder: open {files} in this order, each once. The true second stands on each picture, and heard.md is what is spoken. Open nothing else.
+
+Somebody looked at ANOTHER drawing of the same story and found the things below. Nobody knows whether they are in this drawing too. For each one say whether it is in THIS video: "yes" when you see or hear it here, with the second, and "no" only when you looked for it and it is not here.
+
+{rows}
+
+Shape: {{"opened":"yes or no","there":{{"1":{{"is":"yes or no","second":""}}}}}}"""
+
+
+def still(jobs, film, video, beats, faults, end=None):
+    """(which of the faults that broke a later drawing are in this earlier one too, whether anybody looked). Only a plain no takes one away: nobody may assume that a fault is gone."""
+    import re
+    room = Path(tempfile.mkdtemp(prefix="still-")); said = None
+    try:
+        files = room_of(video, beats, room, end or E.facts(video)[2], .5, 330)  # as many pictures, and as large, as the viewers had who found it: a plain no must not mean "not in my pictures"
+        for _ in range(2):  # somebody who did not look says nothing about the film: asked once more
+            got = jobs.ask("still there", film["slot"], STILL.format(files=", ".join(files), rows="\n".join(f"{i}. {x}" for i, x in enumerate(faults, 1))), ["opened", "there"], kind="reader", folder=room, tools="Read", blind=True)
+            there = got["there"]; there = {str(i): x for i, x in enumerate(there, 1)} if isinstance(there, list) else there
+            if J.yes(got["opened"]) and isinstance(there, dict):
+                said = there; film.pop("not_looked", None); break
+        else: film["not_looked"] = "the reader said twice that it did not open the pictures, or gave no usable answer"
+    except (J.Limit, J.Stop):
+        raise
+    except Exception as e:  # nobody could look: nothing is taken away, so the earlier drawing counts as holding them. Why is written down
+        film["not_looked"] = f"{type(e).__name__}: {e}"[:200]
+    finally:
+        shutil.rmtree(room, ignore_errors=True)
+    word = lambda x: str((x.get("is") if isinstance(x, dict) else x) or "").strip().lower()
+    return [x for i, x in enumerate(faults, 1) if not re.match(r"no\b(?! (idea|way to tell)| sure)", word((said or {}).get(str(i))))], said is not None  # "not sure" and "not clear" are no plain no
+
+
+def carried(batch, film, broken):
+    """What broke a later drawing is looked for in every earlier one before any of them may go out. On 26 Dec 2026 two films of ten went out in their first drawing,
+    with the tents and the monkeys their later drawings had been refused for: a drawing was only ever held against what its own viewers happened to say."""
+    import batch_versions as VS
+    seen = film.get("seen") or []; att = batch.folder(film)
+    for i, v in enumerate(seen[:-1]):
+        held = v.pop("unlooked", None) or []  # held back the last time because nobody could look: asked again now, nothing of it stays on the drawing
+        if held: v["found"] = [x for x in v["found"] if M.text(x) not in held]
+        later = dict.fromkeys(x for w in seen[i + 1:] for x in M.texts(broken(w["found"])))
+        ask = [x for x in later if x not in (v.get("asked_for") or []) and not M.has(v["found"], x)]
+        if not ask or broken(v["found"]) or not (att / v["video"]).is_file():  # a drawing that is broken by itself goes nowhere anyway
+            continue
+        there, looked = still(batch.jobs, film, att / v["video"], (VS.whole(att, VS.number(v["video"]))[1] or film).get("beats") or [], ask, v.get("long") if film.get("landed") else None)
+        v["found"] = list(v["found"]) + there
+        if looked: v["asked_for"] = (v.get("asked_for") or []) + ask
+        else: v["unlooked"] = list(there)  # one reader who failed never condemns a sound drawing for good: it is held back this once
+        batch.note("decisions.jsonl", film=film.get("slot"), title=film.get("title"), about="an earlier version", found=there, decision=f"{v['video']}: {len(there)} of {len(ask)} are in it too" if looked else f"{v['video']}: nobody could look, so it is held back for now",
+                   reason="What broke a later drawing was looked for in this one before it could go out"); batch.save()
 
 
 def seats(jobs, films, brief):

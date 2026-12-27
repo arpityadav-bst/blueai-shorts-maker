@@ -4,6 +4,8 @@ The question behind every other one: WHO would a stranger send this to and sayin
 
 **Rules kill creativity.** Only the dealbreakers further down are strict, together with one thing: people can follow the story and it closes. All the rest on this page is what usually works. Break it whenever the film gets better for it, and never keep a dull idea because it fits the page.
 
+**What quality means** (the owner, 27 Dec 2026, his gist and no list to tick): quality is what a person meets who watches the whole film once, at its own speed, on a phone. Do they follow it? Does it move them or make them smile? Is it told and spoken well? Does it look like the work of somebody who knows their craft? Is the brand's part true, and at home in the story? Would they send it on? It is not what a search through single frames turns up. So the question for any remark is: would that viewer notice it and mind? If yes it counts, however small it is (a figure who looks undressed, an empty picture, a line nobody follows). If only somebody who stops the film to hunt would find it, it is advice at most: said once, and the film goes on. What breaks the film or the brand (the dealbreakers below, a story nobody can follow) always counts.
+
 There is no single recipe. What people love right now comes in different kinds, and each is whole in its own way:
 - A rise: somebody is beaten, remembers or is given something, and rises. Quiet just before the biggest moment.
 - A choice: real sides, each with its pull and its price, and a last picture that makes the viewer take one.

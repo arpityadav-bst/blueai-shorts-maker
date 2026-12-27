@@ -3,6 +3,7 @@ import json, sys, unittest
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import safe
 import test_batch as TB, test_shots as TS
 from test_batch import J, Stand, batch, machine
 import batch_judge as V, batch_tools as X, batch_versions as VS, core, ledger
@@ -135,7 +136,7 @@ class Tools(unittest.TestCase):
     def test_readers_see_both_orders_and_their_votes_are_turned_back(self):
         seen = []
         def ask(prompt, need, **how): seen.append(prompt.index("left.jpg") < prompt.index("right.jpg")); return dict(opened="yes", better="A" if prompt.index("left.jpg") < prompt.index("right.jpg") else "B", why="w")
-        self.assertEqual([n for n, _ in V.votes(ask, Path("."), ["left.jpg", "right.jpg"], [False, True, False])], [0, 0, 0]); self.assertEqual(sorted(seen), [False, True, True])
+        self.assertEqual([n for n, _ in V.votes(ask, safe.ROOM, ["left.jpg", "right.jpg"], [False, True, False])], [0, 0, 0]); self.assertEqual(sorted(seen), [False, True, True])
         self.assertIn("The words are the same in both: words.md.", V.SIDE.format(a="x", b="y", **V.SAME)); self.assertIn("two versions of the same short video", V.SIDE.format(a="x", b="y", **V.SAME))
 
     def test_a_switch_the_player_does_not_know_is_refused(self):

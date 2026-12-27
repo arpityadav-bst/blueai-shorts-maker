@@ -54,7 +54,7 @@ How it looks:
 - `"face"`: an angle in radians, or a point to turn towards.
 - `"pose"`: a pose or a move of its kind, with `"args"` where the note names some. `"mood"`: its face.
 - `"turn": [x, y, z]`: tilt in radians, reached over `"len"`: a prop tips over, a plank falls flat.
-- `"size": 1.5` grows or shrinks over `"len"`. `"hide": true` takes it away at once, `"poof": true` in a puff of dust.
+- `"size": 1.5` grows or shrinks over `"len"`. `"hide": true` takes it away at once (placed again later, it is as big as it was), `"poof": true` in a puff of dust.
 - `"set": {...}` changes settings (a counter's number, the words on a board). A number with `"len"` counts up or down from the value it had, so give it a first value in `"things"`.
 
 Around it:

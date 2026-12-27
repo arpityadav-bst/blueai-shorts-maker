@@ -1,4 +1,5 @@
 """Films from bought moving clips: the money, the restarts and the fixes, with stand-ins for fal, the writers and the viewers. Nothing is bought."""
+import safe
 import io, json, sys, unittest, urllib.error
 sys.dont_write_bytecode = True
 from pathlib import Path

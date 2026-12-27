@@ -1,4 +1,6 @@
-"""An end card, only when the order asks for one: two seconds after the story, made by code and never by a writer.
+"""What code joins on after a film's last drawn picture: the real clip it lands on (`land`, and `shot`, which keeps it to one shot), or an end card.
+
+An end card, only when the order asks for one: two seconds after the story, made by code and never by a writer.
 
 The card is the film's own last picture, blurred and darkened, with the brand's name and what it is (both from the brief, so both are true).
 When the brief holds a real picture of the brand (saved by adapters/brand_photos.py and cleared there), the card shows it like a postcard: a
@@ -80,10 +82,29 @@ def ring(seconds, shows=""):
     return out * numpy.minimum((seconds - numpy.arange(n) / sound.SR) * 2, 1)
 
 
+def shot(clip, start=0.0, length=None):
+    """(start, length) of the longest stretch of this clip that is ONE shot, inside the stretch asked for. A cut from a reel often holds a picture or two of the
+    shot before or after it: shown for a blink at the join, or held as the last picture, that is another place or somebody's face."""
+    try: whole = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)], capture_output=True, text=True).stdout.strip() or 0)
+    except ValueError: return start, length  # no length to be read: taken as it is
+    end = min(whole, start + length) if length else whole
+    if Path(clip).suffix.lower() not in (".mp4", ".mov", ".webm", ".mkv") or end - start <= 0:
+        return start, length
+    said = subprocess.run(["ffmpeg", "-nostdin", "-v", "info", "-i", str(clip), "-vf", "select='gt(scene,0.3)',showinfo", "-an", "-f", "null", "-"], capture_output=True, text=True, errors="replace").stderr
+    marks = sorted(t for t in (float(x) for x in re.findall(r"pts_time:([0-9.]+)", said)) if start < t < end)
+    parts = sorted(zip([start, *marks], [*marks, end]), key=lambda p: p[0] - p[1])  # the longest first
+    a, z = parts[0]
+    if z - a < .4: return start, length  # marks that leave almost nothing are more likely fast movement than cuts: shown as asked
+    return (round(a, 3), round(z - a - (.04 if z < end else 0), 3)) if marks else (start, length)  # a little before the next shot begins
+
+
 def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=None, shows="", name_at=.625, named=True, lead=False, said=0):
     """The drawn story lands on the real place or thing: a real clip of the brand (cleared, no stranger's face) right after the last picture, with the name and what it is
     small at the bottom. Its sound is ring() above, never the clip's own (it can hold somebody's song). Returns the new length.
-    named: False when the name can be read in the clip itself. lead: its sound begins under the last drawn picture, after the last spoken word (`said`, in seconds), and the name comes half way through the clip."""
+    named: False when the name can be read in the clip itself. lead: its sound begins under the last drawn picture, after the last spoken word (`said`, in seconds), and the name comes half way through the clip.
+    Real footage plays at its own speed, and its last picture is held when it is shorter than the landing: a short cut slowed to a quarter with invented
+    pictures between the real ones warped everything that moved (the owner, 26 Dec 2026: "we don't need that warp effect"). `speed` no longer slows anything: it only says
+    how much of the clip was ever shown and looked at, and no later picture of the file is used (a cut can end on the next shot of its reel, with somebody's face in it)."""
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
     import numpy, wave
     video = Path(video); w, h, fps, length = facts(video)
@@ -112,10 +133,11 @@ def land(video, clip, brand, kind="", start=0.0, seconds=3.0, speed=1.0, out=Non
                             "-frames:v", str(round(whole * fps)), "-c:v", "libx264", "-crf", "14", "-preset", "fast", str(temp / "photo.mp4")], check=True)
             clip, start, speed = temp / "photo.mp4", 0.0, 1.0
         made = temp / "landed.mp4"
+        start, used = shot(clip, start, (seconds + BLEND) * min(1, speed))  # only what was ever shown, and of that only one shot
         rate = int(max(5000, min(8500, 520_000 / (length + seconds))))  # about a minute stays under 70 MB, as in studio.encode
-        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-ss", str(start), "-t", str((seconds + BLEND) * speed + .1), "-i", str(clip), "-loop", "1", "-framerate", str(fps), "-t", str(seconds + BLEND), "-i", str(temp / "name.png"), "-i", str(temp / "chord.wav"),
-                        "-filter_complex", f"[1:v]setpts=(PTS-STARTPTS)/{speed},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}," + (f"minterpolate=fps={fps}:mi_mode=mci" if speed < 1 else f"fps={fps}") +
-                        f",tpad=stop_mode=clone:stop_duration=1,trim=duration={seconds + BLEND},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[r];[2:v]format=rgba,fade=in:st={name_in:g}:d=0.35:alpha=1[n];[r][n]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[c];"
+        subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-ss", str(start), "-t", f"{used:.3f}", "-i", str(clip), "-loop", "1", "-framerate", str(fps), "-t", str(seconds + BLEND), "-i", str(temp / "name.png"), "-i", str(temp / "chord.wav"),
+                        "-filter_complex", f"[1:v]setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}," + f"fps={fps}" +
+                        f",tpad=stop_mode=clone:stop_duration={seconds + BLEND + 1:.2f},trim=duration={seconds + BLEND},setpts=PTS-STARTPTS,format=yuv420p,setsar=1[r];[2:v]format=rgba,fade=in:st={name_in:g}:d=0.35:alpha=1[n];[r][n]overlay=0:0:shortest=1,format=yuv420p,settb=AVTB[c];"
                         f"[0:v]fps={fps},format=yuv420p,setsar=1,settb=AVTB[f];[f][c]xfade=transition=fade:duration={BLEND}:offset={at:.3f},format=yuv420p[v];"
                         f"[3:a]adelay={int((at - early) * 1000)}:all=1,aresample=48000[k];[0:a]aresample=48000,apad[s];[s][k]amix=inputs=2:duration=first:normalize=0,alimiter=limit=.89:level=false,atrim=duration={length + seconds:.3f}[a]",
                         "-map", "[v]", "-map", "[a]", "-r", str(fps), "-t", f"{length + seconds:.3f}", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",

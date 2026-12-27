@@ -77,7 +77,7 @@ def observations(w):
         choices_auto.write(run,marker,recommendations)  # a part has one format, and an order the user left to the skill follows the scout: nobody types these choices
         w.done.append("choices.json")
     if not (run.root/"choices.json").exists():
-        w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over. Ask the one art style question now, from looks_seen_working in .work/advice.json, and put the answer into batch.json as art_style (SKILL.md, step 2b).")+
+        w.need(("The user already chose this format, do not ask again." if run.req.get("order",{}).get("part") or sources=={"reference"} else "Show scout results. Name every entry of strong_formats to the user, used or passed over. Ask the one art style question now, from looks_seen_working in .work/advice.json: first the kind of look (three.js or bought), then the sheet of that kind and a number (adapters/look_sample.py RUN --catalogue threejs or bought, then --pick, which writes a three.js look into batch.json itself; a bought look goes on as before) (SKILL.md, step 2b).")+
                " Check before_ideas in .work/advice.json before proposing premises. Record choices.json with evidence_id "+marker+" and recommendation_id "+recommendations["recommendation_id"])
         return False
     if not (run.root/"binding.json").is_file():

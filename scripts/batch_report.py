@@ -1,10 +1,10 @@
 """The report of a batch: what was made, what was decided for the owner, what failed, what was paid for and what nobody checked."""
 import hashlib, json, math, statistics, time
 from pathlib import Path
-import core, face, batch_facts, batch_guard, batch_landing, batch_pace, batch_remarks as M, batch_upstream as U, posted
+import core, face, batch_facts, batch_guard, batch_landing, batch_ledger, batch_pace, batch_remarks as M, batch_upstream as U, posted
 
 SKILL = Path(__file__).resolve().parents[1]
-OWN = ("SKILL.md", "README.md", "ready.py", "scripts/*.py", "adapters/*.py", "references/*.md", "studio-kit/*.mjs", "studio-kit/*.py", "studio-kit/src/*.tsx")
+OWN = ("SKILL.md", "README.md", "ready.py", "scripts/*.py", "adapters/*.py", "references/*.md", "studio-kit/*.mjs", "studio-kit/*.py", "studio-kit/src/*.tsx", "rooms/*/*")
 
 
 def rounds(film):
@@ -85,6 +85,10 @@ def write(self, t0):
     lines += [f"- {f['slot']}: NOT made, {f.get('why') or 'it ran out of ideas'}. See the decisions below" if f["state"] == "short" else f"- {f['slot']}: {f['waits']}" if f.get("waits") else f"- {f['slot']}: NOT made, stopped at: {f['state']}"
               for f in films if f["state"] != "done"]
     lines += [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, made in an earlier sitting): {(f.get('post') or {}).get('title') or f['title']}" for f in before]
+    worn = sorted({str((f.get("dress") or {}).get("look3d") or "") for f in done + before})
+    if any(worn):
+        import look_pick
+        lines += ["", "Drawn in " + " and ".join(look_pick.told(x) for x in worn if x) + ("; the others as their setting was made" if "" in worn else "") + "."]
     lines += batch_pace.report(self, jobs, done + before)
     known = [(f["slot"], batch_facts.in_words(core.read(self.root / "films" / f"{f['slot']}.facts.json"))) for f in done + before if (self.root / "films" / f"{f['slot']}.facts.json").is_file()]
     if known: lines += ["", "## Measured, as hints", ""] + [f"- {k}: {x}" for k, x in known if x]
@@ -102,6 +106,7 @@ def write(self, t0):
         if whole: lines += ["", f"Watched, and nobody found anything broken in: {', '.join(whole)}."]
     gone = [(f["slot"], x) for f in done + before for x in {t["text"]: t for t in f.get("trail") or []}.values() if x["text"] not in " ".join(M.texts(f.get("remarks")))]
     if gone: lines += ["", "## Said of an earlier version, and not said again of the one that goes out", ""] + [f"- {k}: {x['text'].split('. Do: ')[0][:300]} ... What was done: {x['what'][:200]}" for k, x in gone]
+    lines += batch_ledger.report(done + before)  # nothing for a run without "remark_ledger"
     agreed = self.root / ".work/agreed.json"
     planned, used = int((core.read(agreed).get("order") or {}).get("formats") or 0) if agreed.is_file() else 0, len({c["group"] for c in self.cards.values()})
     if used < planned and len(self.cards) >= planned:

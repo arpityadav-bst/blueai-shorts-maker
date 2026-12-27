@@ -1,8 +1,9 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { interpolate, Easing } from "remotion";
-import { dressed } from "./looks";
+import { interpolate, Easing, useCurrentFrame } from "remotion";
+import { draw, dressed, glows, takes } from "./looks";
+import { lightly } from "./light";
 
 export type V3 = [number, number, number];
 export const W = 1080, H = 1920;
@@ -48,6 +49,9 @@ export const Part: React.FC<{
   </group>
 );
 
+/** Marks who is alive: wrap each living being (a person, an animal) in it. Nothing in the picture changes; a look that tells the living from things (the heat camera) reads it. Films from a shot list are marked by the player */
+export const Alive: React.FC<{ children: React.ReactNode }> = ({ children }) => <group userData={{ alive: true }}>{children}</group>;
+
 export const G = {
   ball: new THREE.SphereGeometry(1, 36, 26),
   low: new THREE.SphereGeometry(1, 14, 10),
@@ -60,15 +64,19 @@ export const G = {
 
 /** fit = [zoom, lift]: keeps characters out of the strip the YouTube and Instagram buttons cover (bottom 25%, right 14% of the lower half) */
 export type Fit = [number, number];
-export type Cam = { pos: V3; at: V3; fov?: number; roll?: number; fit?: Fit };
+/** focus: how far away what the shot is about stands. Left out, it is the distance to `at`. grain: one such distance for the whole shot, also while the camera moves in or out:
+ *  a look measures what must not change size in a shot by it (the cubes of the voxel look). Left out, it is the focus */
+export type Cam = { pos: V3; at: V3; fov?: number; roll?: number; fit?: Fit; focus?: number; grain?: number;
+  /** light only: how soft what stands behind is drawn, 0 to 1, and from which distance on (player.tsx decides it: one close face and nothing else of the story) */
+  soft?: number; edge?: number };
 export const Rig: React.FC<{ cam: Cam }> = ({ cam }) => {
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera; useFrame((s) => dressed(s.scene));  // the look of the film, on everything in the scene
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera, frame = useCurrentFrame(); useFrame((s) => { dressed(s.scene); if (glows()) lightly(s); else draw(s, frame); }, takes() || glows() ? 1 : 0);  // the look of the film, on everything in the scene. A look that draws the frame itself takes the drawing over
   useMemo(() => {
     camera.position.set(...cam.pos); camera.fov = cam.fov ?? 34; camera.near = 0.1; camera.far = 200; camera.up.set(0, 1, 0);
     camera.lookAt(...cam.at); if (cam.roll) camera.rotateZ(cam.roll);
     const [z, up] = cam.fit ?? [1, 0]; camera.zoom = z; camera.setViewOffset(W, H, 0, up * H, W, H);
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  }, [cam.pos.join(), cam.at.join(), cam.fov, cam.roll, cam.fit?.join()]);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld(); camera.userData.focus = cam.focus ?? Math.hypot(cam.pos[0] - cam.at[0], cam.pos[1] - cam.at[1], cam.pos[2] - cam.at[2]); camera.userData.grain = cam.grain ?? camera.userData.focus; camera.userData.soft = cam.soft ?? 0; camera.userData.edge = cam.edge ?? 0;
+  }, [cam.pos.join(), cam.at.join(), cam.fov, cam.roll, cam.fit?.join(), cam.focus, cam.grain, cam.soft, cam.edge]);
   return null;
 };
 /** camera shake that dies out */
@@ -90,8 +98,9 @@ const Env: React.FC<{ night: number }> = ({ night }) => {
     const s = new THREE.Scene(), add = (c: string, i: number, p: V3, q: V3) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...q), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(...p); s.add(m); };
     s.background = new THREE.Color("#7FB9E8");
     add("#E2A860", 0.9, [0, -8, 0], [60, 1, 60]); add("#ffffff", 7, [6, 9, 8], [5, 0.5, 5]); add("#ffffff", 5, [12, 5, -2], [0.5, 7, 3]); add("#ffffff", 3, [-12, 5, 3], [0.5, 6, 3]);
-    const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(s, 0.02).texture; scene.environmentIntensity = 0.42 * (1 - night * 0.6);
+    const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(s, 0.02).texture;
   }, [gl, scene]);
+  useMemo(() => { scene.environmentIntensity = 0.42 * (1 - night * 0.6); }, [scene, night]);  // of this very frame: several tabs draw one film, each beginning somewhere else
   return null;
 };
 

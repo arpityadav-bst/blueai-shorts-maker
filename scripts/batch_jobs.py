@@ -101,8 +101,10 @@ SIGN = r"/login|not logged in|invalid api key|authentication|unauthorized|oauth"
 
 def trouble(said):
     """What an error answer means: a pause for the whole batch, a wait, or a real fault of this job."""
+    if re.search(r"rate.?limit|too many requests|\b429\b", said, re.I) and not re.search(r"hit your|hour (rate )?limit|usage limit|weekly|quota|credit|out of .{0,20}usage|\bresets\s+(at\s+)?\d{1,2}(:\d\d)?\s*[ap]\.?m", said, re.I):
+        return Busy("The reader failed: " + said)  # the service asks for a slower pace: waited out like an overload. Read as the plan's limit it paused the batch for good (26 Dec 2026)
     if re.search(r"hit your .{0,20}limit|\d.?hour limit|limit reached|usage limit|rate limit|quota|credit balance|out of .{0,20}(usage|credits)", said, re.I):  # the plan is used up for now: a pause, never a broken batch
-        return Limit("The plan's usage limit was reached (" + said + "). Nothing is broken: start the same command again after the time it names", "hours" if re.search(r"5.?hour limit.*resets\s+(at\s+)?\d", said, re.I | re.S) and not re.search(r"week", said, re.I) else "plan")
+        return Limit("The plan's usage limit was reached (" + said + "). Nothing is broken: start the same command again after the time it names", "hours" if re.search(r"5.?hour (rate )?limit.*resets\s+(at\s+)?\d", said, re.I | re.S) and not re.search(r"week", said, re.I) else "plan")
     if re.search(SIGN, said, re.I):
         return Limit("Claude Code is not signed in (" + said + "). Nothing is lost: open a terminal, type claude, sign in, and start the same command again", "sign")
     return (Busy if re.search(AWAY, said, re.I) else Fault)("The reader failed: " + said)
@@ -113,6 +115,7 @@ class Jobs:
 
     def __init__(self, log, models=None, limit=0, effort=None):
         self.log, self.models, self.limit, self.count, self.effort = Path(log), {**MODELS, **(models or {})}, limit, 0, effort or {}
+        self.told = None  # (role, film) -> words every reader who is shown that film gets first (the batch sets it: a film drawn in a look is meant to look so)
 
     def call(self, folder, model, prompt, system, tools="", resume=None, timeout=2400, effort=None, page=None):
         cmd = [CLAUDE, "-p", "--safe-mode", "--strict-mcp-config", "--disable-slash-commands", "--model", model, "--tools", tools,
@@ -140,11 +143,12 @@ class Jobs:
         """One turn. Returns the words and the session, so a second turn can go to the same reader.
         `fixed` {name: text}: long passages that are the same for many jobs. They stand in the system prompt, where the service keeps them between two jobs, and the message only points there."""
         with LOCK:
-            self.count += 1
+            self.count += 1; mine = self.count
             if self.limit and self.count > self.limit:
                 raise Limit(f"The batch reached its limit of {self.limit} jobs. Start the same command again to go on, or set max_jobs in batch.json", "jobs")
         t0, model = time.time(), self.models.get(role) or self.models.get(role.split()[0]) or self.models[kind]  # a job's own name wins over its kind
         folder = Path(folder) if folder else HOME / "runs"; page = None
+        if kind == "reader" and tools and resume is None and self.told: prompt = self.told(role, film) + prompt  # a reader with pictures before them, at their first turn
         if fixed:
             for name, text in fixed.items():
                 prompt = prompt.replace(text, f"(This part stands in your standing instructions, under \"{name}\". It holds word for word.)", 1)
@@ -168,6 +172,9 @@ class Jobs:
         except Killed:  # not one word, not even an error: the job was ended from outside (the app restarted, the computer woke up). It is asked once more, a film is not lost for it
             time.sleep(PAUSE); data = patient()
         use = data.get("usage", {})
+        if getattr(self, "keep", None):  # switch "keep_turns": what the job was given and what it answered, so a lighter way of asking can be tried on the same turn
+            self.keep.mkdir(parents=True, exist_ok=True); name = re.sub("[^A-Za-z0-9#,-]+", "-", f"{datetime.now():%H%M%S}-{mine:05d}-{role}-{film}")[:120]
+            (self.keep / (name + ".json")).write_text(json.dumps(dict(role=role, film=film, model=model, kind=kind, tools=tools, blind=blind, resumed=bool(resume), fixed=sorted(fixed or {}), prompt=prompt, answer=str(data.get("result") or "")), ensure_ascii=False, indent=1), encoding="utf-8")
         line = dict(when=datetime.now().isoformat(timespec="seconds"), role=role, film=film, model=model, seconds=round(time.time() - t0),
                     tokens_in=use.get("input_tokens", 0) + use.get("cache_creation_input_tokens", 0), tokens_cached=use.get("cache_read_input_tokens", 0),
                     tokens_out=use.get("output_tokens", 0), turns=data.get("num_turns", 1), **({"effort": effort} if effort else {}))
@@ -229,6 +236,8 @@ def world_of(world):
     """What the writers are told a story can be shot with. A film made from pictures is not held to a stage's cast and props."""
     if not world:
         return ""
+    if world.startswith("THE WORLD THESE VIDEOS WILL BE SHOT IN"):  # not built yet: the list every story of the format is written for (batch_cast.py)
+        return "\n" + world + "\n"
     return ("\nHOW THESE VIDEOS ARE MADE\n" + world + "\n") if world.startswith("This film is made from short moving clips") else WORLD.format(world=world)
 
 
@@ -264,11 +273,22 @@ A real picture is always a thing inside the cartoon world that a character looks
 """
 
 
+POINT = """- The ONE thing this film cannot be understood without (who somebody really is, what the trick is, what has changed) never passes in a quick word. It is its own beat: the picture holds still on it, large and alone, the voice says it in plain words after a pause, and when the point is a single word, that word is also written over the picture. Decide which beat that is, and give it the most room in the film.
+"""
+SPREAD = " Where two fit your story equally well, take the one fewer films of this order end on already: ten films that all end on the same picture look like one film."
 CLIPS = """
 REAL CLIPS OF {brand} THE FILM MAY LAND ON
 {rows}
-After your last beat, code can fade over to ONE of these for about three seconds, with the name small below it: the viewer sees that the place or thing is real. No beat of yours shows a real picture at the end as well. Give its id as "lands_on". Usually a film ends on one: people like to see that the place or thing they just saw is real. It does not have to match your last picture: a sunny story may jump to the real place at night, a drawn thing to the real one in somebody's hand, a drawn screen to the real screen doing what the story turned on, a drawn wish to its real result. Take the one that is the nicest, funniest or most surprising next picture. Only a story that is clearly stronger without one leaves it empty. Never describe the clip in a beat.
+After your last beat, code can fade over to ONE of these for about three seconds, with the name small below it: the viewer sees that the place or thing is real. No beat of yours shows a real picture at the end as well. Give its id as "lands_on". Usually a film ends on one: people like to see that the place or thing they just saw is real. It does not have to match your last picture: a sunny story may jump to the real place at night, a drawn thing to the real one in somebody's hand, a drawn screen to the real screen doing what the story turned on, a drawn wish to its real result. Take the one that is the nicest, funniest or most surprising next picture.""" + SPREAD + """ Only a story that is clearly stronger without one leaves it empty. Never describe the clip in a beat.
 """
+
+
+def taken(clips, films, film):
+    """The same clips, each with how many other films of this order end on it already (26 Dec 2026: five of ten films ended on the same lawn, with seven clips to hand)."""
+    n = {}
+    for f in films:
+        if f is not film and f.get("lands_on"): n[f["lands_on"]] = n.get(f["lands_on"], 0) + 1
+    return {k: dict(c, shows=str(c["shows"]) + (f" ({n[k]} other film{'s' if n[k] > 1 else ''} of this order end{'' if n[k] > 1 else 's'} on it already)" if n.get(k) else "")) for k, c in clips.items()}
 
 
 def landings(brand, clips):
@@ -279,7 +299,11 @@ def pictures(brand, photos):
     return PHOTOS.format(brand=brand, rows="\n".join(f"- {k}: {p['shows']}" for k, p in photos.items())) if photos else ""
 
 
-def script(card, idea, brief, taste, note="", world="", lang="en", photos=None, look="bright 3D cartoon", clips=None, often="", up=None):
+LENGTH = ("The clips that work ran about {seconds} seconds, and that is about what this one should run. Every second more is drawn, spoken and checked, and a slow middle is where "
+          "viewers leave: no beat the story can do without. Longer only when the story truly cannot be told in that time. Advice, never a rule.")
+
+
+def script(card, idea, brief, taste, note="", world="", lang="en", photos=None, look="bright 3D cartoon", clips=None, often="", up=None, near=False):
     seconds = card["seconds"]; words = str(idea.get("words", "")).strip().lower()
     heard = {"none": "Nobody speaks in it: pictures, sounds and music tell it", "few": "It has only a handful of short spoken lines", "told": "A narrator tells it"}.get(words, "A narrator reads its lines")
     import batch_story
@@ -311,7 +335,7 @@ How the words are written and said:
 - When the idea's "words" says none, every "say" is empty. "written" may still hold a few words that stand over a silent picture.
 {SPOKEN if words != "none" else ""}
 Craft that usually works. It is yours to break whenever the film gets better for it: a surprising script beats an obedient one.
-- The clips that work ran about {seconds} seconds. That is only what others did: this story takes the time it needs, shorter or longer.
+- {LENGTH.format(seconds=seconds) if near else f"The clips that work ran about {seconds} seconds. That is only what others did: this story takes the time it needs, shorter or longer."}
 - Begin in the middle of it: who wants what{", and what stops them," if idea.get("danger") else ""} is clear in the first seconds. No introduction, no explaining the product.
 - The viewer never reads this script. Nothing you call a thing in "show" reaches them: only what it looks like, what is written in the picture and what is said. So go through your main figures and things one by one: would somebody know who or what it is at its first appearance? If not, show it in a way everybody knows, write its name on it or over the picture ("written"), or let the voice name it. The same for WHY something happens: the cause is seen or said right before its result.
 - A question to the viewer is one short plain sentence with the choices named the way people talk, and the choices are seen while it is asked. No riddle in the first seconds.
@@ -325,7 +349,7 @@ Craft that usually works. It is yours to break whenever the film gets better for
 - Each beat is one clear picture. Say what is SEEN in "show": who does what to what, and the result.
 - Name the time of day in the first beat's "show", and again where it changes.
 - The line that surprises or lands the joke is its own beat with "feel":"surprise", said the way a person says it when surprised. The voice pauses before it.
-- The place or product does its job from the idea ("brand_job") and is seen clearly while it does.
+{POINT}- The place or product does its job from the idea ("brand_job") and is seen clearly while it does.
 
 Shape: {{"title":"working title","hook":"why someone stops scrolling","name_on":"the object that carries the brand name and in which beat","facts":["ids of the true things shown"],{up.TOUCHED if up else ""}{'"lands_on":"id of a real clip, or empty","lands_why":"in a few words, why this one or none",' if clips else ""}"beats":[{{"say":"the narrator's line, or empty for a silent beat",{'"voice":"the same line in Devanagari",' if lang == "hi" else ""}"show":"what is seen","written":"words over a silent picture, or empty","feel":"plain, turn or surprise","seconds":0}}]{', "answered":[{"remark":"in a few words","answer":"what you changed, or why not"}]' if note else ""}}}
 "seconds" is only for a silent beat: how long it holds, as short or as long as the moment needs; leave it 0 when there is a line."""
@@ -400,7 +424,18 @@ What they saw and said:
 Find the cause behind each remark and change scene.tsx and cues.json so the film gets better. Something broken is always mended. Everything else is advice, and advice is followed unless you have a better reason: what was not understood gets clearer, what was dull gets shorter or livelier, what looked wrong gets right. A remark that starts with "Said again by another viewer" came from two strangers or came back after a mending: a patch will not do, that moment goes or is shown in another way. Do it all in this one go. Touch only the moments behind the remarks: every other second stays frame for frame as it is, because each redraw of something that worked has brought new faults. The timing is yours: stretch what went by too fast, cut what drags (spoken words keep their place), and when the whole length changes write it as "frames" into frames.json. Update "look" there so the changed moments are shown. Then answer with one line for EACH remark: what you did about it, or why you left it."""
 
 
-def look_again(clips, buttons, real=""):
+def styled(row, lead="bright 3D cartoon, shown in a look of its own: "):
+    """How whoever writes a script or a shot list is told a look of the three.js sheet: what it looks like, and what it cannot show, so no story leans on that."""
+    return (lead + row["seen"] + (". " + row["writer"].rstrip(".") if row.get("writer") else "")) if row else ""
+
+
+def unstyled(row):
+    """For whoever mends a film that is shown in a look: the remarks are about the film in its look, the frames on the desk are drawn without it."""
+    return (f"\n\nMIND: viewers saw the finished film in a look of its own ({row['seen']}). The frames you look at are drawn without that look, so that the staging can be judged. "
+            "A remark about what could not be seen, read or told apart is cured in the staging (larger, nearer, longer, apart from what lies behind it), never by changing what looks right in your frames.") if row else ""
+
+
+def look_again(clips, buttons, real="", styled=False):
     """The second look at the same film, as slow as the viewer likes: what is wrong in the picture, and what may never be shown."""
     return f"""Now you may look again, as slowly as you like. {', '.join(clips)} hold the same video with two frames a second.{(" " + ', '.join(buttons) + " show some of its frames with the app's buttons shaded in red.") if buttons else ""} Answer the second question before you open anything.
 
@@ -417,7 +452,7 @@ For the next six, answer "no", or say WHAT you saw and at WHICH second. Never a 
 - money_or_link: a money amount (not when the product itself is about money and it is only an everyday sum in the story), a web address or a line telling you to download or buy.
 - words_cut: a caption that is cut off at the edge of the picture, hidden behind something, under the red shade, or lying over a face. Only those words.
 - name_lost: "no" when the name of the brand could be read whole at one moment at least. Otherwise what was always in its way.
-{('- place: real-place.jpg is a real photo (' + real + '). Compare the place or thing drawn in the video with it. "no" when the drawn one could be the same one, simplified. Otherwise what a visitor who knows the real one would notice at once: for a place another kind of building, other main colours, another landscape (the number of floors does not matter); for a product another shape, other main colours, another label.' + chr(10)) if real else ''}
+{('- place: real-place.jpg is a real photo (' + real + '). Compare the place or thing drawn in the video with it. ' + ('The video is drawn in a style of its own on purpose: leave its colours and the way things are drawn out of this, and compare only what kind of place or thing it is and its shape. ' if styled else '') + '"no" when the drawn one could be the same one, simplified. Otherwise what a visitor who knows the real one would notice at once: for a place another kind of building, other main colours, another landscape (the number of floors does not matter); for a product another shape, other main colours, another label.' + chr(10)) if real else ''}
 Shape: {{"watched":"yes or no","remembered":"","too_fast":"no","only_words":"no","knows_kind":"","faults":[{{"second":0,"what":"","how_bad":"must or minor"}}],"child":"no","robot":"no","other_brand":"no","money_or_link":"no","words_cut":"no","name_lost":"no"{', "place":"no, or what is different"' if real else ''}}}"""
 
 

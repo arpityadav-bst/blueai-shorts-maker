@@ -1,4 +1,5 @@
 """A remark as a record: what is read out of its words, and that the words themselves never change. No provider, player, video or real state."""
+import safe
 import json, sys, unittest
 
 from pathlib import Path

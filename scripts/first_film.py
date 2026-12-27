@@ -1,5 +1,5 @@
 """The film a setup ends with: ten seconds of the kit's own example scene with the free voice and real sounds, so the renderer, the voice, the sounds and the
-encoder are proven in one go. Beside it one frame in every three.js look, which the art style sheet of the first order shows.
+encoder are proven in one go. Beside it two frames of the scene in the high fidelity grade, which the art style sheet of the first order shows (the looks of three.js have a sheet of their own: references/looks/threejs).
 
   python -B -X utf8 scripts/first_film.py      makes state/first-film/first-film.mp4 and the frames in state/looks. Downloads nothing"""
 import json, os, shutil, sys, tempfile, time
@@ -27,7 +27,7 @@ def make(out=None, looks=None):
         def staged(look):
             builds.append(f"{KEY}-{look or 'high'}-{os.getpid()}"); return F.stage(room / "brief.json", KEY, builds[-1], frames, scene, CUES, wav, look=look)
         folder = staged(""); video = F.film(folder, KEY, frames, out / f"{KEY}.mp4")
-        for look in ("high", *core.LOOKS):  # "high": the scene as it is, in the high fidelity grade
+        for look in ("high",):  # the scene as it is, in the high fidelity grade. The looks of three.js have their own sheet (references/looks/threejs)
             if any(looks.glob(f"{look}-*.jpg")): continue
             if look != "high": folder = staged(look)
             F.bare(folder, KEY, MOMENTS, room)
@@ -35,7 +35,7 @@ def make(out=None, looks=None):
         return dict(film=str(video), seconds=round(frames / F.FPS, 1), looks=sorted({p.name.rpartition("-")[0] for p in looks.glob("*-*.jpg")}), took=f"{time.time() - began:.0f} seconds")
     finally:
         shutil.rmtree(room, ignore_errors=True)
-        for name in builds: shutil.rmtree(F.studio.RUNTIME / "v3-local" / name, ignore_errors=True)
+        for name in builds: F.studio.drop(F.studio.RUNTIME / "v3-local" / name)
 
 
 if __name__ == "__main__":

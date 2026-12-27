@@ -14,7 +14,7 @@ class Switches(unittest.TestCase):
         for cfg in (None, {}, dict(voice="x"), dict(build={}), dict(build=None)):
             got = core.switches(cfg)
             self.assertEqual(got, dict(eyes=False, life=0, look3d="", landing="today", upstream=False, route=False, short_check=False, batch_draw=0, eager_read=False,
-                                       wait_on_limit=False, new_line=False, rescue_voice=False, drop_beat=False, readers=[]))
+                                       wait_on_limit=False, new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, cast_check=False, heard_once=False, length_advice=False, keep_turns=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, light=False, readers=[]))
             self.assertFalse([r for r in core.READERS if r in got["readers"]])
         core.switches({})["readers"].append("seats"); self.assertEqual(core.switches({})["readers"], [], "one run never switches a reader on for the next")
 
@@ -22,7 +22,7 @@ class Switches(unittest.TestCase):
         got = core.switches(dict(build=dict(life=.5, look3d="clay", landing="lead", eyes=True, readers=["seats", "digest"])))
         self.assertEqual((got["life"], got["look3d"], got["landing"], got["eyes"], got["route"], got["readers"]), (.5, "clay", "lead", True, False, ["seats", "digest"]))
         for wrong, why in ((dict(lifes=1), "lifes"), (dict(eyes="yes"), "eyes"), (dict(eyes=1), "eyes"), (dict(life=True), "life"), (dict(life=-1), "life"), (dict(batch_draw=1.5), "batch_draw"),
-                           (dict(landing="later"), "landing"), (dict(look3d="lowpoly"), "look3d"), (dict(readers=["nobody"]), "nobody"), (dict(readers="seats"), "readers"), (["eyes"], "block")):
+                           (dict(landing="later"), "landing"), (dict(look3d="plasticine"), "look3d"), (dict(readers=["nobody"]), "nobody"), (dict(readers="seats"), "readers"), (["eyes"], "block")):
             with self.assertRaisesRegex(ValueError, why): core.switches(dict(build=wrong))
 
     def test_the_file_with_the_defaults_for_new_runs_can_be_read(self):
@@ -50,7 +50,9 @@ class NewRun(support.Base):
 class Looks(support.Base):
     def test_every_look_offered_is_one_the_kit_can_draw_and_the_other_way_round(self):
         kit = (Path(core.__file__).resolve().parents[1] / "studio-kit/src/looks.tsx").read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r"^  (\w+): \{ rough", kit, re.M), list(core.LOOKS))
+        table = kit[kit.index("const LOOKS: Record<string, Look> = {"):kit.index("let look: Look | undefined")]
+        self.assertEqual(re.findall(r"^  (\w+): ", table, re.M), list(core.LOOKS))
+        self.assertEqual(list(core.LOOKS), [*core.DRAWN, *core.OLD_LOOKS]); self.assertLessEqual(set(core.READY), set(core.DRAWN))
 
     def test_a_look_from_the_brands_notes_keeps_the_defaults_beside_it(self):
         home = self.d.parents[1]; ships = home / "defaults.json"; support.put(ships, dict(life=1, eyes=True)); folder = home / "runs/noted"

@@ -1,4 +1,5 @@
 """One big round, then one quick check (scripts/batch_round.py). No provider, no render."""
+import safe
 import json, sys, threading, unittest
 sys.dont_write_bytecode = True
 from pathlib import Path
@@ -77,13 +78,15 @@ class Round(unittest.TestCase):
 
     def test_strangers_look_at_stills_without_words_before_anything_is_rendered(self):
         b = Desk(self.home, {"eyes": dict(opened="yes", pictures={"2.0s": dict(see="a snake")}), "eyes marker": dict(faults=[dict(second=2.0, meant="a rope", taken_for="a snake", people=2), dict(second=1, taken_for=""), 7])})
-        with patch.object(F, "bare", lambda *a: ["still-1.jpg"]):
+        asked = []
+        with patch.object(F, "bare", lambda *a, **how: asked.append(how) or ["still-1.jpg"]):
             got = R.eyes(b, self.film, self.home, 150, BEATS)
             self.assertEqual(got, ["at 2.0 s: a snake (it should be: a rope) Both of them."]); self.assertEqual([r for r, _ in b.asked], ["eyes", "eyes", "eyes marker"])
             self.assertNotIn("A man ties a rope", b.asked[0][1], "who looks is told nothing"); self.assertIn("still-1.jpg", b.asked[0][1]); self.assertIn('"Now"', b.asked[-1][1])
             b.answers["eyes"] = J.Fault("nobody"); self.assertEqual(R.eyes(b, self.film, self.home, 150, BEATS), []); self.assertIn("goes on", b.notes[-1][1]["fault"])
             b.answers["eyes"] = J.Limit("enough")
             with self.assertRaises(J.Limit): R.eyes(b, self.film, self.home, 150, BEATS)
+        self.assertTrue(asked and all(how == dict(plain=True) for how in asked), "who says what each thing is sees the setting as it was made, not through the film's look")
         at = R.moments(BEATS, 150); self.assertTrue(all(0 <= x < 150 for x in at) and len(at) == 4); self.assertEqual(len(R.moments([dict(start_s=i, end_s=i + 1) for i in range(60)], 1800)), 32)
         self.assertEqual(R.stood_out([]), "")
 

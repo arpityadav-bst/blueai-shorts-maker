@@ -55,7 +55,7 @@ def narrator(folder, plan):
 
 def make(name, slot, kind):
     run = core.Run(name, snapshot=True); workspace(run); folder = run.folder(slot); out = folder / ".sheets" / kind
-    shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+    core.clear(out); out.mkdir(parents=True)
     plan = core.read(folder / "plan.json"); blocked = production.ui_profile(run, run.slots[slot]["platform"])["blocked"]
     info, payload = production.package(run, slot); cues = payload[2]
     heard = "\n".join(f"{c[1]:.2f} s: {c[0]}" for c in cues["cues"])

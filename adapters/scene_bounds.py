@@ -58,7 +58,7 @@ def main():
         core.check(out.returncode == 0, "Measure failed. " + out.stderr[-900:])
         rows = json.loads(out.stdout.strip().splitlines()[-1])
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        studio.drop(folder)
     plan = core.read(run.root / a.slot / "plan.json"); box = lambda t: [round(float(v) / s, 6) for v, s in zip(t.split(","), (1080, 1920, 1080, 1920))]
     late = {int(k): box(v) for k, v in (x.split(":") for x in a.late)}
     for i, beat in enumerate(plan["beats"], 1):

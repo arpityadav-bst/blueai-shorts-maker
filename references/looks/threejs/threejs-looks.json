@@ -1,0 +1,270 @@
+{
+ "sheet": "threejs-looks-catalog.jpg",
+ "layout": {
+  "cols": 6,
+  "tile": [
+   720,
+   1280
+  ],
+  "gap": 16,
+  "head": 150
+ },
+ "looks": [
+  {
+   "number": 1,
+   "id": "pbr",
+   "name": "Pristine PBR",
+   "how": "the setting's own materials made smooth and glossy, more reflections, no outlines",
+   "picture": "01-pbr.jpg",
+   "seen": "smooth and glossy like vinyl toys, clean and bright, no outlines",
+   "ready": true,
+   "know": "The same look the kit drew as `pristine` before the catalogue.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 2,
+   "id": "lowpoly",
+   "name": "Low poly",
+   "how": "every shape rebuilt from few corners, flat faces",
+   "picture": "02-lowpoly.jpg",
+   "seen": "everything is built from few flat faces, like folded shapes",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 3,
+   "id": "toon",
+   "name": "Toon cel + outline",
+   "how": "light in three steps (MeshToonMaterial), the kit's dark outlines",
+   "picture": "03-toon.jpg",
+   "seen": "cartoon colours in three steps of light, with dark outlines",
+   "ready": true,
+   "know": "Three steps of light on the kit's own outlined shapes. No look at all (the setting as it was made) is close to it, and softer.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 4,
+   "id": "gooch",
+   "name": "Gooch technical",
+   "how": "cool-to-warm shading by the way a surface faces, dark lines where depth or facing jumps",
+   "picture": "04-gooch.jpg",
+   "seen": "a technical drawing: shapes shaded from blue to yellow, thin dark lines round everything",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 5,
+   "id": "voxel",
+   "name": "Voxel",
+   "how": "every thing in the picture rebuilt from cubes on one grid of the world, frame by frame",
+   "picture": "05-voxel.jpg",
+   "seen": "everything is built from small cubes, like a block game",
+   "ready": true,
+   "know": "A face smaller than a few cubes loses its expression: best for stories told with bodies and things.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "A small face does not show a feeling in this look: tell feelings with the whole body, large and clear. Small writing on a thing cannot be read."
+  },
+  {
+   "number": 6,
+   "id": "velvet",
+   "name": "Velvet / felt",
+   "how": "a dull cloth material with a bright fuzzy rim, fine fluff that sits on the thing",
+   "picture": "06-velvet.jpg",
+   "seen": "everything is soft felt with a fuzzy bright rim",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 7,
+   "id": "paper",
+   "name": "Paper craft",
+   "how": "few corners, flat faces, paler colours, fold lines where two faces meet, paper grain",
+   "picture": "07-paper.jpg",
+   "seen": "everything is folded from pale paper with flat faces",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 8,
+   "id": "iso",
+   "name": "Isometric tri-tone",
+   "how": "the shot's own camera without perspective, shade picked by which way a face points, no shadows",
+   "picture": "08-iso.jpg",
+   "seen": "no perspective, as in a strategy game: what is far is as large as what is near, flat shades and no shadows",
+   "ready": false,
+   "know": "It keeps each shot's own camera and takes the perspective out: it is not one fixed view from above as in the sample.",
+   "why_not": "the kit frames and checks every shot with perspective; drawn without it, whatever stands nearer or farther than the main thing sits elsewhere and at another size, so a face can end up under the app's buttons while the check says it is clear"
+  },
+  {
+   "number": 9,
+   "id": "flat",
+   "name": "Flat vector",
+   "how": "colours without light, patterns as one colour, shadow shapes on what faces up",
+   "picture": "09-flat.jpg",
+   "seen": "flat clean colours with no shading, like a vector drawing",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 10,
+   "id": "ps1",
+   "name": "PS1 retro",
+   "how": "corners snapped to a coarse grid, few corners, 180 x 320 picture, 16 steps a colour with dither",
+   "picture": "10-ps1.jpg",
+   "seen": "an old game console: coarse picture, rough shapes that wobble a little",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "The picture is coarse in this look: small writing on a thing cannot be read."
+  },
+  {
+   "number": 11,
+   "id": "moebius",
+   "name": "Moebius comic",
+   "how": "Sobel-style edges with hand wobble, flat colour, hatched shadows",
+   "picture": "11-moebius.jpg",
+   "seen": "a comic drawing: flat colours, ink lines, shadows drawn as hatching",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2
+  },
+  {
+   "number": 12,
+   "id": "sketch",
+   "name": "Pencil sketch",
+   "how": "four layers of noise strokes chosen by tone, on paper",
+   "picture": "12-sketch.jpg",
+   "seen": "a grey pencil drawing on paper, no colour, the strokes are drawn anew a few times a second",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2,
+   "writer": "There is no colour in this look: nothing in the story may be told apart, found or understood by its colour alone."
+  },
+  {
+   "number": 13,
+   "id": "dither",
+   "name": "1-bit dither",
+   "how": "8x8 Bayer matrix threshold, two colours only",
+   "picture": "13-dither.jpg",
+   "seen": "only two colours, dark and cream, shades made from dot patterns",
+   "ready": true,
+   "know": "A small face loses its expression.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "There is no colour in this look: nothing in the story may be told apart, found or understood by its colour alone. A small face does not show a feeling in this look: tell feelings with the whole body, large and clear."
+  },
+  {
+   "number": 14,
+   "id": "pixel",
+   "name": "Pixel art",
+   "how": "90 x 160 cells, 9 steps a colour with ordered dither, dark outline",
+   "picture": "14-pixel.jpg",
+   "seen": "pixel art: large square pixels and few colours",
+   "ready": true,
+   "know": "A small face loses its expression; the pixels crawl while the camera moves, as in every pixel film.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "A small face does not show a feeling in this look: tell feelings with the whole body, large and clear. Small writing on a thing cannot be read."
+  },
+  {
+   "number": 15,
+   "id": "watercolor",
+   "name": "Watercolour",
+   "how": "Kuwahara wash, pigment pooling at edges, paper grain, soft border",
+   "picture": "15-watercolor.jpg",
+   "seen": "painted in watercolour on paper, soft edges, a white border",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2
+  },
+  {
+   "number": 16,
+   "id": "oil",
+   "name": "Oil paint",
+   "how": "Kuwahara filter (keeps the calmest of four neighbourhoods) + canvas",
+   "picture": "16-oil.jpg",
+   "seen": "painted in oil with thick strokes on canvas",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2
+  },
+  {
+   "number": 17,
+   "id": "halftone",
+   "name": "Comic halftone",
+   "how": "cel bands, Ben-Day dots in shadow, ink lines, colour misprint",
+   "picture": "17-halftone.jpg",
+   "seen": "a printed comic: strong colours, dots in the shadows, ink lines",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 18,
+   "id": "crt",
+   "name": "CRT television",
+   "how": "barrel warp, scanlines, RGB phosphor mask, colour fringe, glow",
+   "picture": "18-crt.jpg",
+   "seen": "shown on an old television: curved screen, scan lines, dark corners",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping"
+  },
+  {
+   "number": 19,
+   "id": "engrave",
+   "name": "Engraving",
+   "how": "lines bent by the normals, thickness driven by tone, cross lines in the dark",
+   "picture": "19-engrave.jpg",
+   "seen": "an engraving: only dark green lines on paper, thick lines where it is dark",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "There is no colour in this look: nothing in the story may be told apart, found or understood by its colour alone."
+  },
+  {
+   "number": 20,
+   "id": "sumie",
+   "name": "Ink wash (sumi-e)",
+   "how": "three grey washes with noisy borders, brush line of changing width, rice paper",
+   "picture": "20-sumie.jpg",
+   "seen": "an ink painting: grey washes and brush lines on rice paper, no colour",
+   "ready": true,
+   "know": "The red seal of the sample is left out of films: a mark in the corner of every film reads as a logo.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2,
+   "writer": "There is no colour in this look: nothing in the story may be told apart, found or understood by its colour alone."
+  },
+  {
+   "number": 21,
+   "id": "chalk",
+   "name": "Chalkboard",
+   "how": "grainy edge lines and stroke fills in pastel chalk on a smudged board",
+   "picture": "21-chalk.jpg",
+   "seen": "drawn in coloured chalk on a dark green board",
+   "ready": true,
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "held": 2,
+   "writer": "Colours are faint chalk lines on a dark board in this look: nothing in the story may be told apart by its colour alone."
+  },
+  {
+   "number": 22,
+   "id": "noir",
+   "name": "Film noir",
+   "how": "stronger main light and weaker fill, black and white curve, stripes of shadow laid on the scene, grain, dark corners",
+   "picture": "22-noir.jpg",
+   "seen": "an old black and white crime film: hard light, stripes of shadow, grain",
+   "ready": true,
+   "know": "The stripes of shadow lie on the things in the scene, not on the screen, so they do not slide over people.",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "There is no colour in this look: nothing in the story may be told apart, found or understood by its colour alone."
+  },
+  {
+   "number": 23,
+   "id": "thermal",
+   "name": "Thermal camera",
+   "how": "each thing gets a warmth (the living warm, lamps hot, the rest cool), blurred, mapped to an ironbow palette",
+   "picture": "23-thermal.jpg",
+   "seen": "a heat camera: living beings glow yellow and orange, everything else is purple",
+   "ready": true,
+   "know": "It has to know who is alive: a film from a shot list knows by itself, a coded film must wrap the living in <Alive> (the batch sends it back if not).",
+   "checked": "26 Dec 2026: a finished film from a shot list (40 s, by day and at dusk, cuts, a camera that moves in) drawn whole in this look and looked at frame by frame, and 3 s of a coded film of another brand on a canvas with tone mapping",
+   "writer": "This look shows warmth, not colour: the living glow, things are dim. Nothing in the story may turn on a colour, and writing on a thing is hard to read."
+  }
+ ],
+ "about": "The looks this skill draws itself with three.js, in the order of the sheet. ready: the look was seen moving on a finished film of ours and holds; only those are offered. seen: what a viewer is told the film looks like. know: what to tell the user before they pick it. checked: on what it was seen. studio-kit/src/looks.tsx holds how each is made. held: the look holds each picture for so many frames (the kit's `every`). writer: what whoever writes the script and the shots is told, so no story leans on what the look cannot show."
+}

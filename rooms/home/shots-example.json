@@ -1,0 +1,464 @@
+{
+ "bed": [
+  [
+   "night",
+   0
+  ],
+  [
+   "warm",
+   3.4
+  ]
+ ],
+ "things": {
+  "mum": {
+   "is": "woman"
+  },
+  "son": {
+   "is": "young_man"
+  },
+  "phone": {
+   "is": "phone"
+  },
+  "bag": {
+   "is": "bag",
+   "set": {
+    "sort": "travel"
+   }
+  },
+  "door": {
+   "is": "door",
+   "set": {
+    "open": 0
+   }
+  },
+  "sign": {
+   "is": "sign"
+  },
+  "plate": {
+   "is": "plate",
+   "set": {
+    "food": "rice",
+    "left": 1
+   }
+  },
+  "product": {
+   "is": "product"
+  },
+  "photo": {
+   "is": "photo",
+   "set": {
+    "how": "read"
+   }
+  }
+ },
+ "beats": [
+  {
+   "n": 1,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "mum"
+     ],
+     "from": "left",
+     "room": 1.2
+    },
+    {
+     "t": 1.7,
+     "see": [
+      "mum.face"
+     ],
+     "from": [
+      0.25,
+      0,
+      1
+     ],
+     "lens": 26,
+     "room": 1.25,
+     "move": "push"
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "mum",
+     "at": "night_sofa_right",
+     "face": 0.15,
+     "pose": "look_phone",
+     "args": {
+      "seat": 0.46
+     },
+     "mood": "sad"
+    },
+    {
+     "t": 0,
+     "who": "phone",
+     "ride": {
+      "on": "mum",
+      "at": "held"
+     }
+    },
+    {
+     "t": 0,
+     "who": "door",
+     "at": "night_doorway"
+    },
+    {
+     "t": 2.2,
+     "who": "mum",
+     "mood": "guilty"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "son",
+      "door"
+     ],
+     "from": [
+      -0.45,
+      0.1,
+      1
+     ],
+     "room": 1.15
+    },
+    {
+     "t": 1.6,
+     "see": [
+      "mum"
+     ],
+     "from": "right",
+     "room": 1.2
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "son",
+     "at": "night_door_out",
+     "face": 0,
+     "pose": "carry_bag",
+     "mood": "calm"
+    },
+    {
+     "t": 0,
+     "who": "bag",
+     "ride": {
+      "on": "son",
+      "at": "held"
+     }
+    },
+    {
+     "t": 0.2,
+     "who": "door",
+     "set": {
+      "open": 1
+     },
+     "len": 0.5,
+     "sound": "knock",
+     "loud": 0.6
+    },
+    {
+     "t": 0.7,
+     "who": "son",
+     "go": "night_door_way",
+     "gait": "walk",
+     "len": 0.6
+    },
+    {
+     "t": 1.35,
+     "who": "son",
+     "face": -0.2,
+     "mood": "proud"
+    },
+    {
+     "t": 1.7,
+     "who": "phone",
+     "hide": true
+    },
+    {
+     "t": 1.7,
+     "who": "mum",
+     "face": 0.9,
+     "pose": "startle",
+     "args": {
+      "seat": 0.46
+     },
+     "mood": "shock",
+     "sound": "pop",
+     "loud": 0.5
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "mum",
+      "son"
+     ],
+     "from": [
+      0.35,
+      0.12,
+      1
+     ],
+     "room": 1,
+     "move": "push"
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "bag",
+     "release": "stay"
+    },
+    {
+     "t": 0,
+     "who": "bag",
+     "at": [
+      301.3,
+      0.5,
+      -0.7
+     ]
+    },
+    {
+     "t": 0,
+     "who": "son",
+     "at": [
+      300.62,
+      0,
+      0.3
+     ],
+     "face": -1.4,
+     "pose": "hug",
+     "mood": "tender"
+    },
+    {
+     "t": 0,
+     "who": "mum",
+     "at": [
+      299.4,
+      0,
+      0.3
+     ],
+     "face": 1.4,
+     "pose": "hug",
+     "mood": "bliss"
+    },
+    {
+     "t": 0.05,
+     "who": "mum",
+     "go": [
+      300.26,
+      0,
+      0.3
+     ],
+     "gait": "walk",
+     "len": 0.7,
+     "sound": "cloth",
+     "loud": 0.4
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "mum",
+      "son"
+     ],
+     "from": [
+      0,
+      0.32,
+      1
+     ],
+     "room": 1.1
+    },
+    {
+     "t": 1.6,
+     "see": [
+      "son.face",
+      "plate"
+     ],
+     "from": [
+      0.75,
+      0.25,
+      1
+     ],
+     "lens": 30,
+     "room": 1.2
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "bag",
+     "hide": true
+    },
+    {
+     "t": 0,
+     "who": "son",
+     "at": "chair_left",
+     "face": 1.57,
+     "pose": "eat",
+     "args": {
+      "seat": 0.46
+     },
+     "mood": "bliss"
+    },
+    {
+     "t": 0,
+     "who": "plate",
+     "at": "table_top_left"
+    },
+    {
+     "t": 0,
+     "who": "plate",
+     "set": {
+      "left": 0.4
+     },
+     "len": 2.5
+    },
+    {
+     "t": 0,
+     "who": "mum",
+     "at": "chair_right",
+     "face": -1.57,
+     "pose": "sit_talk",
+     "mood": "talk_happy"
+    },
+    {
+     "t": 1.6,
+     "who": "mum",
+     "pose": "sit",
+     "mood": "tender"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "mum",
+      "son",
+      "product"
+     ],
+     "from": [
+      -0.45,
+      0.25,
+      1
+     ],
+     "room": 1
+    },
+    {
+     "t": 1.4,
+     "see": [
+      "product",
+      "mum.face"
+     ],
+     "from": "left",
+     "lens": 30,
+     "room": 1.25
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "plate",
+     "hide": true
+    },
+    {
+     "t": 0,
+     "who": "product",
+     "at": "table_top"
+    },
+    {
+     "t": 0,
+     "who": "son",
+     "pose": "sit_talk",
+     "mood": "talk_happy"
+    },
+    {
+     "t": 1.4,
+     "who": "mum",
+     "mood": "laugh",
+     "sound": "ding",
+     "loud": 0.4
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "cam": [
+    {
+     "t": 0,
+     "see": [
+      "mum",
+      "son",
+      "sign"
+     ],
+     "from": "front",
+     "room": 1.12
+    }
+   ],
+   "do": [
+    {
+     "t": 0,
+     "who": "product",
+     "at": "side_table"
+    },
+    {
+     "t": 0,
+     "who": "sign",
+     "at": "wall_sign"
+    },
+    {
+     "t": 0,
+     "who": "mum",
+     "at": "sofa_left",
+     "face": 0.35,
+     "pose": "read",
+     "args": {
+      "seat": 0.46
+     },
+     "mood": "tender"
+    },
+    {
+     "t": 0,
+     "who": "photo",
+     "ride": {
+      "on": "mum",
+      "at": "held"
+     }
+    },
+    {
+     "t": 0,
+     "who": "son",
+     "at": "sofa_right",
+     "face": -0.35,
+     "pose": "sit_back",
+     "mood": "calm"
+    },
+    {
+     "t": 1.2,
+     "who": "son",
+     "mood": "laugh",
+     "pose": "laugh",
+     "args": {
+      "seat": 0.46
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 """Give a run another voice without writing anything again: the scripts stay, every line is spoken anew, the beats are timed from the new voice,
 and films that were already built are built again from the same shot list.
 
-  python -B -X utf8 scripts/batch_voice.py RUN "fal:eleven-v3:Brian" --yes "the user's words"   a paid voice through fal.ai (about 5 US cents a film: tell the user first)
+  python -B -X utf8 scripts/batch_voice.py RUN "fal:eleven-v3:Brian" --yes "the user's words"   a paid voice through fal.ai (about 10 US cents a film; the report says what it cost)
   python -B -X utf8 scripts/batch_voice.py RUN ""                         back to the free voice
   python -B -X utf8 scripts/batch_voice.py RUN VOICE --speed 1.15         how fast it is played (1.1 when left out)
   python -B -X utf8 scripts/batch_voice.py RUN VOICE --rewrite "NOTE"     every script goes back to its writer once with this note (the idea stays), and its film is made anew
@@ -51,7 +51,7 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
     core.check(not (note and act), "--rewrite sends every script back to its writer, who marks the new lines itself: leave --act out")
     paid = str(voice).startswith("fal:")
     core.check(not paid or core.agrees(yes, str(voice).rsplit(":", 1)[-1]) or not yes.strip() and cfg.get("voice") == voice and (core.agrees(cfg.get("voice_yes") or "", str(voice).rsplit(":", 1)[-1]) or order.noted(core.read(root / "brief.json").get("brand", ""), "batch").get("voice") == voice),
-               'A bought voice needs the user\'s own words choosing it and agreeing to its cost (about 5 US cents a film): --yes "their words". A yes given for another voice does not count')
+               'A bought voice needs the user\'s own words choosing it (about 10 US cents a film, said in the report, never asked about): --yes "their words". A yes given for another voice does not count')
     heard = bool(speed) or (voice or "") != (cfg.get("voice") or "")  # sounds different: no reader can say which of the two is better
     if not voice:
         cfg.pop("voice", None); cfg.pop("voice_yes", None)

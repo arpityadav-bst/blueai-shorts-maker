@@ -19,6 +19,8 @@ You write three files in this folder: `scene.tsx`, `cues.json`, `frames.json`. N
   - `camAt(frame)`: the camera at that frame (`Cam` from `./core`).
   - `spots(frame)`: the things the viewer must see at that frame, at least one for every frame: `{ id, kind: "action" | "face" | "product", c: [x, y, z], w, h }` (centre, width and height in world units). They are measured against the app's buttons.
 
+- Wrap every living being (a person, an animal) in `<Alive>` from `./core`: `<Alive><Papa pose={...} /></Alive>`. It changes nothing in the picture. A look that tells the living from things needs it, and a film ordered as a heat camera picture, or with shade and shine laid over it (`light`), is sent back without it.
+
 ## Where things may sit
 
 - The app covers the top strip, the bottom quarter and the right edge of the lower half with its own buttons and text. Faces, hands and the action stay in the middle. The measured faults you get back name the frames and the pixels.

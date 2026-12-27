@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import shutil
 import tempfile
 import re
 import sys
@@ -20,6 +21,17 @@ PLATFORMS = {"youtube": "yt", "instagram": "ig", "tiktok": "tt"}
 MODES = {"fresh", "saved", "reference", "campaign", "campaign+saved", "campaign+fresh"}
 STAGES = ("scout", "ideas", "production")
 brand.source_id = lru_cache(maxsize=1)(brand.source_id)
+
+
+def clear(folder):
+    """Takes away a folder that another part of the program handed over: a working folder of one film or of one setting, or one in the computer's own temporary place. Everything else is refused, whatever was handed over:
+    the skill, any part of it, a whole run, finished films, the notes and records in state/, the brand part beside the skill, the folder the program runs in, and all that holds one of these.
+    On 27 Dec 2026 a clean up was handed "." and emptied the whole skill."""
+    spot, skill, bi, here, temp = Path(folder).resolve(), Path(__file__).resolve().parents[1], Path(BI).resolve(), Path.cwd().resolve(), Path(tempfile.gettempdir()).resolve(); runs, stages = (skill / "runs").resolve(), (skill / "state/stages").resolve()  # either may be a link to another drive
+    run, setting = (spot.relative_to(x).parts if x in spot.parents else () for x in (runs, stages)); film = len(run) == 3 and (run[1] == "bought" or re.fullmatch("[a-z]{2}-[0-9]+", run[2]))  # every version of a film, or its paid clips
+    ours = len(run) > 2 and run[1] != "films" and not film or len(setting) > 2 or len(setting) == 2 and setting[1].endswith(".part") or skill not in spot.parents and temp in spot.parents and bi not in spot.parents
+    if not ours or any(spot == x or spot in x.parents for x in (skill, bi, here, temp, runs, stages)): raise ValueError(f"This folder is never removed by a clean up: {spot}")
+    shutil.rmtree(folder, ignore_errors=True)
 
 
 def positive(n):
@@ -153,11 +165,26 @@ class Run:
 # ---- what a run switches on. Everything is off for a run that says nothing, for ever: films made before stay what they were.
 # What new runs start with stands in references/build-defaults.json: an order writes it into the run it creates.
 SWITCHES = dict(eyes=False, life=0, look3d="", landing="today", upstream=False, route=False, short_check=False, batch_draw=0, eager_read=False, wait_on_limit=False,
-                new_line=False, rescue_voice=False, drop_beat=False, readers=[])
+                new_line=False, rescue_voice=False, drop_beat=False, voice_once=False, stage_first=False, cast_plan=False, own_pace=False, ideas_wide=False, stage_stock=False, starter=False, one_look=False, heard_once=False, length_advice=False, keep_turns=False, cast_check=False, remark_ledger=False, touched_beats=False, lean_checks=False, view_gate=False, cure_check=False, named_beats=False, pace=False, light=False, readers=[])
 READERS = ("sayback", "promise", "seats", "mute_retell", "join_viewer", "board_parade", "pickers3", "digest", "meaning", "clip_viewer", "title_again", "card_viewer", "clip_rank", "cause_label")
 LANDINGS = ("today", "lead", "none")
-# The looks the skill draws besides its own toon, with what they are: only those two blind viewers passed. studio-kit/src/looks.tsx holds how each is made.
-LOOKS = dict(clay="like clay figures in a stop motion film: soft, matt, pressed by hand, moved on every second picture", pristine="smooth and glossy like vinyl toys: clean, bright, no outlines")
+# The looks the skill draws with three.js: the 23 of the catalogue, in its order (references/looks/threejs, DRAWN: id to its row). studio-kit/src/looks.tsx holds how each is made.
+# READY: the ones that were seen moving on a finished film and hold. Only those are offered and may be chosen for a new order.
+# OLD_LOOKS are from before the catalogue: still drawn, so films made in them stay what they were, never offered. No look3d at all is the setting as it was made.
+CATALOGUE = Path(__file__).resolve().parents[1] / "references/looks/threejs/threejs-looks.json"
+DRAWN = {r["id"]: r for r in json.loads(CATALOGUE.read_text(encoding="utf-8"))["looks"]}
+OLD_LOOKS = dict(clay="like clay figures in a stop motion film: soft, matt, pressed by hand, moved on every second picture", pristine="smooth and glossy like vinyl toys: clean, bright, no outlines")
+LOOKS = {**{k: r["seen"] for k, r in DRAWN.items()}, **OLD_LOOKS}
+READY = [k for k, r in DRAWN.items() if r.get("ready")]
+# OWN_FRAME: the looks that draw the frame themselves (every row of the kit's table with a `plan`; pbr only changes lights and materials). Stills drawn to check the staging leave such a look off,
+# so a picture of the finished film and a still of its staging can never be held against each other. HELD: the looks that hold each picture for so many frames.
+OWN_FRAME = [k for k in DRAWN if k != "pbr"]
+HELD = {k: int(r["held"]) for k, r in DRAWN.items() if r.get("held")}
+
+
+def look_of(film):
+    """The look of the three.js sheet a film is drawn in, as its row, or None for a film drawn as its setting was made (or in a look from before the sheet)."""
+    return DRAWN.get(str(((film or {}).get("dress") or {}).get("look3d") or ""))
 NEW_RUNS = Path(__file__).resolve().parents[1] / "references/build-defaults.json"  # ships with the skill
 
 
@@ -175,7 +202,7 @@ def switches(cfg):
     out = {**SWITCHES, **said, "readers": list(said.get("readers") or [])}
     check(type(out["batch_draw"]) is int, 'batch.json: "build" says batch_draw: it takes a whole number')
     check(out["landing"] in LANDINGS, f'batch.json: "build" says landing: {out["landing"]!r}. There are: {", ".join(LANDINGS)}')
-    check(out["look3d"] in ("", "toon", *LOOKS), f'batch.json: "build" says look3d: {out["look3d"]!r}. There are: {", ".join(("toon", *LOOKS))}')
+    check(out["look3d"] in ("", *LOOKS), f'batch.json: "build" says look3d: {out["look3d"]!r}. There are: {", ".join(LOOKS)}')
     strange = [str(x) for x in out["readers"] if x not in READERS]
     check(not strange, f'batch.json: "build" names readers nobody knows: {", ".join(strange)}. There are: {", ".join(READERS)}')
     return out

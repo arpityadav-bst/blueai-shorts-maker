@@ -25,14 +25,14 @@ class Loopholes(unittest.TestCase):
     def test_a_worse_mending_does_not_win_because_fewer_people_watched_it(self):
         old = dict(video="1.film", found=[], sent=True, viewers=3); new = dict(video="2.film", found=["Picture fault at 1 s: a", "Picture fault at 2 s: b"], sent=False, viewers=1)
         for v in (old, new): (self.home / v["video"]).write_bytes(b"x")
-        b = NS(folder=lambda film: self.home); asked = []
+        b = NS(folder=lambda film: self.home, jobs=None, note=lambda *a, **k: None, save=lambda: None); asked = []
         def look(batch, film, a, z): asked.append((a["video"], z["video"])); return a
         with patch.object(V, "side_by_side", look):
             self.assertIs(V.chosen(b, dict(seen=[old, new])), old); self.assertEqual(asked, [("1.film", "2.film")])
             self.assertIs(V.chosen(b, dict(seen=[dict(old, found=["Never allowed, x: y"]), new])), new, "a broken one never comes back")
             good = dict(new, found=[], sent=True); self.assertIs(V.chosen(b, dict(seen=[old, good])), good, "nothing left to say: no comparing needed")
         self.assertEqual(len(asked), 1); (self.home / "3.film").write_bytes(b"x")
-        with patch.object(V, "side_by_side", lambda batch, film, a, z: a):
+        with patch.object(V, "side_by_side", lambda batch, film, a, z: a), patch("batch_ask.still", lambda *a, **k: ([], True)):  # the first drawing was looked at for what broke the newest, and does not hold it
             self.assertIs(V.chosen(b, dict(seen=[dict(old, found=["The viewer: x"]), new, dict(new, video="3.film")]))["video"], "1.film", "the first version is never out of the race")
             self.assertEqual(V.chosen(b, dict(seen=[dict(old, found=["The viewer: x"]), new, dict(new, video="3.film", found=["Never allowed, x: y"])]))["video"], "1.film", "also when the newest one is broken")
 

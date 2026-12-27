@@ -117,8 +117,11 @@ def maker(B):
 def form(B):
     """What the clip writer is asked for besides, when this maker has a way of its own."""
     row = maker(B); tell = (row or {}).get("tell")
-    return "" if not tell else (f'\nThese clips are made with {row["name"]}. It wants to be told in this order: {tell["order"]}. So give two more things for every beat: "camera": the shot size, where the camera stands and at most one slow move, '
-                                f'in 5 to 15 words; "light": where the light comes from and what it is like, in 3 to 12 words. "motion" then holds only who does what.')
+    if not tell: return ""
+    return (f'\nThese clips are made with {row["name"]}. It wants to be told in this order: {tell["order"]}. So direct every beat like a film, with four more things: "camera": the shot size, the angle and the height of the camera, '
+            f'the lens (wide, standard or long) and at most one slow move, in 6 to 20 words' + (f', in the words this maker follows ({tell["camera_words"]})' if tell.get("camera_words") else "")
+            + '; "light": where the light comes from, its colour and how hard or soft it is, in 3 to 12 words; "near": one thing close to the lens that gives the picture depth, or empty; "pace": how fast the moment is, and whether it holds '
+            'still before something happens, in 2 to 8 words. "motion" then holds only who does what, and "sound" names every sound of the action, the quiet before a hit too.')
 
 
 def words(B, shot, kit, motion, usual):
@@ -128,15 +131,17 @@ def words(B, shot, kit, motion, usual):
     who = ", ".join(shot["who"]) if shot.get("who") else ""
     where = f"The place: {kit['place'][:260]}" if shot.get("at_place", True) else ""
     sound = ", ".join(str(s[0]) for s in shot.get("sound") or [])
-    parts = [shot.get("camera"), who and f"In the shot: {who}", motion, where, shot.get("light") and f"Light: {shot['light']}", f"Look: {kit['look']}", sound and f"Sounds of the action: {sound}",
-             tell["same"], "The same people, nobody new, nobody's lips move as if speaking. No cut, no writing appears", tell["silent"]]
+    have = dict(camera=shot.get("camera"), near=shot.get("near") and f"Close to the lens: {shot['near']}", who=who and f"In the shot: {who}", motion=motion, pace=shot.get("pace") and f"Pace: {shot['pace']}", place=where,
+                light=shot.get("light") and f"Light: {shot['light']}", look=f"Look: {kit['look']}", sound=sound and f"Sounds of the action: {sound}")
+    order = [k for k in tell.get("parts") or ("camera", "near", "who", "motion", "pace", "place", "light", "look", "sound") if k in have]  # the maker's own order where its guide gives one
+    parts = [have[k] for k in order + [k for k in have if k not in order]] + [tell["same"], "The same people, nobody new, nobody's lips move as if speaking. No cut, no writing appears", tell["silent"]]  # what must not appear stands last and stays short: these makers have no field for it
     return "\n".join(str(p).strip().rstrip(".") + "." for p in parts if p)
 
 
 def with_sheets(B, kit):
     """How this maker takes the sheets instead of a first picture, for whoever makes the clip by hand."""
     tell = (maker(B) or {}).get("tell")
-    return "" if not tell else "\n\nMade from the sheets instead of a first picture: " + " ".join(tell["reference"].format(n=n, what=what) for n, what in ((1, "the faces, hair and clothes of the people"), (2, "the place")))
+    return "" if not tell or not tell.get("reference") else "\n\nMade from the sheets instead of a first picture: " + " ".join(tell["reference"].format(n=n, what=what) for n, what in ((1, "the faces, hair and clothes of the people"), (2, "the place")))
 
 
 # ---- every clip is seen before it is joined
@@ -156,7 +161,7 @@ Shape: {{"ok":"yes","problem":""}}"""
 def look(B, desk, home, kit, script, shots, n, clip, real=None, lifelike=False, things=None):
     """What a blind viewer finds wrong with one clip, or nothing. They get eight moments of it beside the sheets, and the real photo when the film claims to be filmed."""
     import fal_media as M, media_sheets
-    room = Path(desk) / f"clip-{n:02d}"; shutil.rmtree(room, ignore_errors=True); room.mkdir(parents=True)
+    room = Path(desk) / f"clip-{n:02d}"; core.clear(room); room.mkdir(parents=True)
     try:
         long = M.shape(clip)[2]; rows = []
         for i in range(8):
@@ -174,5 +179,5 @@ def look(B, desk, home, kit, script, shots, n, clip, real=None, lifelike=False, 
                           truth="\n- the place or product is finer, larger or richer than on real.jpg: it must be the same thing, not a better one" if hold else ""), ["ok"], kind="reader", folder=room, tools="Read", blind=True)
         return "" if J.yes(said["ok"]) else str(said.get("problem") or "it does not fit the film")[:240]
     finally:
-        shutil.rmtree(room, ignore_errors=True)
+        core.clear(room)
 

@@ -11,7 +11,7 @@ Nothing here knows any brand, format or film."""
 import re
 from datetime import date
 from pathlib import Path
-import core, batch_jobs as J, batch_landing as L, batch_remarks as M
+import core, batch_guard, batch_jobs as J, batch_landing as L, batch_remarks as M
 
 CAUSES = ("join", "caption", "length", "figures", "staging")
 TURNS = dict(hold=1, line=1, length=1, join=1)
@@ -23,6 +23,10 @@ GONE = re.compile(r"\bgone before\b|\b(could not|couldn't|did not|didn't|no time
 WORDS = re.compile(r"\b(words?|lines?|texts?|captions?|sentences?|subtitles?|read|reads|reading|writing|written)\b", re.I)
 SLOW = re.compile(r"\b(little|nothing)( new| much| really)? (is )?happen(s|ing)\b|\b(several|many|\d+) (\w+ )?(wordless|silent|empty|quiet) seconds\b|\b(slow|slowly|bored|boring|dull|dragg?(s|ed|ing)?|itchy|impatient|waver\w*)\b|\b(too|so|runs?|very|quite|feels?|felt) long\b|\blong (walk|stretch|time|silence|part|wait|pause|moment)\b|\bfor (too|so) long\b|" + AWAY, re.I)
 FAST = re.compile(r"\bover before\b|\btoo (fast|quick|quickly|short)\b|\bgone before\b|\b(more|longer) time\b|\bmissed (it|that|this)\b", re.I)
+DRAGS = re.compile(r"\b(nothing|little|less)( \w+){0,4} (new|happen\w*|to watch|changes?|movement)\b|\bfor (too|so) long\b|\btoo long\b|\blong stretch(es)?\b|\b(almost|nearly|barely|only) (\w+ )?(still|motionless|unchang\w*|moves?|unmoving)\b"
+                   r"|\bstands? still\b|\b(sits?|stands?|stays?|waits?|lies|held|holds?) (\w+ )?(still|frozen|without moving|unchang\w*)\b|\brepeat(s|ed|ing)? (the same|a single|a point|one|itself)\b|\bagain and again\b|\bsame\b.{0,60}\b(again|already|return\w*|keeps?|twice|several times)\b"
+                   r"|\b(slow|dull|boring|bored|dragging|wordless)\b", re.I)  # "pace": somebody watched and waited. Held against 330 remarks of viewers: it finds 36 of the 40 that said so and takes one other for one. It was written with them at hand, so new words will be missed
+FAULTY = re.compile(r"\b(through|float\w*|in (the )?(mid)?air|hover\w*|above the (ground|floor)|cut off|missing|odd|weird|strange\w*|wrong|broken|looks? (like|as if)|backwards?|sideways|upside)\b", re.I)  # how something is drawn, not how long it stands
 DRAWN = re.compile(r"\b(body|bodies|torso|faces?|heads?|hands?|arms?|legs?|foot|feet|fingers?|thumbs?|necks?|eyes?|mouths?|teeth|skin|hair|beards?|bearded|moustache|dress(es)?|shirts?|sleeves?|cloth(es|ing)?|skirts?|trousers|shoes?|figures?|dolls?|"
                    r"animals?|dogs?|cats?|birds?|trees?|bush(es)?|plants?|leaves|flowers?|grass|houses?|buildings?|walls?|roofs?|windows?|doors?|rocks?|hills?|father|mother|older|younger|child|kid)\b", re.I)
 MISSING = re.compile(r"\b(missing|headless|disappear\w*|vanish\w*|without (a |his |her |its )?(head|face|legs?|arms?|hands?|body)|no (head|face|legs?|arms?|hands?|body))\b", re.I)
@@ -47,7 +51,7 @@ def said(x):
 
 def beat_of(x, beats):
     """The beat a remark is about: the one that holds most of its seconds, else the one it names."""
-    one = M.record(x, beats); a, z = one["from_s"], one["to_s"]
+    one = M.record(x, beats); a, z = one.get("now") or (one["from_s"], one["to_s"])  # now: where its seconds lie since a line before them became shorter or longer
     if a is None: return beats[one["beat"] - 1] if one["beat"] and one["beat"] <= len(beats) else None
     held = lambda b: min(b["end_s"], max(z, a + .05)) - max(b["start_s"], a)
     best = max(beats, key=held, default=None)
@@ -70,14 +74,14 @@ def unread(words, beats):
     return own[0] if len(own) == 1 or own[0] is beats[0] and re.search(r"\b(start|beginning|opening|first)\b", words, re.I) else None
 
 
-def cause(x, beats, end=None, long=None):
+def cause(x, beats, end=None, long=None, pace=False):
     """One of CAUSES. end: the second at which the drawn part of a landed film ends, long: the whole film's length."""
-    words, one, beat = re.sub(r"\bread(s|ing)? (like|as)\b", "looks like", said(x), flags=re.I), M.record(x, beats, long), beat_of(x, beats); mute = beat if beat and not beat.get("say") else None; at = one["from_s"]
+    words, one, beat = re.sub(r"\bread(s|ing)? (like|as)\b", "looks like", said(x), flags=re.I), M.record(x, beats, long), beat_of(x, beats); mute = beat if beat and not beat.get("say") else None; at = (one.get("now") or [one["from_s"]])[0]
     if end and (at is not None and (at >= end - .1 or re.search(AWAY, words, re.I) and long and at >= long - 4.5) or REAL.search(words) and TURN.search(words) and (at is None or at >= end - 6) or at is None and (REAL.search(words) or END.search(words) and TURN.search(words))):
         return "join"
     if mute and mute.get("written") and WORDS.search(words) or quoted(words, beats) or not beat and unread(words, beats):
         return "caption"
-    if mute and (SLOW.search(words) or FAST.search(words)):
+    if mute and (SLOW.search(words) or FAST.search(words) or pace and (one["said_by"] or 0) > 1 and DRAGS.search(words) and not FAULTY.search(words)):  # these words also stand in what one person said of a wait that works, or of how something is drawn
         return "length"
     if at is not None and DRAWN.search(words) and MISSING.search(words):  # a part that is not there at a named second: that shot is redrawn first, a setting's list cures no film that is going out
         return "staging"
@@ -86,10 +90,10 @@ def cause(x, beats, end=None, long=None):
     return "staging"
 
 
-def sort(rows, beats, end=None, long=None, drawer="", film=None):
+def sort(rows, beats, end=None, long=None, drawer="", film=None, pace=False):
     """The same remarks with their cause written in. drawer: "stage" when the film is coded and draws its own people, "scene" when it is coded on a kept stage: a coder changes lengths like everything else, and the people only when they are their own.
     film: a cheap cure that was used up and did not help is followed by a redraw ("spent" says which one it was)."""
-    out = [dict(M.record(x, beats, long), sits_in=cause(x, beats, end, long)) for x in rows]
+    out = [dict(M.record(x, beats, long), sits_in=cause(x, beats, end, long, **({"pace": True} if pace else {}))) for x in rows]
     out = [dict(x, sits_in="staging") if drawer and x["sits_in"] == "length" or drawer == "stage" and x["sits_in"] == "figures" else x for x in out]
     return [dict(x, sits_in="staging", spent=x["sits_in"]) if film and (x["sits_in"] == "caption" and not left(film, "line") or x["sits_in"] == "length" and not left(film, "length")) else x for x in out]
 
@@ -107,6 +111,9 @@ def label(batch, film, rows):
 
 
 # ---- the menders
+WAIT = "\n\nA wait that the story or a joke needs stays as long as it is, also when it was called slow: then leave its number out of \"seconds\". When you are not sure, it stays: a little slow is better than a joke nobody gets."
+
+
 def left(film, what):
     return film.setdefault("turns", {}).get(what, 0) < TURNS[what]
 
@@ -172,7 +179,7 @@ def wrong(batch, film, beat, new):
     import batch_after as A, batch_judge as V
     fault = V.wording([dict(written=new)], batch.brief["brand"], "en")
     if fault: return fault
-    seen = batch.jobs.ask("new line true", film["slot"], A.TRUE.format(facts="\n".join("- " + str(f["statement"]) for f in (batch.brief.get("facts") or {}).values()), never="; ".join(map(str, batch.brief.get("no_go") or [])) or "nothing", old=beat["written"], new=new, show=beat["show"]), ["fine", "problem"], kind="reader", blind=True)
+    seen = batch.jobs.ask("new line true", film["slot"], A.TRUE.format(more="", aloud="", facts="\n".join("- " + str(f["statement"]) for f in (batch.brief.get("facts") or {}).values()), never="; ".join(map(str, batch.brief.get("no_go") or [])) or "nothing", old=beat["written"], new=new, show=beat["show"]), ["fine", "problem"], kind="reader", blind=True)
     return "" if J.yes(seen["fine"]) else "the fact checker refused it: " + str(seen["problem"])[:160]
 
 
@@ -203,16 +210,16 @@ def softer(batch, film):
     film["lands_on"] = better; did(film, "join", f"it lands on {better} in place of {mine}"); return True
 
 
-def both_ways(rows, beats):
+def both_ways(rows, beats, pace=False):
     """Remarks on the same silent beat, one that it drags and one that something in it is over too fast, are one matter: the beat is too long for what happens in it. The dull one is said first."""
-    return sorted(rows, key=lambda x: not SLOW.search(said(x)))
+    return sorted(rows, key=lambda x: not (SLOW.search(said(x)) or pace and DRAGS.search(said(x))))
 
 
-def lengths(film, way, rows):
+def lengths(film, way, rows, pace=False, keep=""):
     """New lengths for the silent beats that viewers found too long or over too fast: {number: seconds}. The new steps lie in the desk and are played once the beats have their new times."""
     beats = {b["n"]: b for x in rows if (b := beat_of(x, film["beats"])) and not b.get("say")}
     if not beats or not hasattr(way, "lengths") or not left(film, "length"): return {}
-    new = {k: v for k, v in way.lengths("\n".join("- " + M.text(x) for x in both_ways(rows, film["beats"])), sorted(beats)).items() if k in beats and abs(v - (beats[k]["end_s"] - beats[k]["start_s"])) > .1}
+    new = {k: v for k, v in way.lengths("\n".join("- " + M.text(x) for x in both_ways(rows, film["beats"], pace)) + keep, sorted(beats)).items() if k in beats and abs(v - (beats[k]["end_s"] - beats[k]["start_s"])) > .1}
     did(film, "length", ", ".join(f"beat {k} from {beats[k]['end_s'] - beats[k]['start_s']:.1f} to {v:.1f} s" for k, v in new.items()) or "the shot writer kept the length"); return new
 
 
@@ -235,13 +242,14 @@ def mend(batch, film, way, home, rows, again):
             batch.note("faults.jsonl", film=film["slot"], fault=f"Could not mend at its cause ({what}): " + str(error)[-300:])
             did(film, dict(caption="line").get(what, what), "a mending was started and failed"); return nothing
     if by["figures"]:
-        to_setting(batch, film, home, [M.text(x) for x in by["figures"]])
+        row = core.look_of(film)  # said of a film in a look: whoever mends the setting must know it, the people may be right as they are drawn plain
+        to_setting(batch, film, home, [(f"(said of a film shown in the look {row['name']}: {row['seen']}) " if row and row["id"] in core.OWN_FRAME else "") + M.text(x) for x in by["figures"]])
         for x in by["figures"]: why[M.text(x)] = "it is about how the setting itself draws people and places, which no single film can change: it is on that setting's list now, for `setting RUN FORMAT --mend`"
     if by["caption"]:
         done["caption"] = safe("caption", lambda: caption(batch, film, by["caption"], bool(film.get("held") or getattr(batch, "up", None))), [])
         if done["caption"]: again()
     if by["join"]: done["join"] = by["join"] if safe("join", lambda: softer(batch, film), False) else []
-    new = safe("length", lambda: lengths(film, way, by["length"]), {}) if by["length"] else {}
+    new = safe("length", lambda: lengths(film, way, by["length"], *((True, batch_guard.keep(batch, film) + WAIT) if batch.build.get("pace") else ())), {}) if by["length"] else {}
     if by["length"] and not new and left(film, "length"): did(film, "length", "no silent beat could be found for it")
     done["length"] = [x for x in by["length"] if (beat_of(x, film["beats"]) or {}).get("n") in new]
     changed = bool(done.get("caption") or done.get("join"))

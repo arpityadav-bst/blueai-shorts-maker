@@ -40,7 +40,7 @@ def main():
             shots = sorted((folder / "out/draft").glob("*.jpg"))
             for s in shots: shutil.copy(s, a.out / s.name)
         finally:
-            shutil.rmtree(folder, ignore_errors=True)
+            studio.drop(folder)
     if a.sheet:
         from PIL import Image
         pics = [Image.open(a.out / s.name) for s in shots]; w, h = pics[0].size

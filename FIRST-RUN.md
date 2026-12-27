@@ -41,6 +41,7 @@ With no such clip it ends on a real photo, or, without one, on its own story, an
 
 - **The brief says HOLD.** It names one fault at a time. Mend it and run the check again.
 - **"Plain or high fidelity?"** Look at the sheet of pictures that comes with the question, not at the words.
+- **"Which look?"** First you say three.js (drawn here, no extra cost) or a bought look. Then comes one picture with numbered looks: say the number. A look that is greyed out on it is not ready and cannot be picked yet.
 - **A film exists and nothing is uploaded.** Uploading needs one `- deliver:` line in the brand's notes, which only your team can fill in. Without it the films lie in `runs/RUN/films`, with their titles and captions in `posting.json`, to be posted by hand.
 - **"Works in" languages.** The narrator speaks English, Hindi and Hinglish.
 - **Something the brand must never show or say.** Tell the skill once. It writes that into the brand's notes and never asks again.

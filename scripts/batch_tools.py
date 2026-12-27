@@ -36,13 +36,15 @@ def again(a):
     b, film, att = finished(a.run, a.slot); desk, key, platform = att / "desk", a.slot, film["platform"]; played = film.get("way") == "player"
     core.check(film.get("way") in ("player", "code"), "Only a film drawn here can be drawn again, not one from bought clips")
     core.check(played or a.life is None and a.still is None, "--life and --still belong to films from a shot list. This one is coded")
-    core.check(a.look3d in (None, "", "toon", *core.LOOKS), f"--look3d is one of toon, {', '.join(core.LOOKS)}")
+    core.check(a.look3d in (None, "", *core.LOOKS), f"--look3d is one of {', '.join(core.LOOKS)}, or \"\" for the setting as it was made")
+    core.check(not getattr(a, "light", None) or not (a.look3d if a.look3d is not None else (core.read(desk / "play.json") if played else film.get("dress") or {}).get("look3d")), "--light is never laid over a look of the sheet. Add --look3d \"\" to draw this film as its setting was made")
+    lit = None if getattr(a, "light", None) is None else bool(a.light)
     name = f"again-{b.root.name}-{key}-{os.getpid()}"; photos = {k: p["row"] for k, p in b.photos[platform].items()}; home = batch_setting.of(b, film)
     room = Path(tempfile.mkdtemp(prefix="again-"))
     try:
         if played:
             play = core.read(desk / "play.json"); frames = play["frames"]
-            for word, value in (("life", a.life), ("look3d", a.look3d)):
+            for word, value in (("life", a.life), ("look3d", a.look3d), ("light", lit)):
                 if value not in (None, core.SWITCHES[word]): knows(word)
                 if value is not None: play[word] = value
             if play.get("life") and "holds" not in play:  # a list from before life was added does not say where its surprises wait
@@ -50,26 +52,32 @@ def again(a):
             if a.still is not None:
                 knows("still"); beat = next((x for x in film["beats"] if x["n"] == a.still), None); core.check(beat, f"This film has no beat {a.still}")
                 play["still"] = [[round(beat["start_s"] * F.FPS), round(beat["end_s"] * F.FPS)]]
-            core.write_json(room / "play.json", play, replace=True)
+            core.write_json(room / "play.json", play, replace=True); worn = str(play.get("look3d") or "")
             src, more = P.SCENE, {"stage.tsx": home / "stage.tsx", "board.tsx": home / "board.tsx", "play.json": room / "play.json"}
         else:
             frames = V.length(desk, round(film["beats"][-1]["end_s"] * F.FPS), film["beats"], F.FPS)
             src, more = F.source(desk, bool(film.get("first")), b.brief["brand"]), {"stage.tsx": desk / "stage.tsx"}
         voice = held(att, room, film["beats"], b.lang) if a.captions else att / "voice.wav"
-        folder = F.stage(b.root / "brief.json", key, name, frames, src, F.cues_of(desk, frames / F.FPS), voice, more, photos, "" if played else a.look3d if a.look3d is not None else (film.get("dress") or {}).get("look3d", ""))
+        if not played: worn = str(a.look3d if a.look3d is not None else (film.get("dress") or {}).get("look3d", "") or "")  # the look this film is really drawn in, named or its own
+        folder = F.stage(b.root / "brief.json", key, name, frames, src, F.cues_of(desk, frames / F.FPS), voice, more, photos, "" if played else worn, not played and bool(lit if lit is not None else (film.get("dress") or {}).get("light")))
         out.parent.mkdir(parents=True, exist_ok=True)
         if a.frames:
             wanted = [int(x) for x in a.frames.split(",")]; core.check(all(0 <= n < frames for n in wanted), f"This film has the frames 0 to {frames - 1}")
-            made = F.draw(folder, key, wanted, room, platform, most=len(wanted)); files = [out if len(made) == 1 else out.with_name(f"{out.stem}-{i}{out.suffix}") for i in range(1, len(made) + 1)]
+            made = F.draw(folder, key, wanted, room, platform, most=len(wanted), plain=False); files = [out if len(made) == 1 else out.with_name(f"{out.stem}-{i}{out.suffix}") for i in range(1, len(made) + 1)]
             for one, to in zip(made, files): shutil.copyfile(room / one, to)
-            return dict(state="DRAWN", film=key, frames=wanted, files=[str(x) for x in files])
+            return dict(state="DRAWN", film=key, frames=wanted, files=[str(x) for x in files], **unready(worn))
         long, real = frames / F.FPS, L.clip_of(b, film) if a.landing in ("today", "lead") and film.get("landed") else None; lead = bool(real) and a.landing == "lead"
         if lead: L.lead_in(folder)
         F.film(folder, key, frames, out)
         if real: long = L.join(b, out, real, key, lead, L.said_until(att))
-        return dict(state="DRAWN", film=key, frames=frames, seconds=round(long, 3), landed=bool(real), file=str(out))
+        return dict(state="DRAWN", film=key, frames=frames, seconds=round(long, 3), landed=bool(real), file=str(out), **unready(worn))
     finally:
         shutil.rmtree(room, ignore_errors=True); away(name)
+
+
+def unready(look):
+    """A film drawn again in a look that is not ready is for looking at, never for posting: the answer says so."""
+    return dict(not_for_posting=f"{look} is a look of the three.js sheet that is not ready. This file is for looking at how it moves, never for posting") if look in core.DRAWN and look not in core.READY else {}
 
 
 def held(att, room, beats, lang):
@@ -84,7 +92,7 @@ def held(att, room, beats, lang):
 def away(name):
     """The build folder of a tool goes when the tool is done. Windows holds the last pictures for a moment after they are drawn."""
     for wait in (0, .5, 1, 2):
-        time.sleep(wait); shutil.rmtree(F.studio.RUNTIME / "v3-local" / name, ignore_errors=True)
+        time.sleep(wait); F.studio.drop(F.studio.RUNTIME / "v3-local" / name)
         if not (F.studio.RUNTIME / "v3-local" / name).exists(): return
 
 
@@ -93,23 +101,23 @@ def looks(a):
     """The same moments of one finished film in every three.js look, each frame clean, and one sheet with a column a look."""
     from PIL import Image
     out = Path(a.out or ""); core.check(a.out and out.is_absolute(), "--out takes an absolute path of a folder"); wanted = [int(x) for x in (a.frames or "").split(",") if x]; core.check(wanted, "Name the moments: --frames 20,620,790")
-    names = [a.look3d] if a.look3d else ["toon", *core.LOOKS]
+    names = [x.strip() for x in a.look3d.split(",")] if a.look3d else ["", *core.DRAWN]; core.check(all(x in ("", *core.LOOKS) for x in names), f"--look3d takes looks of {', '.join(core.LOOKS)}")  # "": the setting as it was made
     b, film, att = finished(a.run, a.slot); core.check(film.get("way") == "player", "This one is coded. Take a film from a shot list"); home = batch_setting.of(b, film); photos = {k: p["row"] for k, p in b.photos[film["platform"]].items()}
     out.mkdir(parents=True, exist_ok=True)
     for look in names:
-        name = f"look-{b.root.name}-{a.slot}-{look}-{os.getpid()}"; room = Path(tempfile.mkdtemp(prefix="look-"))
+        name = f"look-{b.root.name}-{a.slot}-{look or 'made'}-{os.getpid()}"; room = Path(tempfile.mkdtemp(prefix="look-"))
         try:
-            play = dict(core.read(att / "desk/play.json"), look3d=look); core.write_json(room / "play.json", play, replace=True)
+            play = dict(core.read(att / "desk/play.json"), look3d=look, light=False); core.write_json(room / "play.json", play, replace=True)
             folder = F.stage(b.root / "brief.json", a.slot, name, play["frames"], P.SCENE, dict(bed="none", cues=[]), att / "voice.wav", {"stage.tsx": home / "stage.tsx", "board.tsx": home / "board.tsx", "play.json": room / "play.json"}, photos)
             F.bare(folder, a.slot, wanted, room)
-            for n in wanted: shutil.copyfile(folder / "out/bare" / f"f{n:04d}.jpg", out / f"{look}-{n}.jpg")
+            for n in wanted: shutil.copyfile(folder / "out/bare" / f"f{n:04d}.jpg", out / f"{look or 'made'}-{n}.jpg")
         finally:
             shutil.rmtree(room, ignore_errors=True); away(name)
-    rows = [[Image.open(out / f"{look}-{n}.jpg") for look in names] for n in sorted(wanted)]; w, h = 450, 800; page = Image.new("RGB", (w * len(names), h * len(rows)), "white")
+    rows = [[Image.open(out / f"{look or 'made'}-{n}.jpg") for look in names] for n in sorted(wanted)]; w, h = (450, 800) if len(names) < 9 else (270, 480); page = Image.new("RGB", (w * len(names), h * len(rows)), "white")
     for y, row in enumerate(rows):
         for x, one in enumerate(row): page.paste(one.convert("RGB").resize((w - 6, h - 6)), (x * w + 3, y * h + 3))
     page.save(out / "sheet.jpg", quality=88)
-    return dict(state="LOOKS DRAWN", columns=names, frames=sorted(wanted), sheet=str(out / "sheet.jpg"))
+    return dict(state="LOOKS DRAWN", columns=[x or "as made" for x in names], frames=sorted(wanted), sheet=str(out / "sheet.jpg"), **({"not_ready": [x for x in names if x in core.DRAWN and x not in core.READY]} if any(x in core.DRAWN and x not in core.READY for x in names) else {}))
 
 
 # ---- review
@@ -153,7 +161,7 @@ def setting(a):
         return dict(state="BOARD READY", format=home.name, folder=str(home), **({"strangers": batch_setting.seen_parade(b, home)} if a.look or "board_parade" in b.build["readers"] else {}))
     desk, written = b.dir / f"parade-{home.name}", b.dir / f"board-{home.name}" / "board.tsx"; written = home / "board.tsx" if P.ready(home) or not written.is_file() else written  # the board that films are really played on
     core.check(written.is_file(), f"{home.name} has no board to draw. First: setting {a.run} {a.slot} --board"); name = f"parade-{b.root.name}-{home.name}"
-    shutil.rmtree(desk, ignore_errors=True); P.desk_of(b, home, desk); shutil.copyfile(written, desk / "board.tsx")
+    core.clear(desk); P.desk_of(b, home, desk); shutil.copyfile(written, desk / "board.tsx")
     try:
         vocab, names = P.parade(b, home, desk, name)
     finally:

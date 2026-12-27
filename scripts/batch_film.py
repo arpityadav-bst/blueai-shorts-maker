@@ -175,8 +175,35 @@ def written(beats, lang="en", sense=False):
     return caps
 
 
-def voice(folder, beats, takes, by, lang="en", sense=False):
-    """voice.wav and voice.json: the narration on one track, the frame of every word, and proof that it says the script."""
+def hear(wav, folder, ears, spoken):
+    """The speech check itself: what was heard, as (the second of every script word, the share that was heard, the words that were not, all of it as text)."""
+    import voice as V
+    from faster_whisper import WhisperModel
+    with LOAD:  # loaded once, kept for every film
+        model = HEARD.get(ears["ears"]) or HEARD.setdefault(ears["ears"], WhisperModel(ears["ears"], device="cpu", compute_type="int8", local_files_only=True))
+    with step("speech check", folder.parent.name if re.fullmatch(r"t\d+", folder.name) else folder.name, EARS):
+        best = None
+        # Three hearings, each only when the one before doubts: quick, full, and last the model's own way with its retries. Measured on the 24
+        # finished Hindi tracks (24 Dec 2026): the quick one passes 22, the full one the other 2; a single pass can also mishear a whole track
+        # (2% on one the quick hearing had right), so no film fails before all three were tried. Each stretch is heard on its own: linked to
+        # the stretch before, one hearing ran away for 12 minutes on a 25 second track and held every other film in line.
+        for beam, heat in ((1, 0.0), (5, 0.0), (5, (0.0, 0.2, 0.4, 0.6, 0.8, 1.0))):
+            parts, _ = model.transcribe(str(wav), language=ears["lang"][:2], word_timestamps=True, beam_size=beam, temperature=heat, condition_on_previous_text=False)
+            heard = [(w.word.strip(), w.start, w.end) for p in parts for w in p.words]
+            times, share, missed = V.align(spoken, heard)
+            if best is None or share > best[1]:
+                best = (times, share, missed, heard)
+            if share >= ears["heard"]:
+                break
+        times, share, missed, heard = best
+    said = " ".join(w for w, *_ in heard)
+    return times, share, missed, said
+
+
+def voice(folder, beats, takes, by, lang="en", sense=False, once=False):
+    """voice.wav and voice.json: the narration on one track, the frame of every word, and proof that it says the script.
+    once (switch "heard_once"): a track whose words and recordings are the ones already heard in this folder is not heard again. On 26 Dec 2026 each voiced film
+    was heard three times, once after only a silent beat had changed its length, a minute and a half each time, one film at a time."""
     import numpy as np
     import voice as V
     total, ears = beats[-1]["end_s"], TONGUES[lang]
@@ -192,25 +219,13 @@ def voice(folder, beats, takes, by, lang="en", sense=False):
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE); w.writeframes((track.clip(-1, 1) * 32767).astype("<i2").tobytes())
     caps, share, said = [], 1.0, ""
     if spoken:
-        from faster_whisper import WhisperModel
-        with LOAD:  # loaded once, kept for every film
-            model = HEARD.get(ears["ears"]) or HEARD.setdefault(ears["ears"], WhisperModel(ears["ears"], device="cpu", compute_type="int8", local_files_only=True))
-        with step("speech check", folder.parent.name if re.fullmatch(r"t\d+", folder.name) else folder.name, EARS):
-            best = None
-            # Three hearings, each only when the one before doubts: quick, full, and last the model's own way with its retries. Measured on the 24
-            # finished Hindi tracks (24 Dec 2026): the quick one passes 22, the full one the other 2; a single pass can also mishear a whole track
-            # (2% on one the quick hearing had right), so no film fails before all three were tried. Each stretch is heard on its own: linked to
-            # the stretch before, one hearing ran away for 12 minutes on a 25 second track and held every other film in line.
-            for beam, heat in ((1, 0.0), (5, 0.0), (5, (0.0, 0.2, 0.4, 0.6, 0.8, 1.0))):
-                parts, _ = model.transcribe(str(wav), language=ears["lang"][:2], word_timestamps=True, beam_size=beam, temperature=heat, condition_on_previous_text=False)
-                heard = [(w.word.strip(), w.start, w.end) for p in parts for w in p.words]
-                times, share, missed = V.align(spoken, heard)
-                if best is None or share > best[1]:
-                    best = (times, share, missed, heard)
-                if share >= ears["heard"]:
-                    break
-            times, share, missed, heard = best
-        said = " ".join(w for w, *_ in heard)
+        memo, mark = folder / "heard.json", hashlib.sha256(json.dumps([lang, [w for w, *_ in spoken], [[len(x), int(abs(x).sum() * 1000)] for x in takes if x is not None]]).encode()).hexdigest()
+        had = core.read(memo) if once and memo.is_file() else {}
+        if had.get("of") == mark and len(had.get("rel") or []) == len(spoken):  # the same words in the same recording, only their places moved (a silent beat got another length): not heard again
+            times, share, missed, said = [s[1] + r for s, r in zip(spoken, had["rel"])], had["share"], [], had["said"]
+        else:
+            times, share, missed, said = hear(wav, folder, ears, spoken)
+            if once and share >= ears["heard"]: core.write_json(memo, dict(of=mark, rel=[round(t - s[1], 3) for t, s in zip(times, spoken)], share=share, said=said), replace=True)
         if share < ears["heard"] * .6:  # hardly a word of it: the track is broken. Less than that is a doubt of the hearing, and a doubt is a remark (doubt() below)
             raise Fault(f"The voice does not say the script: {share:.0%} of the words were heard, not {missed[:10]}")
         if shown != spoken:  # caption words are not the words that were heard: each gets its place in its line by its length
@@ -244,7 +259,7 @@ def allowed(brief, root, platform, types, suffixes):
 
 
 def clips(brief, root, platform):
-    """Real clips of the brand a film may land on after its last drawn picture. Each says from which second, how long and how slow it is shown."""
+    """Real clips of the brand a film may land on after its last drawn picture. Each says from which second and how long it is shown. ("speed" in an old row no longer slows anything: it says how much of the file was ever shown, endcard.land.)"""
     return {key: dict(row, file=str(path)) for key, row, path in allowed(brief, root, platform, ("clip",), (".mp4", ".mov", ".webm"))}
 
 
@@ -390,17 +405,20 @@ def run(folder, *args, timeout=1500):
     return got.returncode, (got.stdout + "\n" + got.stderr).strip()
 
 
-def stage(brief, key, build, frames, src, cues, wav, more=None, assets=None, look=""):
-    """A build folder of its own for this film, with the kit, the brand's parts, the scene, the voice and the real pictures it may show. look: one of core.LOOKS, for a coded film (a shot list carries its own)."""
+def stage(brief, key, build, frames, src, cues, wav, more=None, assets=None, look="", light=False):
+    """A build folder of its own for this film, with the kit, the brand's parts, the scene, the voice and the real pictures it may show. look: one of core.LOOKS, for a coded film (a shot list carries its own). light: with the shade and the shine of studio-kit/src/light.tsx, the same way."""
     folder = studio.RUNTIME / "v3-local" / build
     for old in (folder / "cues.json", folder / "out" / (key + ".wav")):
         old.unlink(missing_ok=True)
     files, _, _ = parts_of(core.read(brief)["brand"])
     files = {**files, **(more or {})}
+    if (look == "thermal" or light) and "<Alive" not in src + "".join(Path(p).read_text(encoding="utf-8-sig") for n, p in files.items() if n == "stage.tsx"):
+        raise Fault(('This film is drawn as a heat camera sees it, and that look has to know who is alive.' if not light else 'This film gets its shade and shine laid over it (switch "light"), and a face takes less of both than a thing.') + ' Wrap every living being (a person, an animal) in <Alive>...</Alive>, imported from "./core", '
+                    "where it is drawn in stage.tsx or scene.tsx. It changes nothing else in the picture")
     folder, tsc = studio.stage(NS(brief=brief), key, dict(build=build, frames=frames), (files, src, cues, assets or {}, wav))
-    if look:
+    if look or light:
         index = folder / "src/index.tsx"; text = index.read_text(encoding="utf-8"); core.check(text.count("{ Twos }") == 1, "index.tsx has changed: the look cannot be put on")
-        index.write_text(text.replace("{ Twos }", "{ Twos, wear }").replace("registerRoot(Root);", f"wear({json.dumps(look)});\nregisterRoot(Root);"), encoding="utf-8")
+        index.write_text(text.replace("{ Twos }", "{ Twos, wear }").replace("registerRoot(Root);", f"wear({json.dumps(look)}{', true' if light else ''});\nregisterRoot(Root);"), encoding="utf-8")
     if not wav:  # a test film without a narrator
         (folder / "src/voice.json").write_text('{"caps": []}', encoding="utf-8")
     with step("type check", key):

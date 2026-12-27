@@ -96,4 +96,4 @@ export const Words: React.FC<{ text: string; s: [number, number]; p?: V3; r?: V3
   let size = h * 0.8; x.font = `800 ${size}px BalooL`; while (x.measureText(text).width > w * 0.92) { size -= 4; x.font = `800 ${size}px BalooL`; }
   x.textAlign = "center"; x.textBaseline = "middle"; x.lineJoin = "round"; x.lineWidth = size * 0.2; x.strokeStyle = edge; x.strokeText(text, w / 2, h * 0.56); x.fillStyle = color; x.fillText(text, w / 2, h * 0.56);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, [text, s[0], s[1], color, edge]);
-  return <mesh position={p} rotation={r}><planeGeometry args={s} /><meshBasicMaterial map={map} transparent toneMapped={false} /></mesh>; };
+  return <mesh userData={{ words: true }} position={p} rotation={r}><planeGeometry args={s} /><meshBasicMaterial map={map} transparent toneMapped={false} /></mesh>; };

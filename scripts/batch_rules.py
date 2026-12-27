@@ -44,34 +44,45 @@ def settings(root, name, cfg, state, lang):
         import look_sample
         core.check(not look_sample.NAMED.search(wanted), f'batch.json: the look "{wanted[:80]}" names a studio, a film or a known character. A maker is never told one: say the look in plain words (soft hand-painted backgrounds, warm light)')
         core.check(handed or look_sample.key(), 'A bought look needs a fal.ai key before anything starts: FAL_KEY in the environment, or "fal_env" in settings.json naming the file that holds it')
-    core.check(bought or not re.search(NOT_BUILT, look, re.I) or re.search(r"\b3d\b", look, re.I),
+    import look_pick
+    drawn = core.switches(cfg)["look3d"]; sheet = drawn in core.DRAWN  # a look of the three.js sheet was picked: it is drawn here, whatever its name or the user's words say (watercolour, pencil, "like an anime")
+    picked = re.match(r"three\.js, look (\d+): ", look); meant = next((k for k, r in core.DRAWN.items() if picked and r["number"] == int(picked[1])), None)  # what look_sample.py --pick wrote into the words
+    core.check(bought or not picked or drawn == meant, f'batch.json: "art_style" says look {picked[1] if picked else ""} of the three.js sheet, and "build" holds no "look3d": "{meant}" beside it (it holds {drawn!r}), so the films would not be drawn in that look. '
+               'The look was lost on the way (a run taken over from another one, notes without the "build" block). Pick it again: python -B -X utf8 adapters/look_sample.py RUN --pick threejs NUMBER --words "the user\'s own words"')
+    core.check(not sheet or bought or core.is_test(cfg) or look.startswith(look_pick.stamp(core.DRAWN[drawn])),
+               f'batch.json: "look3d" says {drawn}, look {core.DRAWN.get(drawn, {}).get("number")} of the three.js sheet, and "art_style" does not begin with that look\'s number and name. '
+               'A look of the sheet is written by: python -B -X utf8 adapters/look_sample.py RUN --pick threejs NUMBER --words "the user\'s own words", never by hand')
+    core.check(bought or sheet or not re.search(NOT_BUILT, look, re.I) or re.search(r"\b3d\b", look, re.I),
                f'batch.json: the chosen look is "{look[:80]}". This skill draws 3D only (plain or high fidelity): it never turns another look into 3D by itself. '
                "Stop after the scout and say so, or write the user's words choosing 3D")
     core.check("art_style_by" not in cfg or str(cfg["art_style_by"]).strip(), 'batch.json: "art_style_by" says who chose the look when the user handed that choice over, with the words that handed it over. Leave it out when the user chose it themselves')
     grade = str(cfg.get("grade", "plain")).strip().lower()
     core.check(not re.search(r"high.fidelity", look, re.I) or re.search(r"\b(no|not|without)\s+high.fidelity", look, re.I) or grade in ("high", "fine", "high fidelity", "high-fidelity"),
                'batch.json: the look says high fidelity, so it also needs "grade": "high". Without it the films would be drawn in the plain grade')
-    core.check(bought or not re.search(r"\bglossy\b", look, re.I) or grade in ("high", "fine", "high fidelity", "high-fidelity") or core.switches(cfg)["look3d"] == "pristine",
-               'batch.json: the look says glossy. Drawn here that is "grade": "high" (high fidelity) or "build": {"look3d": "pristine"}; bought it is "way": "clips" with "look": "3d glossy". Write down which of them the user chose')
-    core.check(not re.search(r"\bclaymation\b", look, re.I) or bought or core.switches(cfg)["look3d"] == "clay", 'batch.json: the look says claymation, which is drawn here as "build": {"look3d": "clay"}. Without it the films would be drawn in the usual toon')
-    drawn, named = core.switches(cfg)["look3d"], [x for x in core.LOOKS if re.search(rf"(?<!no )(?<!not )\b{x}\b", look, re.I)]
-    core.check(bought or len(named) != 1 or drawn in named, f'batch.json: the chosen look says {" ".join(named)}, so it also needs "build": {{"look3d": "{" ".join(named)}"}} (add it to the block that is there). Without it the films would be drawn in the usual toon look')
-    core.check(not (bought and drawn not in ("", "toon")), 'batch.json: "look3d" is a look this skill draws, and "way": "clips" buys another one. Keep one of the two')
+    core.check(bought or sheet or not re.search(r"\bglossy\b", look, re.I) or grade in ("high", "fine", "high fidelity", "high-fidelity") or drawn == "pristine",
+               'batch.json: the look says glossy. Drawn here that is "grade": "high" (high fidelity) or look 1 of the three.js sheet (adapters/look_sample.py RUN --pick threejs 1); bought it is "way": "clips" with "look": "3d glossy". Write down which of them the user chose')
+    core.check(not re.search(r"\bclaymation\b", look, re.I) or bought or sheet or drawn == "clay", 'batch.json: the look says claymation. The clay look is from before the sheet of looks and is no longer offered: a run that has it keeps "build": {"look3d": "clay"}; for a new run ask the user for a look of the sheet (adapters/look_sample.py RUN --catalogue threejs)')
+    named = [] if sheet else [x for x in core.OLD_LOOKS if re.search(rf"(?<!no )(?<!not )\b{x}\b", look, re.I)]  # the two looks from before the sheet, by their word. A look of the sheet is never read out of a sentence: it is picked by number
+    core.check(bought or len(named) != 1 or drawn in named, f'batch.json: the chosen look says {" ".join(named)}, so it also needs "build": {{"look3d": "{" ".join(named)}"}} (add it to the block that is there). Without it the films would be drawn as the setting was made. That look is from before the sheet of looks and is no longer offered: for a new order ask the user for a look of the sheet instead (adapters/look_sample.py RUN --catalogue threejs)')
+    core.check(not (bought and drawn), 'batch.json: "look3d" is a look this skill draws, and "way": "clips" buys another one. Keep one of the two')
+    core.check(drawn not in core.DRAWN or drawn in core.READY or core.is_test(cfg), f'batch.json: "look3d" says {drawn}. That look of the three.js sheet is not ready: {core.DRAWN.get(drawn, {}).get("why_not") or "it was not yet seen moving on a finished film"}. '
+               f'Ready are: {", ".join(core.READY) or "none yet"}. Only a test run ("purpose": "test") may draw the others')
     voice, speed = str(cfg.get("voice") or ""), cfg.get("speed", 1.1)
     import order
     brief = core.read(root / "brief.json")
     noted = order.noted(brief.get("brand", ""), "batch").get("voice")
     core.check(not brief.get("made_up") or core.is_test(cfg), 'brief.json says "made_up": true, it is an invented example. Films about it are only made as a test ("purpose": "test" in batch.json). For a real brand write a real brief and take that line out')
     core.check(not voice.startswith("fal:") or (str(cfg.get("voice_yes", "")).strip() if noted == voice else core.agrees(cfg.get("voice_yes") or "", voice.rsplit(":", 1)[-1])),
-               f'runs/{name}/batch.json names a paid voice. It needs "voice_yes": the user\'s own words choosing that voice and agreeing to its cost (about 5 US cents a film), '
+               f'runs/{name}/batch.json names a paid voice. It needs "voice_yes": the user\'s own words choosing that voice (its price, about 10 US cents a film, is not asked about: the report says what it cost), '
                "or the standing note that already says so (SKILL.md, step 2c)")
     core.check(state.setdefault("voice", voice) == voice and state.setdefault("speed", speed) == speed,
                f"This run's lines were spoken and timed in the voice {state.get('voice') or 'free'!r} at speed {state.get('speed')}. A voice or speed changed by hand in batch.json would put new sound on old timing: "
                f"use `python -B -X utf8 scripts/batch_voice.py {name} VOICE --speed N`, or put batch.json back")
-    dress = [str(cfg.get("way") or ""), str(cfg.get("look") or "") if cfg.get("way") == "clips" else ""]
+    dress = [str(cfg.get("way") or ""), str(cfg.get("look") or "") if cfg.get("way") == "clips" else "", drawn]  # how its films are made, the bought look, the drawn look
     if not any(f.get("seen") or f.get("state") == "done" for f in (state.get("films") or {}).values()): state["dress"] = dress
     else:  # films of this run exist: a drawn one is never finished as a bought one, nor the other way round
-        core.check(state.setdefault("dress", dress) == dress, f"Films of this run were made in another look (way and look: {state['dress']}, now {dress}). Films of one run all look the same way: put batch.json back, or start a new run for the other look")
+        was = list(state.setdefault("dress", dress))  # a run from before the sheet of looks kept two words: its drawn look is not held against it
+        core.check(was[:2] == dress[:2] and (len(was) < 3 or was[2] == dress[2]), f"Films of this run were made in another look (way, bought look, drawn look: {was}, now {dress}). Films of one run all look the same way: put batch.json back, or start a new run for the other look (its order names this run under scout_from, so nothing is searched again)")
     core.check(not noted or noted == voice or str(cfg.get("voice_yes", "")).strip(), f"The brand's standing notes name the voice {noted!r}, batch.json has {voice or 'the free one'!r}. Use the noted voice, or put the user's own words choosing another into voice_yes")
     agreed, asked = root / ".work/agreed.json", root / "order.json"
     market = str((core.read(agreed).get("order") or {}).get("market") or "") if agreed.is_file() else ""

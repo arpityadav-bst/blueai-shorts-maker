@@ -7,6 +7,10 @@
                                                            3d glossy: with "no sample yet" until a picture passed): the two 3D grades this skill draws (one frame each, taken from this
                                                            brand's own films, or from another film made on this computer when it has none yet) and the pictures a blind
                                                            viewer passed, each with its maker and cost. Works without looks.json when only the drawn looks are shown.
+  python -B -X utf8 adapters/look_sample.py RUN --catalogue threejs    the second step, after the user chose three.js: the sheet of the looks drawn here, one picture, to pick by number.
+  python -B -X utf8 adapters/look_sample.py RUN --catalogue bought     the second step, after the user chose a bought look: the sheet of the bought looks with their makers and costs.
+  python -B -X utf8 adapters/look_sample.py RUN --pick threejs 12 --words "their own words"    writes the look of that number into batch.json (--by "who chose, and the words that handed the choice over" when it was not the user). Refuses a look that is not ready.
+  python -B -X utf8 adapters/look_sample.py RUN --pick bought 31       says what that look is, who makes it and for how much. Writes nothing: the rest goes as references/bought-looks.md says.
   python -B -X utf8 adapters/look_sample.py RUN --make --only anime    makes that one again after the blind viewer refused it.
                                                            A new try costs the same again: count it into the cost you tell the user.
                                                            Two tries a look, never more. Refused twice: delete it and tell the user it could not be shown.
@@ -95,7 +99,7 @@ def picture(prompt, secret, model, more):
 
 
 def drawn(folder):
-    """One frame of each look this skill draws itself (plain 3D, high fidelity 3D, and the looks of core.LOOKS from state/looks), so the art style question is asked with pictures and not in words.
+    """One frame of each grade this skill draws itself (plain 3D, high fidelity 3D), so the first step of the art style question is asked with pictures and not in words. The looks of three.js have a sheet of their own (scripts/look_pick.py).
     Taken from this brand's own films when it has some, else from any film made on this computer, and the sheet says which."""
     import subprocess
     def brand_of(run):
@@ -108,7 +112,7 @@ def drawn(folder):
         run = state.parents[1]
         doc = json.loads(state.read_text(encoding="utf-8"))
         look = "3d high fidelity" if str(doc.get("grade") or "").lower() in ("high", "fine") else "3d plain"
-        film = next((run / "films" / (k + ".mp4") for k, f in doc.get("films", {}).items() if f.get("state") == "done" and f.get("way") != "clips" and (run / "films" / (k + ".mp4")).is_file()), None)  # a film from bought clips is not one of the looks drawn here
+        film = next((run / "films" / (k + ".mp4") for k, f in doc.get("films", {}).items() if f.get("state") == "done" and f.get("way") != "clips" and not (f.get("dress") or {}).get("look3d") and (run / "films" / (k + ".mp4")).is_file()), None)  # a film from bought clips, or one drawn in a look of the sheet, does not show a grade
         own = bool(mine) and brand_of(run).strip().lower() == mine
         if film and (look not in found or own and not found[look][1]):
             found[look] = (film, own, brand_of(run))
@@ -123,15 +127,6 @@ def drawn(folder):
     own = sorted((ROOT / "state/looks").glob("high-*.jpg"), key=lambda p: int(p.stem.rpartition("-")[2]))
     if own and not any(k.startswith("3d high fidelity") for k in out):  # no film was made here yet: the example scene the setup drew
         target = folder / "looks" / "3d-high-fidelity.jpg"; target.write_bytes(own[-1].read_bytes()); out["3d high fidelity (the example scene of the setup, to show the grade)"] = str(target)
-    for look, what in core.LOOKS.items():  # drawn once on this computer (scripts/shorts.py looks): the first moment above, the last one, a face, below
-        shots = sorted((ROOT / "state/looks").glob(look + "-*.jpg"), key=lambda p: int(p.stem.rpartition("-")[2]))
-        if shots:
-            from PIL import Image
-            pair, page = [Image.open(p).convert("RGB") for p in (shots[0], shots[-1])], Image.new("RGB", (540, 960))
-            for i, shot in enumerate(pair):
-                shot = shot.resize((540, 960)); page.paste(shot.crop((0, 330, 540, 810) if i == 0 else (0, 300, 540, 780)), (0, i * 480))
-            target = folder / "looks" / f"3d-{look}.jpg"; page.save(target, quality=90)
-            out[f"3d {look} ({what.partition(':')[0]})"] = str(target)
     return out
 
 
@@ -183,11 +178,26 @@ def main(args):
         print(json.dumps(dict(status="HOLD", reason="--only needs the look to make again"), ensure_ascii=False))
         return 1
     passed = args[args.index("--passed") + 1] if "--passed" in args and args.index("--passed") + 1 < len(args) else None
-    names = [a for a in args if not a.startswith("--") and a not in (only, passed)]
-    if len(names) != 1:
+    word = lambda flag, n=1: args[args.index(flag) + n] if flag in args and args.index(flag) + n < len(args) and not args[args.index(flag) + n].startswith("--") else None
+    taken = {args.index(flag) + n for flag, most in (("--catalogue", 1), ("--pick", 2), ("--words", 1), ("--by", 1), ("--only", 1), ("--passed", 1)) if flag in args for n in range(1, most + 1)}  # the places of the words that belong to a flag
+    names = [a for i, a in enumerate(args) if not a.startswith("--") and i not in taken]
+    if len(names) != 1 or ("--catalogue" in args and "--pick" in args):
         print(__doc__)
         return 2
     folder = ROOT / "runs" / names[0]
+    if "--catalogue" in args or "--pick" in args:  # the second step of the question: the sheet of one kind of look, and the number the user named
+        import look_pick, look_ways
+        try:
+            films = look_ways.of_run(folder)[0]
+            if "--catalogue" in args:
+                got = look_pick.offer(look_pick.kind_of(word("--catalogue")), folder / "looks", films)
+            else:
+                got = look_pick.pick(folder, look_pick.kind_of(word("--pick")), word("--pick", 2), word("--words") or "", word("--by") or "", films)
+        except ValueError as why:
+            print(json.dumps(dict(status="HOLD", reason=str(why)), ensure_ascii=False))
+            return 1
+        print(json.dumps(got, ensure_ascii=False, indent=1))
+        return 0
     try:
         doc, prompts = plan(folder)
     except ValueError as why:
@@ -218,7 +228,7 @@ def main(args):
             print(json.dumps(dict(status="HOLD", reason='No film has been made on this computer yet, so the two 3D grades can only be told in words (SKILL.md, Looks). And no picture has a blind viewer\'s verdict yet. After the viewer looked: --passed "LOOK::what the viewer said" for each one that passed, and delete the others'), ensure_ascii=False))
             return 1
         where = sheet(folder / "looks", kept, next(iter(done.get("made_with", {}).values()), MODEL), MODELS["good"][1] if "nano" in str(done.get("made_with", {})) else PER_PICTURE, own, always)
-        print(json.dumps(dict(status="SHEET" if where else "HOLD", sheet=where, shows=list(own) + list(kept), always_offered=always, say="Send this sheet with the art style question. Three.js is the default and always there. A look without a sample is offered in words, and so are the makers under by_hand"), ensure_ascii=False))
+        print(json.dumps(dict(status="SHEET" if where else "HOLD", sheet=where, shows=list(own) + list(kept), always_offered=always, say="Send this sheet with the first step of the art style question: three.js (drawn here, in the grade plain or high fidelity) or a bought look. Three.js is the default and always there. Then show the sheet of the kind they chose: --catalogue threejs or --catalogue bought. A look without a sample is offered in words, and so are the makers under by_hand"), ensure_ascii=False))
         return 0 if where else 1
     if only:
         if only not in prompts:

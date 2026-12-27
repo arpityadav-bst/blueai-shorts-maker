@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import unittest
+import safe  # no test may take away or change what is not its own
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"scripts"))

@@ -11,6 +11,7 @@ import core, batch_eyes, batch_film as F
 
 STILL, SMALL, BELOW = .15, (90, 160), .3  # a frame stands still when its picture changes by less than this of 255, measured this small, below the captions
 CUT, STEP = .25, .5  # ffmpeg's scene score of a cut, and the seconds of one loudness value
+JUMP, ALIKE = 8.0, .7  # a cut the scene score did not see: two frames that differ by more than this of 255 and are less alike than this (1 is the same picture). Every pair of ten films below it was a cut, every one above it a light or a pose
 LOUD, PAUSE = -42.0, .3  # the voice is heard above this many dB, and a shorter gap than this is part of the speech
 
 PLAY = """import { play } from "./player"
@@ -82,23 +83,37 @@ def speech(wav):
     return [(round(a, 2), round(b, 2)) for a, b in out if b - a >= .06]
 
 
-def moving(video):
-    """How much each frame differs from the one before it, 0 to 255, below the captions."""
+def small(video):
+    """Every frame, small and grey, without the part the captions stand in."""
     import numpy as np
     w, h = SMALL
     raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(video), "-vf", f"scale={w}:{h},format=gray", "-f", "rawvideo", "-"], check=True, capture_output=True).stdout
-    frames = np.frombuffer(raw, "u1").reshape(-1, h, w)[:, int(h * BELOW):].astype("int16")
-    return np.abs(np.diff(frames, axis=0)).mean((1, 2))
+    return np.frombuffer(raw, "u1").reshape(-1, h, w)[:, int(h * BELOW):].astype("int16")
 
 
-def cuts(video):
+def moving(video, frames=None):
+    """How much each frame differs from the one before it, 0 to 255, below the captions."""
+    import numpy as np
+    return np.abs(np.diff(small(video) if frames is None else frames, axis=0)).mean((1, 2))
+
+
+def cuts(video, frames=None):
+    """The seconds at which a new picture begins. ffmpeg's scene score does not see a cut between two dark pictures (27 Dec 2026: 3 found in a night film that has about 20), so a frame
+    counts as well that is suddenly far from the one before it and shows another picture. A lamp that goes off and a pose that changes at once show the same one. frames: from `small`, when they were read already."""
+    import numpy as np
     got = subprocess.run(["ffmpeg", "-nostdin", "-v", "info", "-i", str(video), "-an", "-vf", f"select='gt(scene,{CUT})',showinfo", "-f", "null", "-"], check=True, capture_output=True, text=True, encoding="utf-8", errors="replace").stderr
-    return [round(float(x), 2) for x in re.findall(r"pts_time:\s*([\d.]+)", got)]
+    at = [float(x) for x in re.findall(r"pts_time:\s*([\d.]+)", got)]; frames = small(video) if frames is None else frames; jump = moving(video, frames); fps = batch_eyes.facts(video)[0]
+    still = jump < STILL; held = len(jump) > 2 and (still[1:-1] & ~still[:-2] & ~still[2:]).mean() > .15; w = 6 if held else 3  # still, moved, still, moved: a look that holds each picture for two frames (.26 to .45 of the frames of seven such films, .04 at most in 32 others). Only its own changes are held against each other
+    for i in np.flatnonzero(jump > JUMP):
+        near, a, b = np.r_[jump[max(0, i - w):i], jump[i + 1:i + 1 + w]], frames[i].ravel(), frames[i + 1].ravel(); near = near[near >= STILL] if held else near
+        if len(near) and jump[i] <= 4 * np.median(near) or any(abs((i + 1) / fps - x) < 2.5 / fps for x in at): continue
+        if not a.std() or not b.std() or np.corrcoef(a, b)[0, 1] < ALIKE: at.append((i + 1) / fps)
+    return [round(float(x), 2) for x in sorted(at)]
 
 
-def of_file(video, end=None, spoken=None):
-    """`end`: the second at which the real clip begins, when there is one. `spoken`: the second at which the last word has ended."""
-    fps, frames, long = batch_eyes.facts(video); jump = moving(video); drawn = jump[:max(1, round(end * fps) - 1)] if end else jump; at = cuts(video); sound = samples(video); phone = samples(video, ("highpass=f=200", "highpass=f=200"))
+def of_file(video, end=None, spoken=None, held=1):
+    """`end`: the second at which the real clip begins, when there is one. `spoken`: the second at which the last word has ended. `held`: a look that holds each picture for so many frames: only the steps between two pictures are counted."""
+    fps, _, long = batch_eyes.facts(video); seen = small(video); jump = moving(video, seen); drawn = jump[:max(1, round(end * fps) - 1)] if end else jump; drawn = drawn[held - 1::held] if held > 1 and len(drawn) > held else drawn; at = cuts(video, seen); sound = samples(video); phone = samples(video, ("highpass=f=200", "highpass=f=200"))
     out = dict(seconds=round(long, 2), cuts=at, first_cut_s=at[0] if at else None, still_share=round(float((drawn < STILL).mean()), 3), middle_change=round(float(sorted(drawn)[len(drawn) // 2]), 2),
                loudness=levels(sound) if sound is not None else [], phone_loudness=levels(phone) if phone is not None else [])
     if end and end < long - .2 and sound is not None:
@@ -148,7 +163,8 @@ def setting(root, slot):
     import batch
     card, brief, state = batch.cards(root)[slot], core.read(root / "brief.json"), core.read(root / "batch/state.json"); cfg = core.read(root / "batch.json") if (root / "batch.json").is_file() else {}
     fine = (state.get("grade") or str(cfg.get("grade", "plain"))).strip().lower() in ("high", "fine", "high fidelity")
-    home = core.HOME / "state/stages" / re.sub("[^a-z0-9]+", "-", brief["brand"].lower()).strip("-") / (card["name"] + ("-fine" if fine else ""))
+    stages = core.HOME / "state/stages" / re.sub("[^a-z0-9]+", "-", brief["brand"].lower()).strip("-")
+    home = stages / ((state.get("stock") or {}).get(card["group"]) or card["name"] + ("-fine" if fine else ""))  # the stage of this brand its format was played in (switch "stage_stock"), or its own
     import batch_setting
     home = batch_setting.made_on(home, (state.get("films") or {}).get(slot) or {})
     return brief, card["platform"], home, {k: p["row"] for k, p in F.photos(brief, root, card["platform"]).items()}
@@ -157,7 +173,7 @@ def setting(root, slot):
 def staged(root, slot, desk, name):
     """A build folder for a stored shot list, on its own setting. The caller removes it."""
     import batch_play, studio
-    root = Path(root).resolve(); brief, platform, home, photos = setting(root, slot); shutil.rmtree(studio.RUNTIME / "v3-local" / name, ignore_errors=True)
+    root = Path(root).resolve(); brief, platform, home, photos = setting(root, slot); studio.drop(studio.RUNTIME / "v3-local" / name)
     frames = core.read(desk / "play.json")["frames"]; files = {**F.parts_of(brief["brand"])[0], "stage.tsx": home / "stage.tsx", "board.tsx": home / "board.tsx", "play.json": desk / "play.json"}; wav = desk.parent / "voice.wav"
     folder, _ = studio.stage(F.NS(brief=root / "brief.json"), slot, dict(build=name, frames=frames), (files, batch_play.SCENE, F.cues_of(desk, frames / F.FPS), photos, wav if wav.is_file() else None))
     if not (folder / "src/voice.json").is_file(): (folder / "src/voice.json").write_text('{"caps": []}', encoding="utf-8")
@@ -170,7 +186,7 @@ def of_play(root, slot, desk):
     try:
         return play_facts(staged(root, slot, desk, name)[0])
     finally:
-        shutil.rmtree(studio.RUNTIME / "v3-local" / name, ignore_errors=True)
+        studio.drop(studio.RUNTIME / "v3-local" / name)
 
 
 def measured(video, root=None, film=None, end=None):
@@ -179,7 +195,7 @@ def measured(video, root=None, film=None, end=None):
     if film:
         here = Path(root) / "batch" / film["slot"] / f"t{film['tries']}"; voice = core.read(here / "voice.json") if (here / "voice.json").is_file() else {}
         script = of_script(film.get("beats") or [], voice, here / "voice.wav", batch_eyes.facts(video)[2])
-    out["film"] = of_file(video, end, (script or {}).get("last_word_ends_s"))
+    out["film"] = of_file(video, end, (script or {}).get("last_word_ends_s"), held=core.HELD.get((core.look_of(film) or {}).get("id"), 1))
     if script: out["script"] = script
     if film and film.get("way") == "player" and (here / "desk/play.json").is_file(): out["play"] = of_play(root, film["slot"], here / "desk")
     return out

@@ -14,6 +14,13 @@ class Busy(ValueError):
     """The machine is taken. Nothing was started, so the same step can simply run again."""
 
 
+def drop(folder):
+    """Takes a film's build folder away again. Only a folder inside the renderer's own room for builds, never that room itself: whatever else it is handed stays as it is. Says whether it was such a folder."""
+    spot, room = Path(folder).resolve(), (RUNTIME / "v3-local").resolve()
+    if room not in spot.parents: return False
+    shutil.rmtree(folder, ignore_errors=True); return True
+
+
 @contextmanager
 def shared_lock(who):
     """This computer's own heavy-job lock, when settings.json names one. Every session on it uses the same tool."""

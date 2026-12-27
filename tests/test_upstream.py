@@ -33,7 +33,7 @@ class Prompts(support.Base):
         self.up = U.Up(self.root, BRIEF, dict(instagram=dict(tube=dict(shows="the real tube"))), today=date(2026, 12, 25))
 
     def test_with_the_switch_off_every_prompt_is_letter_for_letter_what_it_was(self):
-        self.assertEqual({k: hashlib.sha256(v.encode()).hexdigest()[:16] for k, v in prompts().items()} | dict(script=hashlib.sha256(prompts()["script"].replace(J.SPOKEN, "").encode()).hexdigest()[:16]), OLD, "only the line on the narrator is new")
+        self.assertEqual({k: hashlib.sha256(v.encode()).hexdigest()[:16] for k, v in prompts().items()} | dict(script=hashlib.sha256(prompts()["script"].replace(J.SPOKEN, "").replace(J.SPREAD, "").replace(J.POINT, "").encode()).hexdigest()[:16]), OLD, "only three lines are new: the narrator says every line, the real clips are spread, and the one thing a film lives from gets its room")
 
     def test_the_goal_the_takeaway_and_the_one_thing_reach_the_three_writers(self):
         got = prompts(self.up)

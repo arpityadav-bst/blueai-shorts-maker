@@ -1,0 +1,126 @@
+{
+ "subtitle": "The same woman, dog and punching bag in every look. Under each: the video makers that suit it best. TRENDING = seen working for small creators on YouTube Shorts and Instagram Reels in late 2026.",
+ "title": "Which maker for what (read on 26 Dec 2026)",
+ "columns": [
+  "Maker",
+  "Best at",
+  "Voices and lip sync",
+  "Same face, same place",
+  "Length, size",
+  "Cost, and its weak point"
+ ],
+ "widths": [
+  15,
+  30,
+  24,
+  22,
+  12,
+  27
+ ],
+ "rows": [
+  [
+   "Kling 4.5 Preview (Dec 2026)",
+   "The longest single take. First on the public ranking of clips with sound.",
+   "Speech with moving lips, music, effects. Names Hindi among its languages.",
+   "A reference mode exists, still little tested.",
+   "45 s, 1080p",
+   "Middle. Paid plans only. A preview, so it can change."
+  ],
+  [
+   "Kling 4.0 (Oct 2026)",
+   "Keeps one character design from shot to shot. Exact staging. Good value.",
+   "Stereo sound. Lip sync in 9 languages, Hindi is one.",
+   "10 pictures, 5 videos and 7 subjects in one job. Best score for the same face in an independent test.",
+   "30 s, several shots up to 2 min, 4K",
+   "Middle. Fight contact looks soft. A voice changed mid-scene in one test."
+  ],
+  [
+   "Kling 3.0 (Feb 2026)",
+   "Clay, stop motion and other craft looks. Three people talking. Copies a movement from a video.",
+   "Own sound. Hindi not named.",
+   "3 bound characters, each with a voice.",
+   "15 s, 4K",
+   "Cheap to middle (1,400 Magnific credits for 10 s). Poor at writing in the picture."
+  ],
+  [
+   "Seedance 2.6 and 2.5 (Dec, Jul 2026)",
+   "Actor voices and lip sync, two people in one shot, the hit in a fight. Modern anime and soft hand-painted 2D in vendor tests.",
+   "Speech with moving lips in over ten languages. Hindi is not named.",
+   "30 pictures, 10 videos, 10 sounds. Holds the faces and voices of several characters.",
+   "4 to 30 s, 4K",
+   "Dear (7,900 to 11,200 credits for 10 s). May burn subtitles in. Weak on complex motion with many bodies."
+  ],
+  [
+   "HappyWan (Dec 2026)",
+   "Photoreal people, camera moves, physics, matching the references: first on Higgsfield Arena.",
+   "Speech with moving lips, music, effects.",
+   "70 references, 50 of them pictures.",
+   "2 to 45 s, 1080p, Prime 4K",
+   "Cheap to middle. The face drifts in the last 10 s of a long clip."
+  ],
+  [
+   "Muse Video 2, Meta (Dec 2026)",
+   "Most quality for the money. First for voices and sound effects on Higgsfield Arena.",
+   "Own synced sound. Languages not stated.",
+   "20 pictures, 5 videos, 5 sounds.",
+   "4 to 30 s, 720p only",
+   "Cheap. Not on Magnific yet."
+  ],
+  [
+   "Gemini Omni 1.2 Flash (Nov 2026)",
+   "Follows Veo 3.1. Changing a clip by talking to it, cheap drafts.",
+   "Speech, lip sync, several speakers.",
+   "Pictures of the character, product and style. A 1 s voice sample.",
+   "3 to 15 s, 720p",
+   "Cheap, with free credits every day. Weak on fast sport and complex physics."
+  ],
+  [
+   "Veo 3.1 (2025)",
+   "Realistic people who talk, 4K key shots.",
+   "Sound and speech.",
+   "3 pictures.",
+   "4 to 8 s, 4K",
+   "Dear and short. Being retired by Google."
+  ],
+  [
+   "PixVerse V7 (Dec 2026)",
+   "Long takes of many shots, speed, writing on packs.",
+   "Own sound, but the weakest of all at speech and lips.",
+   "30 pictures, 5 videos, 5 sounds.",
+   "60 s, 40 shots, 2K",
+   "Cheap to middle."
+  ],
+  [
+   "MiniMax H3, Hailuo 3.0 (Jul 2026)",
+   "The best model with open weights. Readable writing. Copies motion.",
+   "Stereo sound. Copies a voice from a sample.",
+   "9 pictures, 3 videos, 3 sounds.",
+   "5 to 15 s, 2K",
+   "Cheap. Refuses sketch references."
+  ],
+  [
+   "Free: LTX-2.5, Wan 2.2",
+   "LTX-2.5 is the most complete free model: sound, several shots, 4K. Wan 2.2 and 2.1 are older and silent; the small 2.1 fits a 12 GB card.",
+   "Sound made with the picture.",
+   "Holds a character and a voice across cuts.",
+   "20 s, 4K",
+   "Free. Runs at home on a strong graphics card, slowly."
+  ],
+  [
+   "Lip sync tools",
+   "They make a character say an exact recorded voice: OmniHuman v2 (photo and voice, up to 5 min), Sync sync-3 (video and voice), VEED Fabric, Kling LipSync (cheapest).",
+   "sync-3 lists 95 languages.",
+   "One photo or one clip of the speaker.",
+   "",
+   "Low to middle, by the second."
+  ]
+ ],
+ "notes": [
+  "Gone or going: Sora closed in 2026 (app in April, API in September). Veo 3.1 is being replaced by Gemini Omni.",
+  "Also on the market: Pika H3 Flex (the cheapest clip with sound), Grok Imagine Video 1.5 (short stylised beats), Runway Aleph 2.0 and Act-Two (change a finished video, put a performer's acting on a character), Luma Ray3.2, Vidu Q4.",
+  "Hindi is named only by Kling (4.0 and 4.5). No maker names Hinglish, so a spoken test comes before any film with talking characters.",
+  "How far to trust this: rankings are Artificial Analysis and Higgsfield Arena (public votes). Most tests of a single look are one test by a vendor, so 'best with' under a tile is a first pick to try, not a proven fact.",
+  "The pictures are stills from an image model (Nano Banana 3 on Magnific). A video maker starts from such a first picture, so the look carries over into the clip.",
+  "Where 'code' is named under a tile, small creators build that look with three.js, Remotion or Blender driven by an AI coding agent, not with a video maker."
+ ]
+}

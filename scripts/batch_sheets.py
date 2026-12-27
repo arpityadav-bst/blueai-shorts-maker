@@ -6,7 +6,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HOME = Path(__file__).resolve().parents[1]
 sys.path.insert(1, str(HOME / "adapters"))
-import layouts, studio
+import core, layouts, studio
 from batch_jobs import Fault
 
 
@@ -52,16 +52,25 @@ def measure(folder, key, frames, platform, more=(), advice=None):
         advice[:] = [x[7:] for x in out.splitlines() if x.startswith("CAMERA ")]
     if code == 3:
         return "Under the app's buttons or out of the picture (pixels of 1080 by 1920):\n" + "\n".join(x for x in out.splitlines() if "frames" in x and not x.startswith("CAMERA "))[:1500]
-    return ("The safe-area check failed: " + out[-500:]) if code else ""
+    return ("The safe-area check failed: " + said(out)) if code else ""
 
 
-def draw(folder, key, wanted, out, platform, most=36):
-    """Chosen frames as numbered sheets with the app's buttons shaded."""
+def said(out, most=900):
+    """What a program that broke said, short enough to hand on: the lines that name the error first, then the end. The end alone is the list of calls, which tells nobody what to mend."""
+    lines = [x.strip() for x in str(out).splitlines() if x.strip()]
+    named = [x for x in lines if re.search(r"(Error|Exception)\b|Cannot |is not (a |defined)|undefined|of null", x) and not x.startswith("at ")][:3]
+    head = " | ".join(named)[:most // 2]
+    return (head + " ... " if head else "") + str(out).strip()[-(most - len(head) - 5):]
+
+
+def draw(folder, key, wanted, out, platform, most=36, plain=True):
+    """Chosen frames as numbered sheets with the app's buttons shaded. plain: without a look that draws the frame itself (a sketch, cubes):
+    whoever draws the film checks its staging on the setting as it was made. Only a tool that shows a finished film in its look turns that off."""
     import batch_film as F, media_sheets
     wanted = sorted({int(f) for f in wanted})[:most]
     shutil.rmtree(folder / "out/look", ignore_errors=True)
     with F.step("frames for the look", key, F.GL):
-        code, text = F.run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/look", .35)
+        code, text = F.run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/look", .35, *(["plain"] if plain else []))
     if code:
         raise Fault("The scene crashed while drawing:\n" + text[-1800:])
     for old in out.glob("look-*.jpg"):
@@ -70,8 +79,9 @@ def draw(folder, key, wanted, out, platform, most=36):
     return sorted(p.name for p in out.glob("look-*.jpg"))
 
 
-def bare(folder, key, wanted, out):
-    """The same frames without any words laid over them, larger and without the shading: what a stranger can tell from the picture alone."""
+def bare(folder, key, wanted, out, plain=False):
+    """The same frames without any words laid over them, larger and without the shading: what a stranger can tell from the picture alone.
+    plain: without a look that draws the frame itself, for strangers who say what each thing is before the film is rendered."""
     import batch_film as F, media_sheets
     voice, words = folder / "src/voice.json", None
     wanted = sorted({int(f) for f in wanted})
@@ -80,7 +90,7 @@ def bare(folder, key, wanted, out):
             words = voice.read_bytes(); voice.write_text(json.dumps(dict(json.loads(words), caps=[]), ensure_ascii=False), encoding="utf-8")
         shutil.rmtree(folder / "out/bare", ignore_errors=True)
         with F.step("stills without words", key, F.GL):
-            code, text = F.run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/bare", .5)
+            code, text = F.run(folder, "node", "stills.mjs", key, ",".join(map(str, wanted)), "out/bare", .5, *(["plain"] if plain else []))
     finally:
         if words is not None: voice.write_bytes(words)  # the film itself keeps its captions
     if code:
@@ -92,7 +102,7 @@ def bare(folder, key, wanted, out):
 def sheets(video, out, beats, cues, platform, end=None):
     """What a blind viewer gets: two frames a second, the words, and some frames again with the buttons shaded. `end` (switch "eyes"): the clip sheets hold true times (batch_eyes.py)."""
     import batch_film as F, media_sheets
-    shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
+    core.clear(out); out.mkdir(parents=True)
     temp, t0 = Path(tempfile.mkdtemp(prefix="sheets-")), time.time()
     try:
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vf", "fps=2:round=down:start_time=0,scale=540:-1", str(temp / "%03d.jpg")], check=True)

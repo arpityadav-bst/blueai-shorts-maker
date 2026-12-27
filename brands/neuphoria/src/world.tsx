@@ -64,7 +64,7 @@ export const useLabel = (text: string, w = 1024, h = 256, color = "#FFF6DF") => 
 }, [text, w, h, color]);
 export const Label: React.FC<{ text: string; s: [number, number]; p?: V3; r?: V3; color?: string }> = ({ text, s, p, r, color }) => {
   const map = useLabel(text, 1024, Math.round((1024 * s[1]) / s[0]), color);
-  return <mesh position={p} rotation={r}><planeGeometry args={s} /><meshBasicMaterial map={map} transparent toneMapped={false} /></mesh>;
+  return <mesh userData={{ words: true }} position={p} rotation={r}><planeGeometry args={s} /><meshBasicMaterial map={map} transparent toneMapped={false} /></mesh>;
 };
 /** open wooden crate, the name painted on both long sides, ornaments inside */
 export const Crate: React.FC<{ p?: V3; r?: V3; s?: number; fill?: number; name?: boolean }> = ({ p = [0, 0, 0], r, s = 1, fill = 1, name = true }) => (

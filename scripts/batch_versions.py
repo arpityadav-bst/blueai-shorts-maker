@@ -4,6 +4,8 @@ They lie in runs/RUN/batch/SLOT/tN/versions/N/, and N is the N of video-N.mp4: i
 import json, re, shutil
 from pathlib import Path
 
+import core
+
 VOICE = ("voice.wav", "voice.json")
 DESK = ("shots.json", "play.json", "cues.json", "scene.tsx", "stage.tsx", "frames.json", "script.json", "voice.json")
 TELLING = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "idea", "speed", "way", "first", "landed", "dress")
@@ -39,7 +41,7 @@ def files(att, desk, way):
 
 def keep(att, film, n, **more):
     """What version n was made from. version.json comes last: it says that the version is whole."""
-    home = att / "versions" / str(n); shutil.rmtree(home, ignore_errors=True)
+    home = att / "versions" / str(n); core.clear(home)
     for path, name in files(att, att / "desk", film.get("way")):
         if path.is_file():
             _copy(path, home / name)

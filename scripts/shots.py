@@ -220,7 +220,8 @@ def compiled(shots, script, vocab, platform, brand, checks, photos, life=0):
 
     def show(name, a, pop=False):
         if not state[name]["shown"]:
-            tracks[name]["size"].append(dict(a=a, b=a + (7 if pop else 0), v=1, pop=bool(pop))); state[name]["shown"] = True
+            size = next((r["v"] for r in reversed(tracks[name]["size"]) if r["v"] > .1), 1)  # what was hidden comes back as big as it was: at 1 a small spoon came back as a bar across the picture (27 Dec 2026). What had shrunk to nothing before does not come back as nothing
+            tracks[name]["size"].append(dict(a=a, b=a + (7 if pop else 0), v=size, pop=bool(pop))); state[name]["shown"] = True
         if state[name]["placed"] is None:
             state[name]["placed"] = a
 
@@ -495,6 +496,7 @@ def measured(faults, script):
 
 def parade(vocab):
     """A test film that shows every kind, pose, mood and way of walking of a board: the shot list, its timed beats, what each part should show, and the frames to look at."""
+    vocab = dict(vocab, kinds={n: q for n, q in vocab["kinds"].items() if not q.get("room")})  # a switch of the room itself: there is nothing to see
     things, beats, script, legend, look, live = {n: {"is": n} for n in vocab["kinds"]}, [], [], [], [], set()
     things["dot"] = dict(blocks=[dict(shape="ball", color="#E5232E", size=.09, at=[0, 0, 0])])
     foot = lambda q: q["box"][1] / 2 - (q["box"][2] if len(q["box"]) > 2 and q["box"][2] is not None else q["box"][1] / 2)

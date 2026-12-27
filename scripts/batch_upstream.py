@@ -195,7 +195,31 @@ def numbers(said, most):
     return sorted({int(x) for x in re.findall(r"\d+", str(said or ""))} & set(range(1, most + 1)))
 
 
-def length(beats, answers):
+GOES = ". Do: Take it out, or put what the story needs of it into the beat beside it. When the story, its joke or the brand's part in it would lose something, it stays: then say in \"answered\" what would be lost"
+
+
+def spared(beats, answers):
+    """The numbers of the beats that two of its strangers would not miss: {beat: how many said so}."""
+    count = Counter(i for a in answers if isinstance(a, dict) for i in numbers(a.get("spare"), len(beats)))
+    return {i: many for i, many in sorted(count.items()) if many > 1}
+
+
+def unanswered(film, beats, answers):
+    """Switch "pace": beats two strangers would not miss, which stand in the new script word for word while its writer says nothing about them. One note for the writer, or nothing.
+    What stays is the writer's to decide: a beat the story lives from is never taken out by code."""
+    plain = lambda t: " ".join(re.findall(r"\w+", str(t or "").lower())); have = {plain(b.get("say") or b.get("show")) for b in beats}
+    stays = [x for x in film.get("spared") or [] if plain(x["say"] or x["show"]) in have]
+    rows = [plain(" ".join(map(str, a.values())) if isinstance(a, dict) else a) for a in (answers if isinstance(answers, list) else [answers] if answers else [])]
+    def told(x):  # it is named by its number, or five of its words in a row are said again
+        words = plain(x["say"] or x["show"]).split(); row = [" ".join(words[i:i + 5]) for i in range(max(1, len(words) - 4))]
+        return any(str(x["n"]) in " ".join(re.findall(r"\bbeats?((?: (?:\d+|and))+)", r)).split() or any(w in r for w in row) for r in rows)
+    if len(rows) >= max(1, len(re.findall(r"^- ", str(film.get("note") or ""), re.M))): return ""  # every point was answered, this one too
+    left = [x for x in stays if not told(x)]
+    return ("Two people would not miss these beats, they stand in your new script as they were, and \"answered\" does not say why: " + " / ".join(f'"{(x["say"] or x["show"])[:120]}"' for x in left)
+            + ". For each: take it out, or put what the story needs of it into the beat beside it, or keep it and say in \"answered\" what the story would lose without it. Never the beat the story lives from, never the one in which the brand does its job.") if left else ""
+
+
+def length(beats, answers, pace=False):
     """Where the script was over for its strangers and what they would not miss: (remarks two of them share, what one alone said)."""
     n, at, shared, alone = len(beats), lambda i: f"{beats[i - 1]['start_s']:.0f} to {beats[i - 1]['end_s']:.0f} s", [], []
     over = sorted(x[-1] for a in answers if isinstance(a, dict) and (x := numbers(a.get("over"), n)) and x[-1] < n)
@@ -205,7 +229,7 @@ def length(beats, answers):
         alone.append(f"for one of {len(answers)} the story was over at {beats[over[0] - 1]['end_s']:.0f} s of {beats[-1]['end_s']:.0f}")
     count = Counter(i for a in answers if isinstance(a, dict) for i in numbers(a.get("spare"), n))
     for i, many in sorted(count.items()):
-        if many > 1: shared.append((many, f"{many} of {len(answers)} people would not miss this beat: \"{str(beats[i - 1].get('say') or beats[i - 1]['show'])[:120]}\". Where: beat {i}, {at(i)}"))
+        if many > 1: shared.append((many, f"{many} of {len(answers)} people would not miss this beat: \"{str(beats[i - 1].get('say') or beats[i - 1]['show'])[:120]}\". Where: beat {i}, {at(i)}" + (GOES if pace else "")))
         else: alone.append(f"one of {len(answers)} would not miss {at(i)}")
     return shared, alone
 

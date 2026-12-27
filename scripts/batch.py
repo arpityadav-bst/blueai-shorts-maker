@@ -8,12 +8,12 @@ started again at any time and goes on where it stopped. Everything it makes is i
 Asked for N, it delivers N. Only a broken film or a broken brand is ever replaced by the next idea (batch_judge.py). Everything else that
 a reader or viewer says is mended once, the best version goes out and the report lists what was said. The voice is the free
 one unless batch.json names a bought one with the user's own yes. A fault of the skill itself is written to faults.jsonl. Nothing here
-changes the skill, uploads or posts, and it spends only on that voice, inside the limit the user named."""
+changes the skill, uploads or posts, and it spends only on that voice: inside the amount the user named, or its own safety stop when they named none."""
 import json, math, re, shutil, sys, threading, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
-import core, batch_after, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_ask, batch_digest, batch_draw, batch_landing, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
+import core, batch_after, batch_world, batch_film as F, batch_guard, batch_jobs as J, batch_judge as V, batch_ask, batch_cast, batch_digest, batch_draw, batch_fast, batch_landing, batch_lean, batch_mend, batch_pace, batch_paint, batch_parts, batch_past, batch_play as P, batch_post, batch_remarks as M, batch_report, batch_round, batch_setting, batch_story as S, batch_upstream as U, batch_view, endcard, posted, trial
 from batch_jobs import Fault, yes
 
 from batch_mend import CHUNK, FIXES, MENDS, TRIES, Replaced, TOOLS
@@ -66,14 +66,17 @@ class Batch:
         if only:  # some of the films now, the others on a later call
             core.check(set(only) <= set(self.cards), f"Unknown film in --only. This run has {', '.join(self.cards)}")
             self.cards = {k: v for k, v in self.cards.items() if k in only}
-        self.lanes = lanes or self.cfg.get("lanes", 6)
+        self.lanes = lanes or self.cfg.get("lanes") or batch_fast.lanes(self)
         self.taste = (HOME / "references/taste.md").read_text(encoding="utf-8")
         if self.brief.get("no_go"):
             self.taste += "\nThis brand also never shows: " + "; ".join(self.brief["no_go"]) + ".\n"
         self.jobs = jobs or J.Jobs(self.dir / "jobs.jsonl", self.cfg.get("models"), self.cfg.get("max_jobs") if "max_jobs" in self.cfg else batch_report.guard(HOME, len(self.cards)), self.cfg.get("effort"))
+        if getattr(self.jobs, "told", 0) is None: self.jobs.told = lambda role, key: batch_view.told(self, role, key)  # whoever is shown a film in a look reads first that the look is meant
         self.lock, self.refill, self.stop, self.seen, self.paused = threading.RLock(), threading.Lock(), "", {}, False
+        if self.build["keep_turns"]: self.jobs.keep = self.dir / "turns"
         self.seats = threading.BoundedSemaphore(self.lanes)
         self.unframed = set()  # formats whose test film the player framed wrongly in this batch
+        self.opens, self.opening, self.side, self.fresh = {}, set(), [], set()  # (fresh: the stages this sitting kept itself) a stage that is being given its board and mended: its lock, its name while that lasts, and the thread that does it beside the first film
         self.stages, self.firsts, self.shots = HOME / "state/stages" / re.sub("[^a-z0-9]+", "-", self.brief["brand"].lower()).strip("-"), {}, {}
         path = self.dir / "state.json"
         self.s = core.read(path) if path.is_file() else dict(started=datetime.now().isoformat(timespec="seconds"), pool={}, used=[], films={})
@@ -101,7 +104,8 @@ class Batch:
         self.spare = {}  # for each format, whole stories just under the bar
         self.paint = str(self.cfg.get("way") or "") == "clips"  # a bought look: the film is made from moving clips, not drawn here (batch_paint.py)
         self.series = U.series(HOME, self.cfg, self.brief["brand"]) if self.build["upstream"] else None  # a series on purpose is made in the setting of the film it goes on from
-        self.home = lambda card: self.stages / ((self.series or card)["name"] + ("-" + batch_paint.home_of(self.cfg.get("look", "")) if self.paint else "-fine" if self.fine else ""))  # a format has one stage per grade and per bought look
+        self.stage_of = lambda card: self.stages / ((self.series or card)["name"] + ("-" + batch_paint.home_of(self.cfg.get("look", "")) if self.paint else "-fine" if self.fine else ""))  # a format has one stage per grade and per bought look
+        self.home = lambda card: batch_fast.home(self, card)  # its own, or the one of this brand it is drawn in (switch "stage_stock")
         self.photos = {p: F.photos(self.brief, self.root, p) for p in {c["platform"] for c in self.cards.values()}}  # real pictures a film may show, by platform
         self.clips = {p: F.clips(self.brief, self.root, p) or {k: dict(r, file=r["path"]) for k, r in self.photos[p].items()} for p in self.photos}  # what a film may land on: real clips, or a real photo with a slow camera when there is no clip
         self.up = U.of(self)  # what is settled before anything is drawn, or nothing
@@ -117,7 +121,7 @@ class Batch:
 
     def world(self, card):
         """What a story of this format can be shot with."""
-        return batch_paint.WORLD.format(look=self.cfg.get("look")) if self.paint else P.world(self.brief["brand"], self.home(card))
+        return batch_paint.WORLD.format(look=self.cfg.get("look")) if self.paint else P.world(self.brief["brand"], self.home(card)) or batch_cast.told(self, card)
 
     def spent(self):
         """US dollars bought for this run so far (a paid voice), from spend.jsonl. A line that cannot be read is skipped, never a crash."""
@@ -138,14 +142,17 @@ class Batch:
         coming = F.price(beats, self.cfg.get("voice"), self.lang); limit, agreed = self.money()
         if not agreed and not coming: limit = None
         if limit is not None and self.spent() + batch_paint.HELD.get(str(self.dir), 0.0) + coming > float(limit):  # what other films are buying at this moment counts too
-            raise J.Limit(f"The paid voice has cost {self.spent():.2f} US dollars and the next lines would pass {'the agreed limit' if agreed else 'the usual limit of half a dollar a film (nobody named another)'}: {float(limit):.2f}. Raise spend_limit_usd in batch.json only on the user's word, then start the same command again", "money")
+            raise J.Limit(f"The paid voice has cost {self.spent():.2f} US dollars and the next lines would pass {'the agreed limit' if agreed else 'the safety stop of half a dollar a film (several times what a voice costs, so something went wrong: look at batch/spend.jsonl before anything else)'}: {float(limit):.2f}. Raise spend_limit_usd in batch.json only on the user's word, then start the same command again", "money")
 
     def speed(self, film):
         """How fast this film is told: the run's speed, unless a person asked for this one film to be slower or faster."""
         return film.get("speed") or self.cfg.get("speed", 1.1)
 
-    def speak(self, beats, speed=None):
-        """The narrator's lines, with their cost set aside while they are being bought, so no picture or clip can take the same money."""
+    def speak(self, beats, speed=None, draft=False):
+        """The narrator's lines, with their cost set aside while they are being bought, so no picture or clip can take the same money.
+        draft: timed with the free voice, nothing is bought (switch "voice_once")."""
+        if draft:
+            return F.speak(beats, None, speed or self.cfg.get("speed", 1.1), self.dir / "voice-cache", self.lang)
         self.afford(beats)
         coming = F.price(beats, self.cfg.get("voice"), self.lang)
         if coming:
@@ -155,6 +162,17 @@ class Batch:
         finally:
             if coming:
                 batch_paint.settle(self, coming, "voice", False)  # what was really bought F.speak wrote down itself
+
+    def drafts(self):
+        """Whether a script is timed with the free voice until it has passed its readers (switch "voice_once"). On 26 Dec 2026 a bought voice spoke 20,768 letters
+        for scripts that held 7,797 when they were done: every draft was bought, and most drafts are written again."""
+        return bool(self.build["voice_once"]) and str(self.cfg.get("voice", "")).startswith("fal:")
+
+    def voiced(self, film):
+        """The chosen voice speaks the script once, when it goes to the drawing. A line that is there already costs nothing, a silent beat keeps its length."""
+        if film.get("draft_voice"):
+            batch_after.timed(self, film, film["beats"])
+            with self.lock: film.pop("draft_voice", None); self.save()
 
     def note(self, file, /, **row):
         with self.lock, (self.dir / file).open("a", encoding="utf-8") as out:
@@ -202,7 +220,7 @@ class Batch:
         count = min(20, max(12, want * 7))  # many are written so that few can be chosen
         shown = batch_digest.lines(self.brief["brand"], self.history, self.jobs, lambda why: self.note("faults.jsonl", film=None, fault=why)) if "digest" in self.build["readers"] else None
         shown = [dict(made=x) for x in shown] if shown else [dict(earlier=x[:160]) for x in self.history[-40:]]
-        got = self.jobs.ask("ideas", group, S.ideas(card, self.brief, self.taste, count, taken + shown, self.world(card), drawn=not self.paint, lessons=self.lessons.get(group, ""), up=self.up, home=self.home(card), won=posted.series(self.brief["brand"], card["platform"], card.get("name", ""))), ["ideas"])
+        got = batch_fast.ideas(self, count, lambda n, lean: self.jobs.ask("ideas", group, S.ideas(card, self.brief, self.taste, n, taken + shown, self.world(card), drawn=not self.paint, lessons=self.lessons.get(group, ""), up=self.up, home=self.home(card), won=posted.series(self.brief["brand"], card["platform"], card.get("name", "")) + lean), ["ideas"]))
         ideas = {str(i["id"]): i for i in got["ideas"] if isinstance(i, dict) and all(i.get(k) for k in ("id", "title", "subject", "turn")) and not S.missing(i) and i.get("fact") in self.brief["facts"]}
         seeded = False
         if group not in self.s.setdefault("seeded", []):  # the ideas that won this format its place compete once with the new ones
@@ -258,7 +276,7 @@ class Batch:
                 self.save(); return False
             film.pop("post", None)  # a new idea is a new film: its title and caption are written again
             film.update(idea=idea, idea_no=film.get("idea_no", film["tries"]) + 1, tries=film["tries"] + 1, state="script", fixes=0, redo=0, note="", seen=[]); V.fresh(film); [film.pop(k, None) for k in ("held", "landing", "setting")]
-            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "heart", "remake", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "stumbled", "key", "told", "why_left", "answered", "past", "reads", "broken", "dirty", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone"):
+            for old in ("beats", "session", "title", "retell", "way", "first", "sound", "was", "heart", "remake", "change", "changed", "remarks", "doubts", "wish", "rework", "voice_by", "speed", "stumbled", "key", "told", "why_left", "answered", "spared", "past", "reads", "broken", "dirty", "last_cure", "viewers", "dress", "review", "seen_before", "hook", "touches", "muted", "alone", "looked", "stills", "stills_drawn", "cured", "unheard", "unwatched", "rest", "mapped", "meant", "cures", "forbidden", "own"):
                 film.pop(old, None)
             self.s["used"].append(film["idea"]); self.save(); return True
 
@@ -298,7 +316,7 @@ class Batch:
 
     def clean(self, film):
         """The build folder of a film that is finished or given up."""
-        shutil.rmtree(F.studio.RUNTIME / "v3-local" / f"batch-{self.root.name}-{film['slot']}-t{film['tries']}", ignore_errors=True)
+        for kind in ("batch", "sight"): F.studio.drop(F.studio.RUNTIME / "v3-local" / f"{kind}-{self.root.name}-{film['slot']}-t{film['tries']}")
 
     # ---- scripts
     def folder(self, film):
@@ -309,7 +327,7 @@ class Batch:
         return {"TASTE AND THE OWNER'S WISHES": self.taste, **({"THE WORLD THESE VIDEOS ARE SHOT IN": x} if (x := J.world_of(self.world(card)).strip()) else {})}
 
     def write(self, film):
-        """One script, timed from the real voice. The story sets its length: only what no platform takes goes back."""
+        """One script, timed from a real voice: the free one while it is a draft of a film with a bought voice (`drafts`), which speaks it once it passed. The story sets its length: only what no platform takes goes back."""
         card, fix, note = self.cards[film["slot"]], film.get("note", ""), ""
         if fix and film.get("beats"):  # the writer is a new one every time: it gets the script the fix is about
             fix += batch_guard.keep(self, film) + "\n\nTHE SCRIPT THAT WAS SENT BACK. Keep what worked and change what the note asks:\n" + json.dumps(dict(title=film.get("title"), name_on=film.get("name_on"),
@@ -317,19 +335,19 @@ class Batch:
         if self.paint and batch_paint.H.on(self): batch_paint.sheets(self, self.home(card), card)  # handed in: a film waits for its sheets before a script is written
         for n in range(3):
             got = self.jobs.ask("script", film["slot"], J.script(card, film["idea"], self.brief, self.taste, "\n".join(x for x in (fix, note) if x),
-                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=self.clips[card["platform"]], often=batch_round.often(self, "script"), up=self.up, **({"look": self.cfg["look"]} if self.paint else {})), ["beats", "title"], fixed=self.fixed(card))
+                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=J.taken(self.clips[card["platform"]], self.mine, film), often=batch_round.often(self, "script"), up=self.up, **({"near": True} if self.build["length_advice"] else {}), **({"look": self.cfg["look"]} if self.paint else {"look": J.styled(core.DRAWN[self.build["look3d"]])} if self.build["look3d"] in core.DRAWN else {})), ["beats", "title"], fixed=self.fixed(card))
             beats = [b for b in got["beats"] if isinstance(b, dict) and b.get("show")]
             if len(beats) < 2:
                 note = "Send the beats, each with what is seen."; continue
             if str(film["idea"].get("words", "")).strip().lower() == "none":
                 for b in beats:
                     b["say"] = ""; b.pop("voice", None)
-            note = V.wording(beats, self.brief["brand"], self.lang) or ((V.unspoken(beats) or fix and batch_guard.lost(self, film, beats)) if n == 0 else "")
+            note = V.wording(beats, self.brief["brand"], self.lang) or ((V.unspoken(beats) or fix and (batch_guard.lost(self, film, beats) or self.build["pace"] and U.unanswered(film, beats, got.get("answered"))) or "") if n == 0 else "")
             if note:
                 continue
             if self.paint:
                 batch_paint.sheets(self, self.home(card), card)  # the people and the place first: a look that cannot be made stops the batch before a voice is bought for it
-            takes = self.speak(beats, self.speed(film))
+            takes = self.speak(beats, self.speed(film), draft=self.drafts())
             timed = F.timed(beats, takes, **({"read": True} if self.up else {}))
             note = f"It runs {timed[-1]['end_s']:.0f} seconds, and the platforms take at most three minutes." if timed[-1]["end_s"] > V.MOST else ""
             if not note:
@@ -340,6 +358,7 @@ class Batch:
             film.pop("post", None); film.pop("key", None)  # the words changed: the title and caption are written from the new ones, and so are the questions for its strangers
             film["answered"] = V.replies(got.get("answered"))
             if self.up: film.update(hook=str(got.get("hook") or "").strip()[:400], touches=[t for t in U.TOUCHES if t in str(got.get("touches") or "").lower()])
+            film.update(draft_voice=True) if self.drafts() else film.pop("draft_voice", None)
             film.update(beats=timed, sealed=batch_parts.facts_id(self.brief), title=str(got["title"]), name_on=str(got.get("name_on", "")), facts=[f for f in got.get("facts", []) if f in self.brief["facts"]] or [film["idea"]["fact"]],
                         state="read", note="", lands_on=str(got.get("lands_on") or "") if str(got.get("lands_on") or "") in self.clips[card["platform"]] else "", lands_why=str(got.get("lands_why") or "").strip()[:200]); self.save()
 
@@ -348,6 +367,7 @@ class Batch:
 
     def settle(self, films, send=None):
         """Write, read, fix or replace, until every one of these films has a script that passed. `send` takes each film on to its scene as soon as its script passed."""
+        if self.build["own_pace"]: return batch_fast.alone(self, films, send)
         if self.build["eager_read"] and len(films) > batch_pace.EAGER: return batch_pace.eager(self, films, send)
         todo, since = [f for f in films if f["state"] in ("script", "read")], {}
         while todo and not self.stop:
@@ -392,13 +412,17 @@ class Batch:
                     self.fault(None, error); return None
         def judge(film):
                 """Only a story nobody can follow or an untrue one is given up. Every other remark is heard once, then the script goes on."""
-                v = verdicts[film["slot"]]; v["found"] = M.records(v["found"], film.get("beats")); film.update(retell=v["retell"], told=v.get("told", "")); V.script(film, v["found"])
-                told = V.heard(v["found"], v["sent"]); film["past"] = [*(film.get("past") or []), *(x for x in told if M.text(x) not in (V.UNREAD, V.NOBODY))]; way = V.go_on(v["found"], v["sent"], film["fixes"], MENDS + V.weighty(told), FIXES)  # two strangers stumbled over the same words: now they cost a minute, once spoken and drawn they stay
+                v = verdicts[film["slot"]]; v["found"] = M.records(v["found"], film.get("beats")); batch_lean.read(self, film, v["found"], v.get("bare")); film.update(retell=v["retell"], told=v.get("told", "")); V.script(film, v["found"])
+                told = V.heard(v["found"], v["sent"]); film["past"] = [*(film.get("past") or []), *(x for x in told if M.text(x) not in (V.UNREAD, V.NOBODY))]; way = V.go_on(v["found"], v["sent"], film["fixes"], MENDS + batch_lean.weighty(self, told), FIXES)  # two strangers stumbled over the same words: now they cost a minute, once spoken and drawn they stay
                 if told:
                     self.note("decisions.jsonl", film=film["slot"], title=film["idea"]["title"], about="script", found=M.texts(told), decision=dict(mend="fix").get(way, way),
                               reason=dict(mend="Mended by one list", keep="Nothing in it breaks the film or the brand: it goes on, and whoever draws it is told what was still said", replace="The story still breaks after its mending").get(way))
-                film["stumbled"] = [x for x in M.records(told) if M.text(x) != V.UNREAD][:12]  # advice is not lost here: the drawing is the next chance to mend it, and the film's own viewer checks it
+                film["stumbled"] = batch_lean.stumbled(self, film, [M.record(M.text(x).replace(U.GOES, ""), said_by=x.get("said_by")) if U.GOES in M.text(x) else x for x in M.records(told) if M.text(x) != V.UNREAD and not M.starts(x, (batch_world.LACKS,))])[:12]  # advice is not lost here: the drawing is the next chance to mend it, and the film's own viewer checks it
                 if way == "keep":
+                    try:
+                        self.voiced(film)
+                    except Exception as error:  # the drawing asks once more before it begins, and a limit pauses the batch there too
+                        self.fault(film, error)
                     film["state"] = "build"
                 elif way == "mend":
                     V.give_a_voice(self, film, v["found"]); film.update(state="script", fixes=film["fixes"] + 1, note=("What the person this film is for wants: " + film["wish"] + "\n" if film.get("wish") else "") + "\n".join("- " + x for x in M.texts(told)))
@@ -412,9 +436,12 @@ class Batch:
         return left
 
     def held(self, film):
-        """A format's first film is written and made alone. Its other films wait until the stage is kept, so their stories are written for what really exists."""
+        """Whether this film's script must wait. Without a list of its format's world (batch_cast.py) a format's first film is written and made alone, and its other
+        films wait until the stage is kept, so their stories are written for what really exists. With one, every story is written at once."""
         home = self.home(self.cards[film["slot"]])
         if self.paint or P.settled(home) or (home / "stage.tsx").is_file() or self.cfg.get("until") == "scripts":
+            return False
+        if batch_cast.of(self, film["group"]) and not batch_parts.holder(self, home):  # with a list of its world a story is written at once, unless another run builds this very stage now, for its own list
             return False
         lead = next((f for f in self.mine if f["group"] == film["group"] and f["state"] not in ("done", "short")), film)
         if lead is film and batch_parts.holder(self, home):  # another run draws this very setting now: this story waits until it can be written for what will be there
@@ -432,7 +459,7 @@ class Batch:
                     F.restore(home, desk)
                 return F.stage(self.root / "brief.json", key, f"batch-{self.root.name}-{film['slot']}-t{film['tries']}", frames, F.source(desk, first, self.brief["brand"]),
                                F.cues_of(desk, frames / F.FPS), desk.parent / "voice.wav", {"stage.tsx": desk / "stage.tsx"},
-                               {k: p["row"] for k, p in self.photos[self.cards[film["slot"]]["platform"]].items()}, P.dress(film, desk, self.build)["look3d"])
+                               {k: p["row"] for k, p in self.photos[self.cards[film["slot"]]["platform"]].items()}, P.dress(film, desk, self.build)["look3d"], bool(film["dress"].get("light")))
             except Fault as error:
                 if last:
                     raise
@@ -452,22 +479,24 @@ class Batch:
         if film.get("change") or film.get("changed") or film.get("review") or film.get("seen") and (home / "stage.tsx").is_file():  # drawn and watched already: it stays the film it is
             with batch_pace.turn(film, "a free place", self.seats):
                 return self.shoot(film, home, bool(film.get("first")))
-        if not P.settled(home) and not self.paint:
+        if not batch_setting.opened(self, home) and not self.paint:
             with self.lock:
                 gate = self.firsts.setdefault(home.name, threading.Lock())
-            with batch_pace.turn(film, "the setting of its format", gate), batch_parts.alone(self, home):  # the other films of this format wait here until the stage and its board are kept, without taking a seat, and so does another run
-                first = not (home / "stage.tsx").is_file()
-                if first or not P.settled(home):
-                    with self.seats:
-                        if self.stop:
-                            return None
-                        try:
-                            if first:
-                                return self.shoot(film, home, True)
-                        finally:
-                            if (home / "stage.tsx").is_file():
-                                P.board(self, home)
-                                if "board_parade" in self.build["readers"] and P.ready(home): batch_setting.seen_parade(self, home)
+            if batch_setting.turn(self, film, home, gate):  # the other films of this format wait here until the stage has its board and is open, without taking a seat. Not until its first film is finished
+                try:
+                    with batch_parts.alone(self, home):  # and so does another run
+                        first = not (home / "stage.tsx").is_file()
+                        if first or not batch_setting.opened(self, home):
+                            with self.seats:
+                                if self.stop:
+                                    return None
+                                try:
+                                    if first:
+                                        return self.shoot(film, home, True)
+                                finally:
+                                    batch_setting.open_stage(self, home)
+                finally:
+                    gate.release()
         with batch_pace.turn(film, "a free place", self.seats):
             if self.stop:
                 return None
@@ -517,7 +546,7 @@ class Batch:
             if self.cfg.get("until") == "drawn": batch_draw.only_played(self)
             else: [f.update(state="build") for f in self.mine if f["state"] == "drawn"]  # they go on from the list they were drawn from
             batch_landing.looked(self)  # the real clips are looked at before an idea may name one
-            self.ideas()
+            batch_fast.stock(self); self.ideas(); batch_cast.plan(self)
             if self.cfg.get("until") == "ideas":  # the order stops here: the picked ideas, best first, and nothing is made
                 self.save(); return dict(state="PAUSED" if self.paused else "STOPPED" if self.stop else "IDEAS", **({"fault": self.stop} if self.stop else {}), films={f["slot"]: f["idea"] for f in self.mine if f.get("idea")}, spare=[i for rows in self.s["pool"].values() for i in rows])
             if self.cfg.get("until") == "scripts":  # the maker of a small test wants to hold the stories against a list before anything is drawn. Taken out of batch.json, the same command builds them
@@ -529,11 +558,12 @@ class Batch:
                     if not out or self.stop:
                         break
                     for f in out: f.update(state="idea", tries=0)
-                    self.ideas()
+                    self.ideas(); batch_cast.plan(self)
                 with ThreadPoolExecutor(max(1, len(self.mine))) as pool:  # every film has its own thread, `seats` says how many are worked on at once
                     gather = batch_draw.Gather(self, pool)
                     gather.send([f for f in self.mine if f["state"] == "build"])
                     self.settle(self.mine, gather.send); gather.flush(last=True)
+                for side in self.side: side.join()  # a stage that is still being opened belongs to this sitting
                 if self.cfg.get("until") == "drawn": self.save(); return batch_draw.answer(self)
             self.titles()
             if self.build["readers"] and not self.stop: batch_ask.after(self)

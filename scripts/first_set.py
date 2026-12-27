@@ -20,7 +20,8 @@ def look_of(cfg):
     """The look a run is drawn or bought in, as one word to compare."""
     if str(cfg.get("way") or "") == "clips": return "bought " + str(cfg.get("look") or "").strip().lower()
     grade = "high" if str(cfg.get("grade") or "").strip().lower().replace("-", " ") in ("high", "fine", "high fidelity") else "plain"
-    return f"{grade} {str((cfg.get('build') or {}).get('look3d') or 'toon')}"
+    drawn = str((cfg.get("build") or {}).get("look3d") or "")
+    return f"{grade} {dict(toon='cel', pbr='pristine').get(drawn, drawn) or 'toon'}"  # "toon" stands for no look at all in the faces kept so far, so look 3 of the sheet is "cel" here; look 1 is the look kept as "pristine" before the sheet
 
 
 def finished(brand):

@@ -319,7 +319,7 @@ class Painter:
             why = fault_of(s)
             if why:
                 errors.append(f"- beat {i}: {why}")
-            out.append(dict(n=i, picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light") if str(s.get(k) or "").strip()}, sound=heard(s.get("sound"), (beats[i - 1]["last_frame"] + 1 - beats[i - 1]["first_frame"]) / F.FPS)))
+            out.append(dict(n=i, picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light", "near", "pace") if str(s.get(k) or "").strip()}, sound=heard(s.get("sound"), (beats[i - 1]["last_frame"] + 1 - beats[i - 1]["first_frame"]) / F.FPS)))
         if errors:
             raise ValueError("\n".join(errors[:12]))
         return out
@@ -346,7 +346,7 @@ class Painter:
         if film.get("way") == "clips" and film.get("session") and (desk / "shots.json").is_file():  # started again after a stop: the list that exists is kept
             doc = core.read(desk / "shots.json"); self.shots, self.things, self.bed, self.unseen = doc["shots"], doc.get("things", ""), doc.get("bed", "warm"), set(doc.get("unseen", range(1, len(doc["shots"]) + 1))); self.again = dict(doc.get("again") or {})
         else:
-            shutil.rmtree(desk, ignore_errors=True); desk.mkdir(parents=True)
+            core.clear(desk); desk.mkdir(parents=True)
             film["session"] = None
             beats = [dict(n=b["n"], seconds=round((b["last_frame"] - b["first_frame"] + 1) / F.FPS, 2), say=b["say"], show=b["show"]) for b in self.script["beats"]]
             data = self.ask("pictures", PICTURES.format(platform=self.card["platform"], look=self.kit["look"], cast="; ".join(f"{c['name']} ({c['looks']})" for c in self.kit["cast"]),
@@ -513,7 +513,7 @@ class Painter:
                 n = int(s["n"]) if isinstance(s, dict) and str(s.get("n", "")).strip().isdigit() else 0
                 if not 1 <= n <= len(self.shots):
                     continue
-                old, new = self.shots[n - 1], dict(self.shots[n - 1], picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light") if str(s.get(k) or "").strip()})
+                old, new = self.shots[n - 1], dict(self.shots[n - 1], picture=str(s.get("picture", "")).strip()[:900], motion=str(s.get("motion", "")).strip()[:500], **self.where(s), **{k: str(s[k]).strip()[:160] for k in ("camera", "light", "near", "pace") if str(s.get(k) or "").strip()})
                 why = fault_of(new) or ("this picture was refused, so its words must change" if n in left and new["picture"] == old["picture"] else "")
                 if why:
                     errors.append(f"- beat {n}: {why}"); continue

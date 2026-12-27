@@ -24,6 +24,8 @@ node_modules/
 *.jpg
 *.jpeg
 *.png
+# The two sheets of looks and their single pictures ship with the skill
+!/references/looks/**/*.jpg
 
 __pycache__/
 *.pyc

@@ -1,4 +1,5 @@
 """The last step: the screen, the team's list, upload or cancel. No network, no real list, a stand-in for the upload script."""
+import safe
 import io, json, sys, unittest
 sys.dont_write_bytecode = True
 from contextlib import redirect_stdout

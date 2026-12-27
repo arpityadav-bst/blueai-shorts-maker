@@ -39,7 +39,7 @@ def together(batch, films, home):
         one = lists.get(w.key)
         if not isinstance(one, dict) or not isinstance(one.get("things"), dict) or not isinstance(one.get("beats"), list) or not one["beats"]:
             batch.note("faults.jsonl", film=w.key, fault="The writer of several films left this one out, so it is drawn alone", trace=""); continue
-        shutil.rmtree(w.desk, ignore_errors=True); w.desk.mkdir(parents=True); core.write_json(w.desk / "shots.json", one, replace=True)
+        core.clear(w.desk); w.desk.mkdir(parents=True); core.write_json(w.desk / "shots.json", one, replace=True)
         with batch.lock: w.film.update(way="player", session=None); batch.save()  # two films never share a writer's session: each begins its own with its own list
 
 
@@ -47,7 +47,7 @@ class Gather:
     """Takes every film whose script passed and sends it on: alone, or with others of its setting when the run draws several at once. A film that waits here holds no seat."""
 
     def __init__(self, batch, pool):
-        self.batch, self.pool, self.n, self.gone, self.rows = batch, pool, int(batch.build["batch_draw"] or 0), set(), {}
+        self.batch, self.pool, self.n, self.gone, self.rows = batch, pool, 0 if batch.build["own_pace"] else int(batch.build["batch_draw"] or 0), set(), {}  # a film that goes its own way waits for no other film's script
 
     def send(self, films):
         with self.batch.lock:
@@ -75,7 +75,9 @@ class Gather:
             try:
                 if len(group) > 1:
                     with self.batch.seats:
-                        if not self.batch.stop: together(self.batch, group, home)
+                        if not self.batch.stop:
+                            for one in group: self.batch.voiced(one)  # the shot lists are cut to the real voice
+                            together(self.batch, group, home)
             except J.Limit as error:
                 self.batch.fault(film, error)
             except Exception as error:  # nothing is lost: each film is drawn alone

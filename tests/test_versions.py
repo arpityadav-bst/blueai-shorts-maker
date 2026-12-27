@@ -25,7 +25,7 @@ class VersionsTest(unittest.TestCase):
                 if want is None: raise J.Fault("no answer")
                 return dict(opened="yes", better="A" if want == first else "B", why="clearer")
             return ask
-        with patch.object(batch.F, "sheets", sheets):
+        with patch.object(batch.F, "sheets", sheets), patch("batch_ask.still", lambda *a, **k: ([], True)):  # the older drawing was looked at for what broke the newer one, and does not hold it (tests/test_carried.py)
             for wants, want in ((("a", "a", "b"), old), (("b", "b", "a"), new), (("a", None, "b"), new), ((None, None, None), new), (("a", None, None), old)):
                 with patch.object(b.jobs, "ask", says(*wants)): self.assertIs(V.chosen(b, film), want, wants)
             n = len(looked); bad = dict(new, found=[V.C.LOST + ": who?"]); self.assertIs(V.chosen(b, dict(film, seen=[old, bad])), old); self.assertIs(V.chosen(b, dict(film, seen=[new, old])), old)

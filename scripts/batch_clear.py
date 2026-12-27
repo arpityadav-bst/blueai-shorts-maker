@@ -13,6 +13,7 @@ import batch_jobs as J
 LOST = "Nobody can tell what is going on"  # breaks a film: it stands in batch_judge.BREAKS
 AGAIN = "Said again by another viewer"
 PARTLY = "Hard to follow"  # a remark: mended like any other
+VITAL = PARTLY + ", and the film lives from it"  # a question the story cannot do without did not arrive whole: it earns one more mending (batch_judge.weighty)
 MOST = 6  # questions for one film
 # How much of a story has to arrive. Measured on 24 Dec 2026 on 14 films of four brands and of strangers: six clips that millions watched came to .83 to 1.0 (once each,
 # two of them twice), a clip with no story to .67, films a person could not follow or had to watch twice to .58 to .80. Below BAR nobody can follow it. A script is
@@ -129,7 +130,7 @@ def findings(k, given, bar=BAR):
     if part < bar:
         out.append(f"{LOST}: " + " / ".join(line(m) for m in missed if m[0])[:900])
         missed = [m for m in missed if not m[0]]
-    out += [f"{PARTLY}: {line(m)}"[:400] for m in missed]
+    out += [(f"{VITAL}: {line(m)} Give that moment room: hold the picture on it, large and alone, let the voice say it in plain words after a pause, and write the one word it turns on over the picture"[:620] if m[0] else f"{PARTLY}: {line(m)}"[:400]) for m in missed]
     for r in given.get("remarks") or []:
         if isinstance(r, dict) and str(r.get("about") or "").strip():
             at = f" (at {str(r['second']).strip()} s)" if str(r.get("second") or "").strip() else ""

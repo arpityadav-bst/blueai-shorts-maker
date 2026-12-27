@@ -43,8 +43,9 @@ def where(videos, beats, ends):
         return (out[:MOST], out[:MOST])
     each = []
     for video, end in zip(videos, ends):
-        at = [0, .5, 1, 1.5] + [max(0, c - .2) for c in batch_facts.cuts(video) if c > 2] + ([end - .3] if end else [])
-        each.append(sorted(at)[:MOST] if not end else sorted(sorted(at[:-1])[:MOST - 1] + at[-1:]))
+        open_, new = [0, .5, 1, 1.5], [max(0, c - .2) for c in batch_facts.cuts(video) if c > 2]; room = MOST - len(open_) - bool(end)
+        if len(new) > room: new = [new[round(i * (len(new) - 1) / (room - 1))] for i in range(room)]  # more cuts than strips: spread over the whole film, never only its first half
+        each.append(sorted(open_ + new + ([end - .3] if end else [])))
     return tuple(each)
 
 
@@ -106,3 +107,17 @@ def said(votes):
     a, b, same = (sum(v[0] == x for v in votes) for x in (0, 1, None)); n = len(votes)
     verdict = "nobody answered" if not n else "no difference seen" if same * 2 >= n else f"the {'first' if a > b else 'second'} one, {max(a, b)} of {n}" if a != b else "no difference seen"
     return dict(readers=n, for_a=a, for_b=b, same=same, verdict=verdict)
+
+
+def only_pace(batch, film, old, new):
+    """Whether nothing but how long something lasts was changed from the one version to the other (switch "pace"): a silent beat's length, or a line said in fewer words."""
+    rows = (film.get("tried") or [])[old.get("tried", 0):new.get("tried", 0)]
+    return bool(batch.build.get("pace") and rows) and old.get("looks", 0) == new.get("looks", 0) and all(x.get("pace") or x.get("sits_in") == "length" for x in rows)
+
+
+def older(batch, film, old, new, a, b):
+    """Whether the version before goes out: more readers liked it better, or, when only the pace was changed, as many did, or nobody saw a difference and somebody found the new one too fast. A new one that lasts longer is not kept back by a split vote.
+    The owner: slightly slower is better than slightly too fast. That nobody sees a difference is no vote for the slow one: these readers see still pictures and cannot feel pace, viewers of the whole film did."""
+    import batch_cause as W  # here, because it imports what imports this
+    fast = lambda v: any(W.FAST.search(W.said(x)) for x in v["found"])
+    return a > b or a == b and only_pace(batch, film, old, new) and old.get("long", 0) >= new.get("long", 0) and (a > 0 or fast(new) and not fast(old))

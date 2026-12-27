@@ -71,7 +71,7 @@ def one(film, life=0):
     except Exception as error:
         return f"{film}: NOT MEASURED, {type(error).__name__} {re.sub(chr(10), ' ', str(error))[:400]}"
     finally:
-        shutil.rmtree(build, ignore_errors=True)
+        studio.drop(build)
 
 
 def main():

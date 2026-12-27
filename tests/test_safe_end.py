@@ -180,7 +180,7 @@ class Careless(unittest.TestCase):
         self.call("r1"); self.assertEqual(self.call("r1", "--upload", "--yes", "all ok, only 1")[1]["status"], "HOLD")
 
     def test_a_loose_test_mark_still_holds(self):
-        for x in (dict(purpose="testing"), dict(Purpose="Test run"), dict(purpose="test", purpose_lifted="not yet"), dict(purpose="test", purpose_lifted="no"), dict(purpose="test", purpose_lifted="pending"), dict(purpose="test", purpose_lifted="ask Appy"), dict(purpose="test", purpose_lifted="false"), dict(test=True), dict(purpose="test", purpose_lifted="is it good?")): self.assertTrue(core.is_test(x), x)
+        for x in (dict(purpose="testing"), dict(Purpose="Test run"), dict(purpose="test", purpose_lifted="not yet"), dict(purpose="test", purpose_lifted="no"), dict(purpose="test", purpose_lifted="pending"), dict(purpose="test", purpose_lifted="ask first"), dict(purpose="test", purpose_lifted="false"), dict(test=True), dict(purpose="test", purpose_lifted="is it good?")): self.assertTrue(core.is_test(x), x)
         self.assertFalse(core.is_test(dict(purpose="test", purpose_lifted="these two are good, put them up")))
 
     def test_a_film_that_changes_while_another_run_goes_up_stays_here(self):

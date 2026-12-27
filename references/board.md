@@ -27,6 +27,7 @@ export const BOARD: Board = {
 - **fx**: short effects at a point (dust, chips, sparks). `at` is the frame it begins. The dust burst is named `puff`: the player uses it by that name when a thing lands or vanishes.
 
 - **life** (may be left out): `life: (f, seed) => ({ side: 0.02 * Math.sin((f + seed * 97) / 31), head: [0, 0.05 * Math.sin((f + seed * 97) / 40), 0] })`. What a body does when nobody tells it anything: a slow shift of weight, a head that drifts. Its numbers are ADDED to those of the pose under the same names, so use names your poses have and give small numbers (a head turn of 0.03 to 0.06, a lean of about 0.02). `seed` differs from person to person. Leave the hands out, they hold things. Leave out breath and blinks when your poses or your drawing have them. Films drawn without life never use it.
+- **sharp** (may be left out): `sharp: true` when the World itself holds words or people (a crowd, a sign painted by hand; words made with `Words` from `./fine` are seen by themselves). The background behind a close face is then never drawn soft. A kind with words needs nothing: the player sees it by itself.
 
 ## A kind
 

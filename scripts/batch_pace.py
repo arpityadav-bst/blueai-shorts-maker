@@ -136,7 +136,7 @@ def turn(film, what, lock):
 # ---- the plan's 5 hour limit
 def reset(said, now=None):
     """The moment a message like "You've hit your 5-hour limit, resets 9:50pm (Asia/Kolkata)" names, or None. Only the 5 hour limit, and only the next six hours."""
-    found = re.search(r"5.?hour limit.*?resets\s+(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\.?(?:\s*\(([^)]+)\))?", str(said), re.I | re.S)
+    found = re.search(r"5.?hour (?:rate )?limit.*?resets\s+(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*([ap])\.?m\.?(?:\s*\(([^)]+)\))?", str(said), re.I | re.S)
     if not found or not 1 <= int(found[1]) <= 12:
         return None
     try:
