@@ -338,7 +338,7 @@ class Batch:
         if self.paint and batch_paint.H.on(self): batch_paint.sheets(self, self.home(card), card)  # handed in: a film waits for its sheets before a script is written
         for n in range(3):
             got = self.jobs.ask("script", film["slot"], J.script(card, film["idea"], self.brief, self.taste, "\n".join(x for x in (fix, note) if x),
-                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=J.taken(self.clips[card["platform"]], self.mine, film), often=batch_round.often(self, "script"), up=self.up, **({k: "own" if k == "brisk" and batch_talk.said_so(self, film) else True for k in ("near", "brisk") if self.build["length_advice" if k == "near" else k]}), **({"look": self.cfg["look"]} if self.paint else {"look": J.styled(core.DRAWN[self.build["look3d"]])} if self.build["look3d"] in core.DRAWN else {})), ["beats", "title"], fixed=self.fixed(card))
+                                                                    self.world(card), self.lang, self.photos[card["platform"]], clips=J.taken(self.clips[card["platform"]], self.mine, film), often=batch_round.often(self, "script"), up=self.up, **({k: batch_talk.brief(self, film) if k == "brisk" else True for k in ("near", "brisk") if self.build["length_advice" if k == "near" else k]}), **({"look": self.cfg["look"]} if self.paint else {"look": J.styled(core.DRAWN[self.build["look3d"]])} if self.build["look3d"] in core.DRAWN else {})), ["beats", "title"], fixed=self.fixed(card))
             beats = [b for b in got["beats"] if isinstance(b, dict) and b.get("show")]
             if len(beats) < 2:
                 note = "Send the beats, each with what is seen."; continue

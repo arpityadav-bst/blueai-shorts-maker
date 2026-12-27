@@ -8,7 +8,7 @@ import core
 
 VOICE = ("voice.wav", "voice.json")
 DESK = ("shots.json", "play.json", "cues.json", "scene.tsx", "stage.tsx", "frames.json", "script.json", "voice.json")
-TELLING = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "idea", "speed", "told_at", "way", "first", "landed", "dress")
+TELLING = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "idea", "speed", "told_at", "own_waits", "way", "first", "landed", "dress")
 
 
 def _copy(src, dst):
@@ -75,6 +75,7 @@ def restore(att, film, video):
     for k in ("beats", "landed", "name_on", *(("lands_on",) if film.get("tried") else ())):
         if had.get(k) is not None and film.get(k) != had[k]:
             film[k] = had[k]; changed = True
+    if "own_waits" in had and not had["own_waits"]: film.pop("own_waits", None)  # a version from before the wish
     if changed and film.get("way") != "clips":  # whoever drew it remembers a later film: the next note goes to somebody who is given this one. (Bought clips need their session, without it they would be bought again)
         film["session"] = None
     return changed

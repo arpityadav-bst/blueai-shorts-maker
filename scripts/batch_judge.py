@@ -26,7 +26,7 @@ MISSED = "The viewer remembered neither the place or product nor why one would w
 MOST = 175.0  # seconds. The platforms take three minutes: the only length that is ever refused
 
 
-WORDS = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "sealed", "idea", "speed", "told_at", "hook", "touches", "draft_voice")  # everything that belongs to one telling of a story
+WORDS = ("beats", "title", "name_on", "lands_on", "lands_why", "retell", "facts", "sealed", "idea", "speed", "told_at", "own_waits", "hook", "touches", "draft_voice")  # everything that belongs to one telling of a story
 
 
 def broken(found):
@@ -271,7 +271,7 @@ def back(film):
     if film.get("wish"):
         film.pop("rework", None); film["doubts"] = [f"What was wished for this script could not be written, so it is the one from before: {film.pop('wish')[:200]}"]
     old = film.pop("sound"); film.pop("key", None); film.update({k: v for k, v in old.items() if v is not None}, state="build", note="")
-    for k in ("speed", "told_at"):
+    for k in ("speed", "told_at", "own_waits"):
         if not old.get(k): film.pop(k, None)
     return True
 
@@ -373,7 +373,7 @@ def before(batch, film, error, said=False):
         film.update({k: v for k, v in was["had"].items() if v is not None}, state="done", seen=[], remarks=[*had, *([said] if said else [])] if said is not False else [*had, M.record("The film was looked at anew and could not be finished that way, so this is the film from before" if again else f"The change you asked for could not be made, so this is the film from before. You asked: {str(wish)[:200]}")])
         film["session"] = was["had"].get("session")  # also when it is empty: whoever drew the failed change remembers another film
         if was["had"].get("watched") is None: film.pop("watched", None)
-        for k in ("setting", "landing", "held", "sealed", "speed", "told_at"):  # it stands on the setting it was made on, also when that was the first one
+        for k in ("setting", "landing", "held", "sealed", "speed", "told_at", "own_waits"):  # it stands on the setting it was made on, also when that was the first one
             if k in was["had"] and was["had"][k] is None: film.pop(k, None)
         film.pop("was", None); film.pop("changed", None); film.pop("rework", None); film.pop("review", None); batch.save()
     return True
@@ -484,7 +484,7 @@ def asked_for(run, slot, note, words=False, voice="", speed=None):
     core.check(film and film.get("beats") and film.get("tries"), f"{slot} is not a film of this run that was made")
     core.check(str(note or "").strip(), "Say what should change, in the person's own words")
     retold = bool(words); old = {k: film.get(k) for k in WORDS}  # the telling as it is now, before anything is changed
-    core.check(speed is None or .8 <= speed <= 1.3, "--speed is how fast the narrator is played, between 0.8 and 1.3 (1.1 is usual)")
+    core.check(speed is None or .8 <= speed <= 1.5, "--speed is how fast the narrator is played, between 0.8 and 1.5 (how fast this film is told now stands in films/report.md)")
     film.pop("spared", None)  # what readers of the script before would not have missed is no matter of this wish
     if speed:
         words = True  # other times for every line: the script is timed again, so its pictures are fitted again too
@@ -516,7 +516,7 @@ def asked_for(run, slot, note, words=False, voice="", speed=None):
         fresh(film); film.update(state="build", change="\n".join(waiting + [str(note).strip()]), redo=0, seen=[])
     film.pop("post", None); film.pop("review", None); film["watched"] = ""
     core.write_json(path, state, replace=True)
-    return dict(state="CHANGE NOTED", film=slot, next=f"python -B -X utf8 scripts/shorts.py batch {run}")
+    return dict(state="CHANGE NOTED", film=slot, **({"told_so_far_at": old.get("speed") or old["told_at"]} if speed and (old.get("speed") or old.get("told_at")) else {}), next=f"python -B -X utf8 scripts/shorts.py batch {run}")
 
 
 def stands(batch, film, home):

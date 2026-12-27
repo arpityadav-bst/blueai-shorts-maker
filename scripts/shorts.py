@@ -161,7 +161,7 @@ def main():
     parser.add_argument("--words",help="change: what should be different in this finished film, in the person's own words. swap: what was wrong with the story that is given up")
     parser.add_argument("--script",action="store_true",help="change: write the script of this finished film again too, the same story")
     parser.add_argument("--voice",choices=("told","few","none"),help="change: from now on a narrator tells it, a few lines are spoken, or nobody speaks (writes the script again)")
-    parser.add_argument("--speed",type=float,help="change: how fast this one film is told from now on (1.1 is usual, 1.0 about a tenth slower; writes the script again)")
+    parser.add_argument("--speed",type=float,help="change: how fast this one film is told from now on (films/report.md says how fast it is told now: a tenth less is a tenth slower; writes the script again)")
     parser.add_argument("--media",action="store_true")
     parser.add_argument("--to",choices=("ideas","production"))
     parser.add_argument("--allow-local-media",action="store_true")

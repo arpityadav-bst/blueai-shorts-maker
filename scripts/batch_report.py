@@ -30,6 +30,11 @@ def skill_mark():
     return {p.relative_to(SKILL).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()[:16] for pattern in OWN for p in sorted(SKILL.glob(pattern)) if p.is_file()}
 
 
+def told(film, cfg={}):
+    """How fast its narrator is played, for whoever wants it slower or faster. Nothing for a film without a voice."""
+    at = film.get("speed") or film.get("told_at") or cfg.get("speed", 1.1); at = min(at, 1.2) if "multilingual-v2" in str(cfg.get("voice")) else at; return f", voice at speed {at:g}" if any((b.get("say") or "").strip() for b in film.get("beats") or []) else ""
+
+
 def guard(home, films):
     """How many AI jobs a batch may use before it stops itself. Twice what a film really took lately (the middle of the last ten finished films on this computer,
     each with its share of all jobs of its run), and never less than sixty a film and ninety for the whole."""
@@ -81,7 +86,7 @@ def write(self, t0):
     if self.stop:
         lines += [f"PAUSED, nothing is broken: {self.stop}", "Start the same command again. It goes on where it stopped.", ""] if self.paused else \
                  [f"STOPPED: {self.stop}", "Start the same command again once: it goes on where it stopped. If it stops the same way again, a part of the skill is broken and is fixed in a separate job, never during a run.", ""]
-    lines += ["## Films", ""] + [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, idea {f['tries']} of its slot): {f.get('post', {}).get('title') or f['title']}{understood(f)}{rounds(f)}" + (f". ITS TITLE OR CAPTION: {f['post_said']}" if f.get("post_said") else "") for f in done]
+    lines += ["## Films", ""] + [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, idea {f['tries']} of its slot{told(f, self.cfg)}): {f.get('post', {}).get('title') or f['title']}{understood(f)}{rounds(f)}" + (f". ITS TITLE OR CAPTION: {f['post_said']}" if f.get("post_said") else "") for f in done]
     lines += [f"- {f['slot']}: NOT made, {f.get('why') or 'it ran out of ideas'}. See the decisions below" if f["state"] == "short" else f"- {f['slot']}: {f['waits']}" if f.get("waits") else f"- {f['slot']}: NOT made, stopped at: {f['state']}"
               for f in films if f["state"] != "done"]
     lines += [f"- {f['slot']} ({f['platform']}, {f['seconds']:.0f} s, made in an earlier sitting): {(f.get('post') or {}).get('title') or f['title']}" for f in before]

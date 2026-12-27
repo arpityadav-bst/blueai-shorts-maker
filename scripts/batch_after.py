@@ -264,6 +264,6 @@ def told(batch, film, error):
     seen = film.get("seen") or []; silent = str((film.get("idea") or {}).get("words", "")).strip().lower() == "none"
     if not batch.build.get("rescue_voice") or not silent or film.get("voice_by") or not left(film, "voice") or not seen or not any(M.starts(x, V.C.LOST) for x in seen[-1]["found"]) or str(batch.brief.get("language", "")).lower().startswith("no words"): return False
     lost = "\n".join("- " + x for x in M.texts(seen[-1]["found"])[:12]); turns = dict(film.get("turns") or {}); V.fresh(film); film["turns"] = turns  # what was done once stays done
-    for k in ("session", "post", "sound"): film.pop(k, None)  # "sound" is the silent script that was just given up: it must not come back
+    for k in ("session", "post", "sound", "own_waits"): film.pop(k, None)  # "sound" is the silent script that was just given up: it must not come back
     film.update(idea=dict(film["idea"], words="told"), state="script", fixes=0, redo=0, seen=[], way=None, watched="", note="Strangers watched the finished film without words and could not follow it. Tell the same story with a narrator who says what the pictures could not. What they said:\n" + lost)
     did(film, "voice", "a narrator tells it now"); batch.note("decisions.jsonl", film=film["slot"], title=film["idea"]["title"], about="voice", decision="a narrator tells it now", reason="Strangers did not understand the finished film from its pictures alone"); batch.save(); return True

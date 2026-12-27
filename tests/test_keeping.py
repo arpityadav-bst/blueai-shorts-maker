@@ -54,6 +54,7 @@ class Coded(unittest.TestCase):
         b, stand, out = self.made(); film = b.s["films"]["ig-01"]; att = b.folder(film); old = (att / "voice.wav").read_bytes()
         self.assertFalse(VS.restore(att, film, "video-0.mp4")); self.assertTrue(film["session"], "nothing was different, so its writer stays")
         (att / "voice.wav").write_bytes(b"another"); self.assertTrue(VS.restore(att, film, "video-0.mp4")); self.assertEqual((att / "voice.wav").read_bytes(), old)
+        film["own_waits"] = 1; VS.restore(att, film, "video-0.mp4"); self.assertNotIn("own_waits", film, "a version from before the wish")
         self.assertFalse(VS.restore(att, film, "video-7.mp4"), "a version from before versions were kept changes nothing")
 
     def test_numbers_count_on_over_a_change_and_a_failed_change_gives_everything_back(self):

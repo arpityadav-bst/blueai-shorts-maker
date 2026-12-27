@@ -79,8 +79,11 @@ def revoice(name, voice, speed=None, note="", act=False, yes=""):
             if film["state"] == "done" and out.is_file() and att.is_dir() and not film.get("was"):  # what is finished stays the film that is out until the new one passed: a rebuild that fails never costs it
                 VS.keep(att, film, "out", long=film.get("seconds")); (att / "versions/out/film.mp4").write_bytes(out.read_bytes())  # what it is drawn from now: an older version may have won over the last one
                 film["was"] = json.loads(json.dumps(dict(folder="versions/out", review=True, retold=bool(note), heard=heard, asked=note, had={k: film.get(k) for k in dict.fromkeys(("seconds", "post", "way", "first", "landed", "dress", "plain", "changed", "watched", "remarks", "setting", "landing", "held", *V.WORDS))})))
+                if heard: film["was"]["had"]["draft_voice"] = True  # if this film goes out again, its next change speaks and times it in the voice the run has by then
+            if speed: film.pop("speed", None)  # what is asked now, for the whole run, stands over what was asked for this film before
+            if film.get("sound"): film["sound"] = dict(film["sound"], draft_voice=True, **({"speed": None} if speed else {}))  # the script before this one, when it has to come back: it was timed in the old voice, so it is spoken and timed again before it is drawn
             if note:  # the words themselves are sent back: the same idea, written again, then spoken and built from the start
-                film.pop("session", None); film.pop("post", None); film.update(state="script", note=note, way=None, redo=0, first=False, seen=[], watched=""); again.append(key)
+                film.pop("session", None); film.pop("post", None); film.update(state="script", own_waits=1, note=note, way=None, redo=0, first=False, seen=[], watched=""); again.append(key)
                 continue
             for b in beats:  # a silent beat keeps the length it had
                 if not (b.get("say") or "").strip():

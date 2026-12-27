@@ -22,7 +22,7 @@ def takes_at(natural):
 
 
 def run(natural, film=None, beats=None, cfg=None, on=True, draft=False):
-    beats, film, asked, speak = beats or [line(), line(), dict(say="", show="b", seconds=1), line()], film if film is not None else {}, [], takes_at(natural); cfg = dict(speed=1.1, **(cfg or {}))
+    beats, film, asked, speak = beats or [line(), line(), dict(say="", show="b", seconds=1), line()], film if film is not None else {}, [], takes_at(natural); cfg = {"speed": 1.1, **(cfg or {})}
     b = NS(build=dict(brisk=on), cfg=cfg, drafts=lambda: True, speed=lambda f: f.get("speed") or f.get("told_at") or cfg["speed"])
     takes = TK.told(b, film, beats, speak(beats, b.speed(film)), lambda at: asked.append(at) or speak(beats, at), draft=draft)
     return film, beats, takes, asked
@@ -57,6 +57,16 @@ class Target(unittest.TestCase):
     def test_a_film_with_a_handful_of_words_keeps_its_voice_and_its_waits(self):
         film = dict(idea=dict(words="few")); got, *_, asked = run(.4, film); self.assertEqual((got["told_at"], asked), (1.1, []))
         beats = [line(), dict(say="", show="b", seconds=5), dict(say="", show="c", seconds=4)]; TK.waits(film, beats); self.assertEqual([b.get("seconds") for b in beats], [None, 5, 4])
+
+    def test_any_other_speed_in_the_settings_is_somebodys_choice(self):
+        """The second reader, 27 Dec 2026: the pages say to write a chosen speed into batch.json, and nobody there spoke of a second word."""
+        for cfg, theirs in ((dict(speed=.95), True), (dict(speed=1.0), True), (dict(speed=1.1), False), ({}, False), (dict(speed=1.1, speed_said=True), True)):
+            self.assertEqual(TK.said_so(NS(cfg=cfg), {}), theirs, cfg)
+        self.assertEqual(run(.4, cfg=dict(speed=.95))[0]["told_at"], .95); b = NS(cfg={}); self.assertEqual([TK.brief(b, f) for f in ({}, dict(speed=1), dict(wish="x"), dict(own_waits=1))], [True, "own", True, True])
+
+    def test_a_longer_look_a_person_asked_for_never_hurries_the_narrator(self):
+        beats = lambda s: [line(), dict(say="", show="b", seconds=s)] + [line() for _ in range(9)]; at = lambda s, **f: run(.27, dict(f), beats=beats(s))[0]["told_at"]
+        self.assertEqual({at(s, own_waits=1) for s in (1.5, 4, 8)}, {at(1.5)}); after = [line(), dict(say="", show="b", seconds=1.5)] + [line() for _ in range(9)]; last = {run(.27, dict(own_waits=1), beats=after + [dict(say="", show="z", seconds=s)])[0]["told_at"] for s in (1, 5, 9)}; self.assertEqual(last, {at(1.5)}, "a last picture held longer slows nobody down"); self.assertGreater(at(6), at(1.5), "a wait nobody asked for counts")
 
     def test_without_the_switch_and_in_a_film_without_words_nothing_happens(self):
         self.assertEqual(run(.4, on=False)[0], {}); film, *_, asked = run(.4, beats=[dict(say="", show="a"), dict(say="", show="b")]); self.assertEqual((film, asked), (dict(told_at=1.1), []))
@@ -94,11 +104,11 @@ class Film(unittest.TestCase):
         V.retime(film, takes, {2: 2.5}); self.assertAlmostEqual(film["beats"][0]["end_s"], was, delta=.04); self.assertAlmostEqual(film["beats"][1]["end_s"] - film["beats"][1]["start_s"], 2.5, delta=.04)
 
     def test_it_belongs_to_the_telling(self):
-        self.assertIn("told_at", V.WORDS); self.assertIn("told_at", VS.TELLING); film = dict(told_at=1.3, beats=[2], sound=dict(beats=[1], told_at=None)); V.back(film); self.assertNotIn("told_at", film, "the script from before had none")
+        self.assertIn("told_at", V.WORDS); self.assertIn("told_at", VS.TELLING); film = dict(told_at=1.3, beats=[2], sound=dict(beats=[1], told_at=None)); V.back(film); self.assertNotIn("told_at", film, "the script from before had none"); film = dict(own_waits=1, wish="hold it", beats=[2], sound=dict(beats=[1])); V.back(film); self.assertNotIn("own_waits", film)
 
     def test_the_writer_is_told_and_no_longer_asked_to_go_slower(self):
         card = dict(platform="Instagram", seconds=20, format={}); idea = dict(id="x", title="t", words="told", kind="human"); brief = dict(brand="Zorvo", product_kind="soap", facts={}, language="English"); ask = lambda **k: J.script(card, idea, brief, "taste", **k)
-        self.assertIn("200 to 225 words a minute", ask(brisk=True)); self.assertNotIn("slower than you think", ask(brisk=True)); self.assertIn("slower than you think", ask()); self.assertNotIn("words a minute", ask()); [(idea.update(words=w), self.assertNotIn("words a minute", ask(brisk=True))) for w in ("none", "few")]; self.assertIn(", and few", ask(brisk=True)); idea["words"] = "told"; self.assertNotIn(", and few", ask(brisk=True)); own = ask(brisk="own"); self.assertNotIn("words a minute", own); self.assertNotIn("slower than you think", own)
+        self.assertIn("200 to 225 words a minute", ask(brisk=True)); self.assertNotIn("slower than you think", ask(brisk=True)); self.assertIn("slower than you think", ask()); self.assertNotIn("words a minute", ask()); [(idea.update(words=w), self.assertNotIn("words a minute", ask(brisk=True))) for w in ("none", "few")]; self.assertIn(", and few", ask(brisk=True)); idea["words"] = "told"; self.assertNotIn(", and few", ask(brisk=True)); own = ask(brisk="own"); self.assertNotIn("words a minute", own); self.assertNotIn("slower than you think", own); idea["words"] = "few"; self.assertIn("slower than you think", ask(brisk="own"))
 
 
 class Bought(unittest.TestCase):
@@ -123,6 +133,22 @@ class Bought(unittest.TestCase):
 
     def test_playing_bought_lines_faster_never_stops_for_money(self):
         once = F.price([line(say=LINE + " 1")] * 3, "fal:eleven-v3:Chris"); film, bought, b = self.spoken("fal:eleven-v3:Chris", spend_limit_usd=once * 1.2); self.assertGreater(film["told_at"], 1.1)
+
+    def test_a_note_for_every_script_keeps_its_waits_and_a_new_speed_for_the_run_wins(self):
+        import batch_voice as X
+        (self.home / "runs/t1/batch.json").write_text(json.dumps(dict(art_style="3D, the user's words")), encoding="utf-8"); (self.home / "runs/t1/batch").mkdir(exist_ok=True); at = self.home / "runs/t1/batch/state.json"
+        def go(state="build", tries=None, **how):
+            at.write_text(json.dumps(dict(films={"ig-01": dict(slot="ig-01", state=state, tries=tries, speed=1.0, told_at=1.0, sound=dict(title="before", speed=1.0, beats=[1]), idea=dict(words="told"), beats=F.timed([line()], takes_at(.3)([line()], 1), brisk=True))})), encoding="utf-8"); heard = []
+            with patch.object(X, "ROOT", self.home), patch.object(F, "speak", lambda beats, voice, speed, *a: heard.append(speed) or takes_at(.3)(beats, speed)): X.revoice("t1", "am_puck", **how)
+            return json.loads(at.read_text(encoding="utf-8"))["films"]["ig-01"], heard
+        self.assertEqual(go(note="hold the sunrise for six seconds")[0]["own_waits"], 1); film, heard = go(speed=1.25); self.assertEqual((heard, film["told_at"]), ([1.25], 1.25))
+        out = self.home / "runs/t1/films/ig-01.mp4"; out.parent.mkdir(exist_ok=True); out.write_bytes(b"x"); (self.home / "runs/t1/batch/ig-01/t1").mkdir(parents=True, exist_ok=True)
+        self.assertIs(go(state="done", tries=1, speed=1.25)[0]["was"]["had"]["draft_voice"], True); out.write_bytes(b"x"); self.assertFalse(go(state="done", tries=1, note="shorter")[0]["was"]["had"]["draft_voice"], "the same voice: its times are right"); out.unlink(missing_ok=True); self.assertNotIn("speed", film); self.assertEqual((film["sound"]["speed"], film["sound"]["draft_voice"], film["sound"]["title"]), (None, True, "before"))
+        self.assertEqual(go()[1], [1.0], "without a new speed the film keeps its own")
+
+    def test_the_report_names_the_speed(self):
+        from batch_report import told
+        self.assertEqual((told(dict(told_at=1.25, beats=[line()])), told(dict(speed=1.0, told_at=1.25, beats=[line()])), told(dict(told_at=1.1, beats=[dict(say="")])), told(dict(beats=[line()])), told(dict(speed=1.5, beats=[line()]), dict(voice="fal:multilingual-v2:Brian"))), (", voice at speed 1.25", ", voice at speed 1", "", ", voice at speed 1.1", ", voice at speed 1.2"))
 
     def test_a_film_that_was_finished_is_never_drawn_from_nothing(self):
         b = NS(stop=False); broke = J.Fault("The player could not play this shot list: x"); again = lambda **f: batch.Batch.technical(b, f, broke)
